@@ -1494,92 +1494,18 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         SearchableItems = {},
         ThemePresetBtnMap = {},
         Tabs = {},
-        ActiveTab = nil
+        ActiveTab = nil,
+        UnloadCallbacks = {}
     }
     table.insert(Library.ActiveWindows, Window)
 
-    -- Load split modules (config, credits, localization, notifications, mobile, theme)
-    pcall(function()
-        local _loaderSrc = game:HttpGet(
-            "https://raw.githubusercontent.com/rilorfakesilly/scripts/refs/heads/main/modules/loader.lua"
-        )
-        local _loaderFn = loadstring(_loaderSrc)
-        if _loaderFn then
-            local _loader = _loaderFn()
-            if _loader then _loader(Library, Window) end
-        end
-    end)
-
-
-    function Window:OnConfigLoaded(fn)
+    local readyFlag = not (type(arg1) == "table" and arg1.WaitForReady == true)
+    function Window:Ready() readyFlag = true end
+    function Window:OnUnload(fn)
         if type(fn) == "function" then
-            table.insert(Window.ConfigLoadedCallbacks, fn)
+            table.insert(self.UnloadCallbacks, fn)
         end
     end
-
-    function Window:OnConfigSaved(fn)
-        if type(fn) == "function" then
-            table.insert(Window.ConfigSavedCallbacks, fn)
-        end
-    end
-
-    function Window:RegisterTheme(name, data)
-        return Library:RegisterTheme(name, data)
-    end
-
-    function Window:GetSettingsTab()
-        return Window.SettingsTab
-    end
-
-    local ScriptUi = nil
-    local MinimisedUI = nil
-    local NotificationUI = nil
-    local MainContainer = nil
-    local MainContentFrame = nil
-    local UIScaleConstraint = nil
-    local GetTargetViewportScale = nil
-
-    -- Responsive scaling: everything is designed for a 1920x1080 reference (1x) screen
-    -- and grows/shrinks with the real viewport. Library.UIScaleMultiplier is a user tweak.
-    local UI_REF_W, UI_REF_H = 1920, 1080
-    local UI_BASE_WIN_W, UI_BASE_WIN_H = 760, 470
-    local HUD_UIScales = {}
-
-    local function GetViewportSizeSafe()
-        local cam = workspace.CurrentCamera or Camera
-        local vp = cam and cam.ViewportSize
-        if not vp or vp.X <= 0 or vp.Y <= 0 then return Vector2.new(UI_REF_W, UI_REF_H) end
-        return vp
-    end
-
-    -- scale for small floating pieces (notifications, minimized icon, mobile buttons, loader)
-    local function GetHUDScale()
-        local vp = GetViewportSizeSafe()
-        local s = math.min(vp.X / UI_REF_W, vp.Y / UI_REF_H) * (Library.UIScaleMultiplier or 1)
-        return math.clamp(s, 0.7, 2.5)
-    end
-
-    local function RegisterHUDScale(guiObject)
-        local sc = Instance.new("UIScale")
-        sc.Name = "HUDScale"
-        sc.Scale = GetHUDScale()
-        sc.Parent = guiObject
-        table.insert(HUD_UIScales, sc)
-        return sc
-    end
-    Window.RegisterHUDScale = RegisterHUDScale
-    Library.RegisterHUDScale = RegisterHUDScale
-    Window.GetHUDScale = GetHUDScale
-    Library.GetHUDScale = GetHUDScale
-
-    local function RefreshHUDScales()
-        local s = GetHUDScale()
-        for i = #HUD_UIScales, 1, -1 do
-            local sc = HUD_UIScales[i]
-            if sc and sc.Parent then sc.Scale = s else table.remove(HUD_UIScales, i) end
-        end
-    end
-    local AttachUniversalDrag = nil
 
     local function TrackConn(conn)
         if conn then
@@ -1668,12 +1594,98 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     Window._I.FontRegular = FontRegular
     Window._I.ApplyCornerRadii = ApplyCornerRadii
     Window._I.AddUIShadow = AddUIShadow
-    Window._I.RegisterHUDScale = RegisterHUDScale
-    Window._I.GetHUDScale = GetHUDScale
     Window._I.TrackConn = TrackConn
     Window._I.PlayHoverSFX = PlayHoverSFX
     Window._I.PlayClickSFX = PlayClickSFX
     Window._I.PlayNotifSFX = PlayNotifSFX
+
+    -- Load split modules (config, credits, localization, notifications, mobile, theme)
+    local _loaderOk, _loaderErr = pcall(function()
+        local _loaderSrc = game:HttpGet(
+            "https://raw.githubusercontent.com/rilorfakesilly/scripts/refs/heads/main/modules/loader.lua"
+        )
+        local _loaderFn = loadstring(_loaderSrc)
+        if _loaderFn then
+            local _loader = _loaderFn()
+            if _loader then _loader(Library, Window) end
+        end
+    end)
+    if not _loaderOk then
+        warn("[MDuiLib] Failed to load modules/loader.lua: " .. tostring(_loaderErr))
+    end
+
+
+    function Window:OnConfigLoaded(fn)
+        if type(fn) == "function" then
+            table.insert(Window.ConfigLoadedCallbacks, fn)
+        end
+    end
+
+    function Window:OnConfigSaved(fn)
+        if type(fn) == "function" then
+            table.insert(Window.ConfigSavedCallbacks, fn)
+        end
+    end
+
+    function Window:RegisterTheme(name, data)
+        return Library:RegisterTheme(name, data)
+    end
+
+    function Window:GetSettingsTab()
+        return Window.SettingsTab
+    end
+
+    local ScriptUi = nil
+    local MinimisedUI = nil
+    local NotificationUI = nil
+    local MainContainer = nil
+    local MainContentFrame = nil
+    local UIScaleConstraint = nil
+    local GetTargetViewportScale = nil
+
+    -- Responsive scaling: everything is designed for a 1920x1080 reference (1x) screen
+    -- and grows/shrinks with the real viewport. Library.UIScaleMultiplier is a user tweak.
+    local UI_REF_W, UI_REF_H = 1920, 1080
+    local UI_BASE_WIN_W, UI_BASE_WIN_H = 760, 470
+    local HUD_UIScales = {}
+
+    local function GetViewportSizeSafe()
+        local cam = workspace.CurrentCamera or Camera
+        local vp = cam and cam.ViewportSize
+        if not vp or vp.X <= 0 or vp.Y <= 0 then return Vector2.new(UI_REF_W, UI_REF_H) end
+        return vp
+    end
+
+    -- scale for small floating pieces (notifications, minimized icon, mobile buttons, loader)
+    local function GetHUDScale()
+        local vp = GetViewportSizeSafe()
+        local s = math.min(vp.X / UI_REF_W, vp.Y / UI_REF_H) * (Library.UIScaleMultiplier or 1)
+        return math.clamp(s, 0.7, 2.5)
+    end
+
+    local function RegisterHUDScale(guiObject)
+        local sc = Instance.new("UIScale")
+        sc.Name = "HUDScale"
+        sc.Scale = GetHUDScale()
+        sc.Parent = guiObject
+        table.insert(HUD_UIScales, sc)
+        return sc
+    end
+    Window.RegisterHUDScale = RegisterHUDScale
+    Library.RegisterHUDScale = RegisterHUDScale
+    Window.GetHUDScale = GetHUDScale
+    Library.GetHUDScale = GetHUDScale
+    Window._I.RegisterHUDScale = RegisterHUDScale
+    Window._I.GetHUDScale = GetHUDScale
+
+    local function RefreshHUDScales()
+        local s = GetHUDScale()
+        for i = #HUD_UIScales, 1, -1 do
+            local sc = HUD_UIScales[i]
+            if sc and sc.Parent then sc.Scale = s else table.remove(HUD_UIScales, i) end
+        end
+    end
+    local AttachUniversalDrag = nil
 
     function Window:SetHoverSound(id)
         local formatted = FormatSoundId(id)
@@ -5150,6 +5162,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
     function Window:FinishLoading()
         if isFinishedLoading then return end
+        if not readyFlag then
+            Window:UpdateLoadingProgress(98, "Building interface...")
+            local t0 = os.clock()
+            while not readyFlag and os.clock() - t0 < 20 do task.wait(0.05) end
+        end
         isFinishedLoading = true
 
         Window:UpdateLoadingProgress(100, "Loaded!")
@@ -5174,11 +5191,6 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             TweenService:Create(UIScaleConstraint, TweenInfo.new(0.35, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
                 Scale = targetScale
             }):Play()
-        end
-
-        -- Snapshot default config state after full initialization
-        if not DefaultConfigMemoryData then
-            DefaultConfigMemoryData = Window:GetConfigSaveData()
         end
 
         -- Trigger Autoload Config if set
@@ -8270,6 +8282,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             BackgroundDOF.Enabled = true
         end
     end
+    Window.UpdateLocalUIBlur = UpdateLocalUIBlur
 
     TrackConn(RunService.RenderStepped:Connect(function()
         UpdateLocalUIBlur()
@@ -8700,6 +8713,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     ClearSearchBtn.Visible = false
     ClearSearchBtn.ZIndex = 8
     ClearSearchBtn.Parent = SearchBarContainer
+
+    Window.SearchBarContainer = SearchBarContainer
+    Window.SearchInput = SearchInput
+    Window.SearchIcon = SearchIcon
+    Window.ClearSearchBtn = ClearSearchBtn
 
     -- Search Results Dropdown Overlay (Floats on MainContainer)
     local SearchResultsOverlay = Instance.new("Frame")
@@ -14048,6 +14066,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
         function Window:UpdateThemeSwatches()
             local curKey = Window.CurrentThemeKey or "Dark"
+            if curKey == "Original" then curKey = "Blue"
+            elseif curKey == "Green" then curKey = "Nature" end
             for k, swatch in pairs(ThemeSwatchMap) do
                 if swatch and swatch.Card and swatch.Stroke then
                     local isSelected = (curKey == k) or (k == "Custom" and Window.IsCustomTheme)
@@ -14238,6 +14258,17 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         MinimizeWindowAnimation()
     end))
 
+    function Window:Minimize() if ScriptUi and ScriptUi.Enabled then MinimizeWindowAnimation() end end
+    function Window:Restore()  if ScriptUi and not ScriptUi.Enabled then RestoreWindowAnimation() end end
+    function Window:Toggle()   if ScriptUi and ScriptUi.Enabled then MinimizeWindowAnimation() else RestoreWindowAnimation() end end
+    setmetatable(Window, {
+        __index = function(_, k) if k == "Minimized" then return not (ScriptUi and ScriptUi.Enabled) end end,
+        __newindex = function(t, k, v)
+            if k == "Minimized" then if v then Window:Minimize() else Window:Restore() end
+            else rawset(t, k, v) end
+        end,
+    })
+
     local minClick = 0
     local miniDragStart = nil
     local miniHasMoved = false
@@ -14290,6 +14321,29 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
     local ActiveParticleConns = {}
 
+    function Window:Destroy()
+        if Window._Destroyed then return end
+        Window._Destroyed = true
+        for _, fn in ipairs(Window.UnloadCallbacks or {}) do pcall(fn) end
+        for _, conn in ipairs(ActiveParticleConns) do
+            if conn and conn.Connected then conn:Disconnect() end
+        end
+        table.clear(ActiveParticleConns)
+        for _, conn in ipairs(Window.Connections) do
+            if conn and conn.Connected then conn:Disconnect() end
+        end
+        if ParticleLayer and ParticleLayer.Parent then ParticleLayer:Destroy() end
+        if LocalUIBlurPart and LocalUIBlurPart.Parent then LocalUIBlurPart:Destroy() end
+        if BackgroundDOF and BackgroundDOF.Parent then BackgroundDOF:Destroy() end
+        if MobileUI and MobileUI.Parent then MobileUI:Destroy() end
+        if ScriptUi then ScriptUi:Destroy() end
+        if MinimisedUI and MinimisedUI.Parent then MinimisedUI:Destroy() end
+        if NotificationUI and NotificationUI.Parent then NotificationUI:Destroy() end
+        if SoundFolder and SoundFolder.Parent then SoundFolder:Destroy() end
+        local i = table.find(Library.ActiveWindows, Window)
+        if i then table.remove(Library.ActiveWindows, i) end
+    end
+
     TrackConn(CloseBtn.MouseButton1Click:Connect(function()
         PlayClickSFX()
         Window:Notify("Unloading", "Script hub closed.", 1.5)
@@ -14303,21 +14357,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         else
             task.wait(0.2)
         end
-        for _, conn in ipairs(ActiveParticleConns) do
-            if conn and conn.Connected then conn:Disconnect() end
-        end
-        table.clear(ActiveParticleConns)
-        for _, conn in ipairs(Window.Connections) do
-            if conn and conn.Connected then conn:Disconnect() end
-        end
-        if ParticleLayer and ParticleLayer.Parent then ParticleLayer:Destroy() end
-        if LocalUIBlurPart and LocalUIBlurPart.Parent then LocalUIBlurPart:Destroy() end
-        if BackgroundDOF and BackgroundDOF.Parent then BackgroundDOF:Destroy() end
-        if MobileUI and MobileUI.Parent then MobileUI:Destroy() end
-        if ScriptUi then ScriptUi:Destroy() end
-        if MinimisedUI.Parent then MinimisedUI:Destroy() end
-        if NotificationUI.Parent then NotificationUI:Destroy() end
-        if SoundFolder.Parent then SoundFolder:Destroy() end
+        Window:Destroy()
     end))
 
     TrackConn(RunService.Heartbeat:Connect(function()
