@@ -663,6 +663,21 @@ return function(Library, Window)
     end
 
     local DefaultConfigMemoryData = nil
+    local FactoryDefaultsData = nil
+
+    local function DeepCopyConfig(tbl)
+        if type(tbl) ~= "table" then return tbl end
+        local ok, encoded = pcall(function() return HttpService:JSONEncode(tbl) end)
+        if ok and encoded then
+            local ok2, decoded = pcall(function() return HttpService:JSONDecode(encoded) end)
+            if ok2 and type(decoded) == "table" then return decoded end
+        end
+        local copy = {}
+        for k, v in pairs(tbl) do
+            copy[k] = DeepCopyConfig(v)
+        end
+        return copy
+    end
 
     local function ResolveUniqueConfigName(requestedName)
         requestedName = requestedName:gsub("^%s+", ""):gsub("%s+$", "")
@@ -776,9 +791,49 @@ return function(Library, Window)
         end
     end
 
+    function Window:SnapshotFactoryDefaults()
+        if not FactoryDefaultsData then
+            FactoryDefaultsData = DeepCopyConfig(Window:GetConfigSaveData())
+        end
+        return FactoryDefaultsData
+    end
+
     function Window:SnapshotDefaultConfig()
-        DefaultConfigMemoryData = Window:GetConfigSaveData()
+        DefaultConfigMemoryData = DeepCopyConfig(Window:GetConfigSaveData())
+        if not FactoryDefaultsData then
+            FactoryDefaultsData = DeepCopyConfig(DefaultConfigMemoryData)
+        end
         return DefaultConfigMemoryData
+    end
+
+    function Window:ResetToDefaults(clearAutoload)
+        if not FactoryDefaultsData then
+            Window:Notify("Reset error", "Default snapshot is not available yet.", 3)
+            return false
+        end
+        Window._SuppressNotificationCount = (Window._SuppressNotificationCount or 0) + 1
+        Window._SuppressNotifications = true
+        Window._IsLoadingConfig = true
+
+        if clearAutoload then
+            Window:SetAutoloadConfig(nil)
+        end
+
+        Window:ApplyConfigSaveData(DeepCopyConfig(FactoryDefaultsData))
+        if Window.ConfigDropdown and Window.ConfigDropdown.SetSelected then
+            Window.ConfigDropdown.SetSelected("DEFAULT", false)
+        end
+
+        task.delay(0.5, function()
+            Window._SuppressNotificationCount = math.max(0, (Window._SuppressNotificationCount or 1) - 1)
+            if Window._SuppressNotificationCount == 0 then
+                Window._SuppressNotifications = false
+                Window._IsLoadingConfig = false
+            end
+        end)
+
+        Window:Notify("Reset to defaults", "All settings restored to factory defaults.", 2.5)
+        return true
     end
 
     function Window:LoadConfig(configName)
@@ -1214,6 +1269,21 @@ return function(Library, Window)
             if autoloadBtn and autoloadBtn.TextLabel then
                 autoloadBtn.TextLabel.Text = GetAutoloadButtonLabel()
             end
+        end)
+
+        Window:CreateMDButtonLong(SectionFrame, UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0, 31), "Reset to defaults", function()
+            Window:Confirm({
+                Title = "Reset to defaults",
+                Message = "This will restore all settings to their original factory defaults.\nYour saved configs will not be deleted.",
+                ConfirmText = "Reset",
+                CancelText = "Cancel",
+                OnConfirm = function()
+                    Window:ResetToDefaults(false)
+                    if autoloadBtn and autoloadBtn.TextLabel then
+                        autoloadBtn.TextLabel.Text = GetAutoloadButtonLabel()
+                    end
+                end
+            })
         end)
 
         parentTab.ContentFrame.CanvasSize = UDim2.new(0, 0, 0, parentTab.Layout.AbsoluteContentSize.Y + 20)
