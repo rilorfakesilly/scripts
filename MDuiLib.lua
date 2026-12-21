@@ -12071,49 +12071,98 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             SectionCorner.CornerRadius = UDim.new(0, 14)
             SectionCorner.Parent = SectionCard
 
-            -- Animated gradient border (right-to-left shimmer between brighter/darker Divider tones)
+            -- Animated orbiting glow border (single shared driver, zero per-frame allocations)
             local SectionStroke = Instance.new("UIStroke")
-            SectionStroke.Thickness = 1
-            SectionStroke.Color = Window.CurrentTheme.Divider or Color3.fromRGB(65, 70, 88)
-            SectionStroke.Transparency = Window.SectionsTransparent and 1 or 0.5
+            SectionStroke.Thickness = 1.2
+            SectionStroke.Color = Color3.new(1, 1, 1) -- white so UIGradient colors aren't darkened twice
+            SectionStroke.Transparency = Window.SectionsTransparent and 1 or 0.35
             SectionStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
             SectionStroke.Parent = SectionCard
 
             local StrokeGradient = Instance.new("UIGradient")
-            StrokeGradient.Rotation = 0  -- horizontal, animating offset
+            StrokeGradient.Rotation = 0
             StrokeGradient.Parent = SectionStroke
 
-            local _strokeOffset = 0
-            local function _buildStrokeSeq(base, offset)
-                local h, s, v = Color3.toHSV(base)
-                local bright = Color3.fromHSV(h, s, math.min(1, v + 0.18))
-                local dark   = Color3.fromHSV(h, s, math.max(0, v - 0.12))
-                local t = (math.sin(offset) + 1) * 0.5  -- 0..1
-                -- gradient: bright at right side fading to dark on left
-                return ColorSequence.new({
-                    ColorSequenceKeypoint.new(0, dark),
-                    ColorSequenceKeypoint.new(math.clamp(0.5 - t * 0.4, 0.01, 0.99), base),
-                    ColorSequenceKeypoint.new(1, bright),
+            if not Window._SectionStrokeDriverInit then
+                Window._SectionStrokeDriverInit = true
+                Window._AnimatedSectionStrokes = {}
+
+                local function BuildStrokeSeq(theme)
+                    local div = (theme and theme.Divider) or Color3.fromRGB(65, 70, 88)
+                    local accent = (theme and theme.ButtonBG) or Color3.fromRGB(110, 150, 255)
+                    return ColorSequence.new({
+                        ColorSequenceKeypoint.new(0.0, div),
+                        ColorSequenceKeypoint.new(0.38, div),
+                        ColorSequenceKeypoint.new(0.5, accent),
+                        ColorSequenceKeypoint.new(0.62, div),
+                        ColorSequenceKeypoint.new(1.0, div),
+                    })
+                end
+
+                Window._CurrentStrokeSeq = BuildStrokeSeq(Window.CurrentTheme)
+
+                local function RefreshAllSectionStrokes(theme)
+                    Window._CurrentStrokeSeq = BuildStrokeSeq(theme)
+                    local isST = Window.SectionsTransparent
+                    for i = #Window._AnimatedSectionStrokes, 1, -1 do
+                        local entry = Window._AnimatedSectionStrokes[i]
+                        if not entry.Card or not entry.Card.Parent then
+                            table.remove(Window._AnimatedSectionStrokes, i)
+                        else
+                            if entry.Stroke and entry.Stroke.Parent then
+                                entry.Stroke.Color = Color3.new(1, 1, 1)
+                                entry.Stroke.Transparency = isST and 1 or 0.35
+                            end
+                            if entry.Gradient and entry.Gradient.Parent then
+                                entry.Gradient.Color = Window._CurrentStrokeSeq
+                            end
+                        end
+                    end
+                end
+                Window._RefreshAllSectionStrokes = RefreshAllSectionStrokes
+
+                -- Final-say hook: runs after theme_manager repaints UIStrokes to Divider
+                table.insert(Window.RegisteredCustom, {
+                    RefreshTheme = function(theme)
+                        RefreshAllSectionStrokes(theme)
+                    end
                 })
+
+                local _strokeRot = 0
+                local _lastStrokeTick = os.clock()
+                local _sConn = RunService.Heartbeat:Connect(function()
+                    if not ScriptUi or not ScriptUi.Enabled or Window.SectionsTransparent then
+                        _lastStrokeTick = os.clock()
+                        return
+                    end
+                    local now = os.clock()
+                    local elapsed = now - _lastStrokeTick
+                    if elapsed < 0.033 then return end -- ~30 FPS cap
+                    _lastStrokeTick = now
+                    _strokeRot = (_strokeRot + elapsed * 45) % 360
+
+                    local list = Window._AnimatedSectionStrokes
+                    for i = #list, 1, -1 do
+                        local entry = list[i]
+                        if not entry.Card or not entry.Card.Parent then
+                            table.remove(list, i)
+                        elseif entry.ContentFrame and entry.ContentFrame.Visible and entry.Card.Visible then
+                            if entry.Gradient and entry.Gradient.Parent then
+                                entry.Gradient.Rotation = _strokeRot
+                            end
+                        end
+                    end
+                end)
+                TrackConn(_sConn)
             end
 
-            local _strokeBase = Window.CurrentTheme.Divider or Color3.fromRGB(65, 70, 88)
-            StrokeGradient.Color = _buildStrokeSeq(_strokeBase, 0)
-
-            local _lastStrokeUpdate = 0
-            local _sConn = RunService.Heartbeat:Connect(function(dt)
-                if not SectionCard or not SectionCard.Parent then return end
-                if not ContentFrame.Visible or not ScriptUi.Enabled then return end
-                local now = os.clock()
-                if now - _lastStrokeUpdate < 0.033 then return end
-                _lastStrokeUpdate = now
-                _strokeOffset = _strokeOffset + dt * 0.8
-                if StrokeGradient and StrokeGradient.Parent then
-                    StrokeGradient.Color = _buildStrokeSeq(_strokeBase, _strokeOffset)
-                    StrokeGradient.Rotation = (_strokeOffset * 20) % 360
-                end
-            end)
-            TrackConn(_sConn)
+            StrokeGradient.Color = Window._CurrentStrokeSeq
+            table.insert(Window._AnimatedSectionStrokes, {
+                Card = SectionCard,
+                Stroke = SectionStroke,
+                Gradient = StrokeGradient,
+                ContentFrame = ContentFrame,
+            })
 
             AddUIShadow(SectionCard, 10, 0.35)
 
@@ -12327,7 +12376,10 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                             BackgroundTransparency = isST and 1 or (Window.ElementsTransparency or 0.33)
                         }):Play()
                         if SectionStroke then
-                            TweenService:Create(SectionStroke, twInfo, {Color = divColor, Transparency = isST and 1 or 0.5}):Play()
+                            TweenService:Create(SectionStroke, twInfo, {Color = Color3.new(1, 1, 1), Transparency = isST and 1 or 0.35}):Play()
+                        end
+                        if StrokeGradient and StrokeGradient.Parent and Window._CurrentStrokeSeq then
+                            StrokeGradient.Color = Window._CurrentStrokeSeq
                         end
                         if HeaderLine then
                             TweenService:Create(HeaderLine, twInfo, {ImageColor3 = divColor, BackgroundTransparency = 1}):Play()
@@ -12341,7 +12393,10 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                     else
                         SectionCard.BackgroundColor3 = theme.CardBG
                         SectionCard.BackgroundTransparency = isST and 1 or (Window.ElementsTransparency or 0.33)
-                        if SectionStroke then SectionStroke.Color = divColor ; SectionStroke.Transparency = isST and 1 or 0.5 end
+                        if SectionStroke then SectionStroke.Color = Color3.new(1, 1, 1); SectionStroke.Transparency = isST and 1 or 0.35 end
+                        if StrokeGradient and StrokeGradient.Parent and Window._CurrentStrokeSeq then
+                            StrokeGradient.Color = Window._CurrentStrokeSeq
+                        end
                         if HeaderLine then HeaderLine.ImageColor3 = divColor; HeaderLine.BackgroundTransparency = 1 end
                         if TitleLabel then TitleLabel.TextColor3 = theme.Text end
                         if ArrowIcon then ArrowIcon.ImageColor3 = isCollapsed and theme.SubText or theme.Text end
