@@ -12073,9 +12073,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
             -- Animated orbiting glow border (single shared driver, zero per-frame allocations)
             local SectionStroke = Instance.new("UIStroke")
-            SectionStroke.Thickness = 1.2
+            SectionStroke.Thickness = 1.5
             SectionStroke.Color = Color3.new(1, 1, 1) -- white so UIGradient colors aren't darkened twice
-            SectionStroke.Transparency = Window.SectionsTransparent and 1 or 0.35
+            SectionStroke.Transparency = Window.SectionsTransparent and 1 or 0.18
             SectionStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
             SectionStroke.Parent = SectionCard
 
@@ -12090,11 +12090,16 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 local function BuildStrokeSeq(theme)
                     local div = (theme and theme.Divider) or Color3.fromRGB(65, 70, 88)
                     local accent = (theme and theme.ButtonBG) or Color3.fromRGB(110, 150, 255)
+                    local ah, as, av = Color3.toHSV(accent)
+                    local glow = Color3.fromHSV(ah, math.max(0.25, as * 0.85), math.max(0.88, math.min(1, av + 0.25)))
+                    local peak = glow:Lerp(Color3.new(1, 1, 1), 0.35)
                     return ColorSequence.new({
                         ColorSequenceKeypoint.new(0.0, div),
-                        ColorSequenceKeypoint.new(0.38, div),
-                        ColorSequenceKeypoint.new(0.5, accent),
-                        ColorSequenceKeypoint.new(0.62, div),
+                        ColorSequenceKeypoint.new(0.32, div),
+                        ColorSequenceKeypoint.new(0.45, glow),
+                        ColorSequenceKeypoint.new(0.5, peak),
+                        ColorSequenceKeypoint.new(0.55, glow),
+                        ColorSequenceKeypoint.new(0.68, div),
                         ColorSequenceKeypoint.new(1.0, div),
                     })
                 end
@@ -12111,7 +12116,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                         else
                             if entry.Stroke and entry.Stroke.Parent then
                                 entry.Stroke.Color = Color3.new(1, 1, 1)
-                                entry.Stroke.Transparency = isST and 1 or 0.35
+                                entry.Stroke.Transparency = isST and 1 or 0.18
                             end
                             if entry.Gradient and entry.Gradient.Parent then
                                 entry.Gradient.Color = Window._CurrentStrokeSeq
@@ -12376,7 +12381,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                             BackgroundTransparency = isST and 1 or (Window.ElementsTransparency or 0.33)
                         }):Play()
                         if SectionStroke then
-                            TweenService:Create(SectionStroke, twInfo, {Color = Color3.new(1, 1, 1), Transparency = isST and 1 or 0.35}):Play()
+                            TweenService:Create(SectionStroke, twInfo, {Color = Color3.new(1, 1, 1), Transparency = isST and 1 or 0.18}):Play()
                         end
                         if StrokeGradient and StrokeGradient.Parent and Window._CurrentStrokeSeq then
                             StrokeGradient.Color = Window._CurrentStrokeSeq
@@ -12393,7 +12398,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                     else
                         SectionCard.BackgroundColor3 = theme.CardBG
                         SectionCard.BackgroundTransparency = isST and 1 or (Window.ElementsTransparency or 0.33)
-                        if SectionStroke then SectionStroke.Color = Color3.new(1, 1, 1); SectionStroke.Transparency = isST and 1 or 0.35 end
+                        if SectionStroke then SectionStroke.Color = Color3.new(1, 1, 1); SectionStroke.Transparency = isST and 1 or 0.18 end
                         if StrokeGradient and StrokeGradient.Parent and Window._CurrentStrokeSeq then
                             StrokeGradient.Color = Window._CurrentStrokeSeq
                         end
