@@ -5193,6 +5193,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             }):Play()
         end
 
+        -- Capture immutable factory defaults before autoload runs
+        if Window.SnapshotFactoryDefaults then
+            pcall(function() Window:SnapshotFactoryDefaults() end)
+        end
+
         -- Trigger Autoload Config if set
         task.spawn(function()
             task.wait(0.2)
