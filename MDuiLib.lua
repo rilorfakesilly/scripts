@@ -5216,6 +5216,48 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
 
 
+    local function ClampContainerToViewport(targetContainer, scaleOverride)
+        if not targetContainer or not targetContainer.Parent then return end
+        local scale = scaleOverride
+        if not scale then
+            if targetContainer == MainContainer or (UIScaleConstraint and targetContainer:IsDescendantOf(MainContainer)) then
+                scale = (UIScaleConstraint and UIScaleConstraint.Scale) or 1
+            else
+                local sObj = targetContainer:FindFirstChildOfClass("UIScale")
+                scale = (sObj and sObj.Scale) or 1
+            end
+        end
+        if scale <= 0 then scale = 1 end
+
+        local vp = GetViewportSizeSafe()
+        local vpW, vpH = vp.X, vp.Y
+        local inset = GuiService:GetGuiInset()
+        local topInset = (ScriptUi and ScriptUi.IgnoreGuiInset) and 0 or inset.Y
+
+        local winW = targetContainer.Size.X.Offset * scale
+        local winH = targetContainer.Size.Y.Offset * scale
+        if winW <= 0 then winW = targetContainer.AbsoluteSize.X end
+        if winH <= 0 then winH = targetContainer.AbsoluteSize.Y end
+
+        local pos = targetContainer.Position
+        local anchor = targetContainer.AnchorPoint
+        local screenLeft = (vpW * pos.X.Scale) + pos.X.Offset - (anchor.X * winW)
+        local screenTop = (vpH * pos.Y.Scale) + pos.Y.Offset - (anchor.Y * winH)
+
+        local minL = math.min(0, vpW - winW)
+        local maxL = math.max(0, vpW - winW)
+        local minT = math.min(topInset, vpH - winH)
+        local maxT = math.max(topInset, vpH - winH)
+
+        local clampedLeft = math.clamp(screenLeft, minL, maxL)
+        local clampedTop = math.clamp(screenTop, minT, maxT)
+
+        local finalOffsetX = clampedLeft + (anchor.X * winW) - (vpW * pos.X.Scale)
+        local finalOffsetY = clampedTop + (anchor.Y * winH) - (vpH * pos.Y.Scale)
+
+        targetContainer.Position = UDim2.new(pos.X.Scale, finalOffsetX, pos.Y.Scale, finalOffsetY)
+    end
+
     AttachUniversalDrag = function(dragHandleFrame, targetContainer)
         local isDragging = false
         local dragStartPos = nil
@@ -5243,43 +5285,15 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
         TrackConn(UserInputService.InputChanged:Connect(function(input)
             if isDragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-                local scale = GetContainerScale()
-                local deltaX = (input.Position.X - dragStartPos.X) / scale
-                local deltaY = (input.Position.Y - dragStartPos.Y) / scale
-
-                local vp = (Camera and Camera.ViewportSize) or (ScriptUi and ScriptUi.AbsoluteSize) or Vector2.new(1920, 1080)
-                local vpW = vp.X
-                local vpH = vp.Y
-                local inset = GuiService:GetGuiInset()
-                local topInset = (ScriptUi and ScriptUi.IgnoreGuiInset) and 0 or inset.Y
-
-                local winW = targetContainer.AbsoluteSize.X
-                local winH = targetContainer.AbsoluteSize.Y
-                if winW <= 0 then winW = targetContainer.Size.X.Offset * scale end
-                if winH <= 0 then winH = targetContainer.Size.Y.Offset * scale end
-
-                local anchor = targetContainer.AnchorPoint
-                local unconstrainedOffsetX = frameStartPos.X.Offset + deltaX
-                local unconstrainedOffsetY = frameStartPos.Y.Offset + deltaY
-
-                local screenLeft = (vpW * frameStartPos.X.Scale) + (unconstrainedOffsetX * scale) - (anchor.X * winW)
-                local screenTop = (vpH * frameStartPos.Y.Scale) + (unconstrainedOffsetY * scale) - (anchor.Y * winH)
-
-                local minL = math.min(0, vpW - winW)
-                local maxL = math.max(0, vpW - winW)
-                local minT = math.min(topInset, vpH - winH)
-                local maxT = math.max(topInset, vpH - winH)
-
-                local clampedScreenLeft = math.clamp(screenLeft, minL, maxL)
-                local clampedScreenTop = math.clamp(screenTop, minT, maxT)
-
-                local finalOffsetX = (clampedScreenLeft + (anchor.X * winW) - (vpW * frameStartPos.X.Scale)) / scale
-                local finalOffsetY = (clampedScreenTop + (anchor.Y * winH) - (vpH * frameStartPos.Y.Scale)) / scale
+                -- UIScale scales AbsoluteSize/descendants, NOT Position offsets (which are already in screen pixels)
+                local deltaX = input.Position.X - dragStartPos.X
+                local deltaY = input.Position.Y - dragStartPos.Y
 
                 targetContainer.Position = UDim2.new(
-                    frameStartPos.X.Scale, finalOffsetX,
-                    frameStartPos.Y.Scale, finalOffsetY
+                    frameStartPos.X.Scale, frameStartPos.X.Offset + deltaX,
+                    frameStartPos.Y.Scale, frameStartPos.Y.Offset + deltaY
                 )
+                ClampContainerToViewport(targetContainer, GetContainerScale())
             end
         end))
 
@@ -8051,8 +8065,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
     MainContainer = Instance.new("Frame")
     MainContainer.Name = "MainContainer"
+    MainContainer.AnchorPoint = Vector2.new(0.5, 0.5)
     MainContainer.Size = UDim2.new(0, 760, 0, 470)
-    MainContainer.Position = UDim2.new(0.5, -380, 0.5, -235)
+    MainContainer.Position = UDim2.new(0.5, 0, 0.5, 0)
     MainContainer.BackgroundTransparency = 1
     MainContainer.ClipsDescendants = false
     MainContainer.Parent = ScriptUi
@@ -8552,15 +8567,22 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         local vp = GetViewportSizeSafe()
         local mult = Library.UIScaleMultiplier or 1
         local wanted = math.clamp(math.min(vp.X / UI_REF_W, vp.Y / UI_REF_H), 0.3, 3) * mult
-        -- never let the window be bigger than the screen
-        local fit = math.min((vp.X - 24) / UI_BASE_WIN_W, (vp.Y - 24) / UI_BASE_WIN_H)
+        -- fit the user's actual window size (not just the initial default) inside the viewport
+        local baseW = (MainContainer and MainContainer.Size.X.Offset > 0) and MainContainer.Size.X.Offset or UI_BASE_WIN_W
+        local baseH = (MainContainer and MainContainer.Size.Y.Offset > 0) and MainContainer.Size.Y.Offset or UI_BASE_WIN_H
+        local fit = math.min((vp.X - 24) / baseW, (vp.Y - 24) / baseH)
         return math.max(0.3, math.min(wanted, fit))
     end
+
+    local LastWindowPos = nil
 
     local function UpdateScreenScaling()
         -- don't fight the minimize/restore tween while the window is hidden
         if ScriptUi and ScriptUi.Enabled then
-            UIScaleConstraint.Scale = GetTargetViewportScale()
+            local newScale = GetTargetViewportScale()
+            UIScaleConstraint.Scale = newScale
+            ClampContainerToViewport(MainContainer, newScale)
+            LastWindowPos = MainContainer.Position
         end
         RefreshHUDScales()
         if Window.Tabs then
@@ -8596,7 +8618,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     end
 
     local LastWindowSize = MainContainer.Size
-    local LastWindowPos = MainContainer.Position
+    LastWindowPos = MainContainer.Position
 
     local SwitchTab = nil
 
@@ -14155,7 +14177,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
     TrackConn(UserInputService.InputEnded:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-            IsResizing = false
+            if IsResizing then
+                IsResizing = false
+                ClampContainerToViewport(MainContainer)
+                LastWindowPos = MainContainer.Position
+            end
         end
     end))
 
