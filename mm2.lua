@@ -198,6 +198,7 @@ state = {
     killAuraParticleFlipbookSpeed = 15,
 
     emoteStopOnMove = false,
+    emoteSpeed = 1,
     selectedEmote = "Sit",
     customEmotes = {},
     valueCalculatorEnabled = true,
@@ -3809,6 +3810,7 @@ Window = Library:CreateWindow({
     Title = "MorningDrift MM2",
     ScriptName = "MorningDrift MM2",
     Discord = "discord.gg/48jdqB8rAw",
+    WaitForReady = true,
     Languages = { "English", "Russian" },
     DefaultLanguage = "English",
     LanguageSelector = true,
@@ -7854,6 +7856,7 @@ stopEmote = function()
         pcall(function() currentEmoteTrack:Stop() end)
         currentEmoteTrack = nil
     end
+    state.currentEmoteTrack = nil
     local pe = ReplicatedStorage:FindFirstChild("PlayEmote")
     if pe then
         if pe:IsA("BindableFunction") then
@@ -7899,7 +7902,12 @@ playEmote = function(emoteNameOrId)
         track.Priority = Enum.AnimationPriority.Action4 or Enum.AnimationPriority.Action
         track.Looped = true
         track:Play()
+        local emoteSpd = math.clamp(tonumber(state.emoteSpeed) or 1, 0.5, 5)
+        if emoteSpd ~= 1 then
+            pcall(function() track:AdjustSpeed(emoteSpd) end)
+        end
         currentEmoteTrack = track
+        state.currentEmoteTrack = track
     else
         local lowerName = string.lower(rawStr)
         local pe = ReplicatedStorage:FindFirstChild("PlayEmote")
@@ -7912,6 +7920,14 @@ playEmote = function(emoteNameOrId)
                 pcall(function() pe:FireServer(lowerName) end)
             end
         end
+    end
+end
+
+state.setEmoteSpeed = function(spd)
+    spd = math.clamp(tonumber(spd) or 1, 0.5, 5)
+    state.emoteSpeed = spd
+    if currentEmoteTrack and currentEmoteTrack.IsPlaying then
+        pcall(function() currentEmoteTrack:AdjustSpeed(spd) end)
     end
 end
 
@@ -10535,6 +10551,7 @@ local function _buildScriptUI()
         enabled = false,
         preset = "Mage",
         customPackId = "",
+        speed = 1,
     }
 
     local animIdCache = {}
@@ -10883,6 +10900,47 @@ local function _buildScriptUI()
             end)
         end
     end))
+
+    -- adjust playback speed for character animation tracks (0.5x - 5x)
+    local animSpeedConn = nil
+    local function applyAnimationSpeedToChar(spd)
+        local char = LocalPlayer.Character
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        if not hum then return end
+        local animator = hum:FindFirstChildOfClass("Animator") or hum
+        local ok, tracks = pcall(function() return animator:GetPlayingAnimationTracks() end)
+        if not ok or not tracks then return end
+        for _, track in ipairs(tracks) do
+            if track ~= state.currentEmoteTrack and track.IsPlaying then
+                if math.abs(track.Speed - spd) > 0.01 then
+                    pcall(function() track:AdjustSpeed(spd) end)
+                end
+            end
+        end
+    end
+
+    state.setAnimationSpeed = function(spd)
+        spd = math.clamp(tonumber(spd) or 1, 0.5, 5)
+        customAnimationConfig.speed = spd
+        if animSpeedConn then
+            pcall(function() animSpeedConn:Disconnect() end)
+            animSpeedConn = nil
+        end
+        applyAnimationSpeedToChar(spd)
+        if math.abs(spd - 1) > 0.01 then
+            animSpeedConn = RunService.Heartbeat:Connect(function()
+                if state.unloaded then
+                    if animSpeedConn then pcall(function() animSpeedConn:Disconnect() end) animSpeedConn = nil end
+                    return
+                end
+                applyAnimationSpeedToChar(customAnimationConfig.speed or 1)
+            end)
+            trackConnection(animSpeedConn)
+        end
+    end
+    registerCleanupHook(function()
+        if animSpeedConn then pcall(function() animSpeedConn:Disconnect() end) animSpeedConn = nil end
+    end)
 
     -- mitigate aggressive physics impulses from other players
     local antiFlingConn = nil
@@ -16975,6 +17033,24 @@ end))
                     task.spawn(applyCustomAnimations)
                 end
             end
+        },
+        {
+            Id = "CustomAnimationSpeed",
+            Type = "Slider",
+            Title = "Playback speed",
+            Min = 0.5,
+            Max = 5,
+            Default = 1,
+            Increment = 0.1,
+            Rounding = 1,
+            Suffix = "x",
+            Callback = function(v)
+                local spd = math.clamp(tonumber(v) or 1, 0.5, 5)
+                customAnimationConfig.speed = spd
+                if state.setAnimationSpeed then
+                    state.setAnimationSpeed(spd)
+                end
+            end
         }
     })
 
@@ -17026,6 +17102,24 @@ end))
         Default = false,
         Callback = function(v)
             state.emoteStopOnMove = v
+        end
+    })
+
+    Tabs.Animations:AddSlider("EmoteSpeed", {
+        Title = "Playback speed",
+        Min = 0.5,
+        Max = 5,
+        Default = 1,
+        Increment = 0.1,
+        Rounding = 1,
+        Suffix = "x",
+        Callback = function(v)
+            local spd = math.clamp(tonumber(v) or 1, 0.5, 5)
+            if state.setEmoteSpeed then
+                state.setEmoteSpeed(spd)
+            else
+                state.emoteSpeed = spd
+            end
         end
     })
 
@@ -18889,17 +18983,13 @@ Tabs.World:AddSection("Skybox")
         end)
     end))
 
-    -- restore saved profile settings on startup
-    task.spawn(function()
-        if Window.SnapshotDefaultConfig then
-            Window:SnapshotDefaultConfig()
-        end
-        local auto = Window:GetAutoloadConfig()
-        if auto and auto ~= "" and auto:upper() ~= "NONE" then
-            task.wait(0.3)
-            Window:LoadConfig(auto)
-        end
-    end)
+    -- signal UI is fully built so MDuiLib can reveal it, snapshot defaults, and autoload
+    if Window and Window.OnUnload then
+        Window:OnUnload(function() if not state.unloaded then doCleanup() end end)
+    end
+    if Window and Window.Ready then
+        Window:Ready()
+    end
 
 end
 _buildScriptUI()
