@@ -6027,7 +6027,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         AddUIShadow(TrackFrame, 20, 0.5)
 
         local initialPct = (maxVal > minVal) and math.clamp((defaultVal - minVal) / (maxVal - minVal), 0, 1) or 0
-        local knobSize = (type(sliderOptions) == "table" and sliderOptions.KnobSize) or 22
+        local trackH = (size and size.Y and size.Y.Offset > 0) and size.Y.Offset or 14
+        local knobSize = (type(sliderOptions) == "table" and sliderOptions.KnobSize) or math.max(10, trackH)
+        local function KnobPosForPct(p)
+            return UDim2.new(p, math.floor(knobSize * (0.5 - p)), 0.5, 0)
+        end
 
         local function GetFormattedValue(val, pct)
             if valueFormat == "percent" or valueFormat == "%" or suffix == "%" then
@@ -6071,15 +6075,15 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
         local function BrightenSliderKnob(col, amt)
             local h, s, v = Color3.toHSV(col or Color3.fromRGB(110, 150, 255))
-            return Color3.fromHSV(h, math.max(0, s * 0.9), math.min(1, v + (amt or 0.14)))
+            return Color3.fromHSV(h, math.max(0, s * 0.72), math.min(1, v + (amt or 0.24)))
         end
 
         local HandleFrame = Instance.new("Frame")
         HandleFrame.Name = "SliderHandle"
         HandleFrame.Size = UDim2.new(0, knobSize, 0, knobSize)
         HandleFrame.AnchorPoint = Vector2.new(0.5, 0.5)
-        HandleFrame.Position = UDim2.new(initialPct, 0, 0.5, 0)
-        HandleFrame.BackgroundColor3 = Window.CurrentTheme.ButtonBG
+        HandleFrame.Position = KnobPosForPct(initialPct)
+        HandleFrame.BackgroundColor3 = BrightenSliderKnob(Window.CurrentTheme.ButtonBG, 0.22)
         HandleFrame.BackgroundTransparency = 0
         HandleFrame.BorderSizePixel = 0
         HandleFrame.ZIndex = 12
@@ -6094,7 +6098,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         BaseCircle.Size = UDim2.new(1, 0, 1, 0)
         BaseCircle.BackgroundTransparency = 1
         BaseCircle.Image = "rbxassetid://87661437590626"
-        BaseCircle.ImageColor3 = BrightenSliderKnob(Window.CurrentTheme.ButtonBG, 0.14)
+        BaseCircle.ImageColor3 = BrightenSliderKnob(Window.CurrentTheme.ButtonBG, 0.36)
         BaseCircle.ZIndex = 13
         BaseCircle.Parent = HandleFrame
 
@@ -6164,7 +6168,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             local pct = (maxVal > minVal) and math.clamp((snappedVal - minVal) / (maxVal - minVal), 0, 1) or 0
 
             FilledPart.Size = UDim2.new(pct, 0, 1, 0)
-            HandleFrame.Position = UDim2.new(pct, 0, 0.5, 0)
+            HandleFrame.Position = KnobPosForPct(pct)
 
             if snappedVal ~= currentVal or isFirstClick then
                 currentVal = snappedVal
@@ -6291,7 +6295,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 currentVal = val
                 local pct = (maxVal > minVal) and math.clamp((val - minVal) / (maxVal - minVal), 0, 1) or 0
                 FilledPart.Size = UDim2.new(pct, 0, 1, 0)
-                HandleFrame.Position = UDim2.new(pct, 0, 0.5, 0)
+                HandleFrame.Position = KnobPosForPct(pct)
                 AnimateValueLabel(currentVal, pct)
                 if triggerCallback then
                     if onValueChange and not triggerOnRelease then
@@ -6358,8 +6362,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             RefreshTheme = function(theme)
                 TrackFrame.BackgroundColor3 = GetThemedDarkColor(theme)
                 FilledPart.BackgroundColor3 = theme.ButtonBG
-                HandleFrame.BackgroundColor3 = theme.ButtonBG
-                BaseCircle.ImageColor3 = BrightenSliderKnob(theme.ButtonBG, 0.14)
+                HandleFrame.BackgroundColor3 = BrightenSliderKnob(theme.ButtonBG, 0.22)
+                BaseCircle.ImageColor3 = BrightenSliderKnob(theme.ButtonBG, 0.36)
                 if ValueLabel then
                     ValueLabel.TextColor3 = theme.Text
                 end
@@ -8706,6 +8710,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     SearchBarContainer.Parent = TopFrame
 
     -- Responsive search bar width (42% of TopFrame, clamped 160-320px)
+    local SearchConnector, SearchDividerLine
     local function UpdateSearchBarWidth()
         local topW = TopFrame.AbsoluteSize.X
         if topW <= 0 then return end
@@ -8715,6 +8720,10 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         if SearchResultsOverlay then
             SearchResultsOverlay.Size = UDim2.new(0, barW, 0, SearchResultsOverlay.Size.Y.Offset)
             SearchResultsOverlay.Position = UDim2.new(0.5, -math.floor(barW / 2), 0, 34)
+        end
+        if SearchConnector then
+            SearchConnector.Size = UDim2.new(0, barW, 0, 8)
+            SearchConnector.Position = UDim2.new(0.5, -math.floor(barW / 2), 0, 30)
         end
     end
     TrackConn(TopFrame:GetPropertyChangedSignal("AbsoluteSize"):Connect(UpdateSearchBarWidth))
@@ -8783,6 +8792,29 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     ApplyCornerRadii(ResultsCorner, 0, 0, 12, 12)
     ResultsCorner.Parent = SearchResultsOverlay
 
+    -- Solid bridge frame + section-style divider covering the seam between SearchBarContainer and SearchResultsOverlay
+    SearchConnector = Instance.new("Frame")
+    SearchConnector.Name = "SearchConnector"
+    SearchConnector.Size = UDim2.new(0, 230, 0, 8)
+    SearchConnector.Position = UDim2.new(0.5, -115, 0, 30)
+    SearchConnector.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme)
+    SearchConnector.BackgroundTransparency = 0
+    SearchConnector.BorderSizePixel = 0
+    SearchConnector.ZIndex = 49
+    SearchConnector.Visible = false
+    SearchConnector.Parent = MainContainer
+
+    SearchDividerLine = Instance.new("ImageLabel")
+    SearchDividerLine.Name = "SearchDividerLine"
+    SearchDividerLine.Size = UDim2.new(1, -16, 0, 2)
+    SearchDividerLine.Position = UDim2.new(0, 8, 0.5, -1)
+    SearchDividerLine.BackgroundTransparency = 1
+    SearchDividerLine.Image = "rbxassetid://133887791984569"
+    SearchDividerLine.ImageColor3 = Window.CurrentTheme.Divider or Color3.fromRGB(65, 70, 88)
+    SearchDividerLine.ImageTransparency = 0.25
+    SearchDividerLine.ZIndex = 50
+    SearchDividerLine.Parent = SearchConnector
+
     AddUIShadow(SearchResultsOverlay, 20, 0.5)
 
     local ResultsScroll = Instance.new("ScrollingFrame")
@@ -8819,6 +8851,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         if query == "" then
             ClearSearchBtn.Visible = false
             SearchResultsOverlay.Visible = false
+            if SearchConnector then SearchConnector.Visible = false end
             SearchResultsOverlay.Size = UDim2.new(0, barW, 0, 0)
             SearchResultsOverlay.Position = UDim2.new(0.5, -math.floor(barW / 2), 0, 34)
             ApplyCornerRadii(SearchCorner, 13, 13, 13, 13)
@@ -8833,6 +8866,15 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         ClearSearchBtn.Visible = true
         ApplyCornerRadii(SearchCorner, 13, 13, 0, 0)
         ApplyCornerRadii(ResultsCorner, 0, 0, 12, 12)
+        if SearchConnector then
+            SearchConnector.Size = UDim2.new(0, barW, 0, 8)
+            SearchConnector.Position = UDim2.new(0.5, -math.floor(barW / 2), 0, 30)
+            SearchConnector.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme)
+            if SearchDividerLine then
+                SearchDividerLine.ImageColor3 = Window.CurrentTheme.Divider or Color3.fromRGB(65, 70, 88)
+            end
+            SearchConnector.Visible = true
+        end
 
         for _, item in ipairs(Window.SearchableItems) do
             if item.TabName == Window.ActiveTab and item.Instance and item.Instance.Parent then
@@ -8963,6 +9005,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 end
 
                 SearchResultsOverlay.Visible = false
+                if SearchConnector then SearchConnector.Visible = false end
                 SearchResultsOverlay.Size = UDim2.new(0, barW, 0, 0)
                 ApplyCornerRadii(SearchCorner, 13, 13, 13, 13)
                 for _, it in ipairs(Window.SearchableItems) do
@@ -9201,12 +9244,13 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
     local ActiveTabGlow = Instance.new("Frame")
     ActiveTabGlow.Name = "ActiveTabGlow"
+    ActiveTabGlow.AnchorPoint = Vector2.new(0, 0.5)
     ActiveTabGlow.Size = UDim2.new(0, 176, 0, 26)
-    ActiveTabGlow.Position = UDim2.new(0, 10, 0, 0)
-    ActiveTabGlow.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-    ActiveTabGlow.BackgroundTransparency = 1
+    ActiveTabGlow.Position = UDim2.new(0, 5, 0.5, 0)
+    ActiveTabGlow.BackgroundColor3 = Window.CurrentTheme.ButtonBG or Color3.fromRGB(110, 150, 255)
+    ActiveTabGlow.BackgroundTransparency = 0
     ActiveTabGlow.BorderSizePixel = 0
-    ActiveTabGlow.ZIndex = 3
+    ActiveTabGlow.ZIndex = 2
     ActiveTabGlow.Visible = false
     ActiveTabGlow.Parent = SidebarIndicatorLayer
 
@@ -9224,6 +9268,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     })
     ActiveGradient.Parent = ActiveTabGlow
 
+    -- Keep SidebarIndicatorLayer strictly behind SidebarScroll (icons/text)
+    SidebarIndicatorLayer.ZIndex = 2
     Window.SidebarIndicatorLayer = SidebarIndicatorLayer
     Window.ActiveTabGlow = ActiveTabGlow
 
@@ -9239,26 +9285,22 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         local scale = (UIScaleConstraint and UIScaleConstraint.Scale) or 1
         if scale <= 0 then scale = 1 end
         
-        local targetY = (container.AbsolutePosition.Y - SidebarIndicatorLayer.AbsolutePosition.Y) / scale
+        local targetCenterY = (container.AbsolutePosition.Y - SidebarIndicatorLayer.AbsolutePosition.Y + (container.AbsoluteSize.Y * 0.5)) / scale
         local targetX = (container.AbsolutePosition.X - SidebarIndicatorLayer.AbsolutePosition.X) / scale
         local targetW = (container.AbsoluteSize.X / scale) - 10
         local targetH = (container.AbsoluteSize.Y / scale) - 8
         if targetW <= 0 or targetH <= 0 then return end
 
-        local targetPos = UDim2.new(0, targetX + 5, 0, targetY + 4)
+        local targetPos = UDim2.new(0, targetX + 5, 0, targetCenterY)
         local targetSize = UDim2.new(0, targetW, 0, targetH)
 
+        ActiveTabGlow.BackgroundColor3 = Window.CurrentTheme.ButtonBG or Color3.fromRGB(110, 150, 255)
+        ActiveTabGlow.BackgroundTransparency = 0
+        ActiveTabGlow.ZIndex = 2
         if not ActiveTabGlow.Visible or instant then
             ActiveTabGlow.Position = targetPos
             ActiveTabGlow.Size = targetSize
             ActiveTabGlow.Visible = true
-            if instant and ActiveTabGlow.BackgroundTransparency > 0 then
-                TweenService:Create(ActiveTabGlow, TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-                    BackgroundTransparency = 0
-                }):Play()
-            else
-                ActiveTabGlow.BackgroundTransparency = 0
-            end
         else
             TweenService:Create(ActiveTabGlow, TweenInfo.new(0.30, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
                 Position = targetPos,
@@ -9302,12 +9344,12 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             if curTab and curTab.Container then
                 local scale = (UIScaleConstraint and UIScaleConstraint.Scale) or 1
                 if scale <= 0 then scale = 1 end
-                local targetY = (curTab.Container.AbsolutePosition.Y - SidebarIndicatorLayer.AbsolutePosition.Y) / scale
+                local targetCenterY = (curTab.Container.AbsolutePosition.Y - SidebarIndicatorLayer.AbsolutePosition.Y + (curTab.Container.AbsoluteSize.Y * 0.5)) / scale
                 local targetX = (curTab.Container.AbsolutePosition.X - SidebarIndicatorLayer.AbsolutePosition.X) / scale
                 local targetW = (curTab.Container.AbsoluteSize.X / scale) - 10
                 local targetH = (curTab.Container.AbsoluteSize.Y / scale) - 8
                 if targetW > 0 and targetH > 0 then
-                    ActiveTabGlow.Position = UDim2.new(0, targetX + 5, 0, targetY + 4)
+                    ActiveTabGlow.Position = UDim2.new(0, targetX + 5, 0, targetCenterY)
                     ActiveTabGlow.Size = UDim2.new(0, targetW, 0, targetH)
                 end
             end
@@ -9420,7 +9462,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     MadebyText.Name = "MadebyText"
     MadebyText.Size = UDim2.new(1, -68, 0, 22)
     MadebyText.AnchorPoint = Vector2.new(0, 0)
-    MadebyText.Position = showDiscord and UDim2.new(0, 62, 0, 7) or UDim2.new(0, 62, 0.5, -11)
+    MadebyText.Position = showDiscord and UDim2.new(0, 62, 0, 11) or UDim2.new(0, 62, 0.5, -11)
     MadebyText.BackgroundTransparency = 1
     MadebyText.FontFace = FontRegular
     local rawPlayerName = lp and lp.Name or "Player"
@@ -10035,7 +10077,13 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                     if tab.IconBox then
                         tab.IconBox.Visible = true
                         tab.Button.Text = ""
-                        TweenService:Create(tab.IconBox, ease, {Position = UDim2.new(0.5, -14, 0.5, -14)}):Play()
+                        TweenService:Create(tab.IconBox, ease, {
+                            Size = UDim2.new(0, 35, 0, 35),
+                            Position = UDim2.new(0.5, -17, 0.5, -17)
+                        }):Play()
+                        if tab.Icon then
+                            TweenService:Create(tab.Icon, ease, {Size = UDim2.new(0, 21, 0, 21)}):Play()
+                        end
                     elseif tab.Icon then
                         tab.Icon.Visible = true
                         tab.Button.Text = ""
@@ -10049,7 +10097,13 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                     tab.Button.Visible = true
                     if tab.IconBox then
                         tab.IconBox.Visible = true
-                        TweenService:Create(tab.IconBox, ease, {Position = UDim2.new(0, 6, 0.5, -14)}):Play()
+                        TweenService:Create(tab.IconBox, ease, {
+                            Size = UDim2.new(0, 28, 0, 28),
+                            Position = UDim2.new(0, 6, 0.5, -14)
+                        }):Play()
+                        if tab.Icon then
+                            TweenService:Create(tab.Icon, ease, {Size = UDim2.new(0, 17, 0, 17)}):Play()
+                        end
                         tab.Button.Position = UDim2.new(0, 42, 0, 0)
                         tab.Button.Size = UDim2.new(1, -48, 1, 0)
                         tab.Button.TextXAlignment = Enum.TextXAlignment.Left
@@ -10121,9 +10175,10 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
         local HoverGlow = Instance.new("Frame")
         HoverGlow.Name = "HoverGlow"
+        HoverGlow.AnchorPoint = Vector2.new(0, 0.5)
         HoverGlow.Size = UDim2.new(1, -10, 1, -8)
-        HoverGlow.Position = UDim2.new(0, 5, 0, 4)
-        HoverGlow.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+        HoverGlow.Position = UDim2.new(0, 5, 0.5, 0)
+        HoverGlow.BackgroundColor3 = Window.CurrentTheme.ButtonBG or Color3.fromRGB(110, 150, 255)
         HoverGlow.BackgroundTransparency = 1
         HoverGlow.BorderSizePixel = 0
         HoverGlow.ZIndex = 1
@@ -12281,6 +12336,60 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 table.insert(Window.RegisteredCustom, {
                     RefreshTheme = function(theme)
                         RefreshAllSectionStrokes(theme)
+                        -- Keep sidebar tab icon boxes, strokes, active/hover glow, and search seam synced to theme
+                        local accent = (theme and theme.ButtonBG) or Color3.fromRGB(110, 150, 255)
+                        local div = (theme and theme.Divider) or Color3.fromRGB(65, 70, 88)
+                        if ActiveTabGlow then
+                            ActiveTabGlow.BackgroundColor3 = accent
+                        end
+                        if SearchConnector then
+                            SearchConnector.BackgroundColor3 = GetThemedDarkColor(theme)
+                        end
+                        if SearchDividerLine then
+                            SearchDividerLine.ImageColor3 = div
+                        end
+                        if Window.Tabs then
+                            for tName, tObj in pairs(Window.Tabs) do
+                                if tObj then
+                                    local isAct = (Window.ActiveTab == tName or Window.ActiveTab == tObj.Name)
+                                    if tObj.HoverGlow then
+                                        tObj.HoverGlow.BackgroundColor3 = accent
+                                    end
+                                    if tObj.IconBox then
+                                        if isAct then
+                                            tObj.IconBox.BackgroundColor3 = accent
+                                            tObj.IconBox.BackgroundTransparency = 0.86
+                                        else
+                                            tObj.IconBox.BackgroundColor3 = GetThemedDarkColor(theme)
+                                            tObj.IconBox.BackgroundTransparency = 0.25
+                                        end
+                                    end
+                                    if tObj.IconStroke then
+                                        if isAct then
+                                            tObj.IconStroke.Color = Color3.new(1, 1, 1)
+                                            tObj.IconStroke.Transparency = 0.15
+                                        else
+                                            tObj.IconStroke.Color = div
+                                            tObj.IconStroke.Transparency = 0.45
+                                        end
+                                    end
+                                    if tObj.IconStrokeGrad then
+                                        if isAct then
+                                            tObj.IconStrokeGrad.Color = ColorSequence.new({
+                                                ColorSequenceKeypoint.new(0.0, div),
+                                                ColorSequenceKeypoint.new(0.25, accent),
+                                                ColorSequenceKeypoint.new(0.5, accent:Lerp(Color3.new(1, 1, 1), 0.3)),
+                                                ColorSequenceKeypoint.new(0.75, accent),
+                                                ColorSequenceKeypoint.new(1.0, div),
+                                            })
+                                            tObj.IconStrokeGrad.Enabled = true
+                                        else
+                                            tObj.IconStrokeGrad.Enabled = false
+                                        end
+                                    end
+                                end
+                            end
+                        end
                     end
                 })
 
