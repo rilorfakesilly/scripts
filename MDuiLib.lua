@@ -2231,13 +2231,13 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         HeaderTrigger.ZIndex = 12
         HeaderTrigger.Parent = DropdownFrame
 
-        -- Dropdown Content overlay menu
+        -- Dropdown Content overlay menu (solid opaque background)
         local DropdownContent = Instance.new("Frame")
         DropdownContent.Name = GenerateSafeName("DropdownContent")
         DropdownContent.Size = UDim2.new(0, 0, 0, 0)
         DropdownContent.Position = UDim2.new(0, 0, 0, 0)
         DropdownContent.BackgroundColor3 = DropdownFrame.BackgroundColor3
-        DropdownContent.BackgroundTransparency = (inSection and Window.SectionsTransparent) and (Window.ElementsTransparency or 0.33) or DropdownFrame.BackgroundTransparency
+        DropdownContent.BackgroundTransparency = 0
         DropdownContent.BorderSizePixel = 0
         DropdownContent.ClipsDescendants = true
         DropdownContent.Visible = false
@@ -5791,7 +5791,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
     function Window:CreateMDToggle(parent, position, size, initialState, onToggle, identifier, keybindConfig)
         parent = ResolveParent(parent)
-        size = size or UDim2.new(0, 56, 0, 26)
+        size = size or UDim2.new(0, 54, 0, 23)
 
         local ToggleFrame = Instance.new("Frame")
         ToggleFrame.Name = GenerateSafeName("Toggle")
@@ -5817,9 +5817,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
         local KnobFrame = Instance.new("Frame")
         KnobFrame.Name = GenerateSafeName("Knob")
-        KnobFrame.Size = UDim2.new(0, 22, 0, 22)
+        KnobFrame.Size = UDim2.new(0, 20, 0, 20)
         KnobFrame.AnchorPoint = Vector2.new(0.5, 0.5)
-        KnobFrame.Position = initialState and UDim2.new(1, -13, 0.5, 0) or UDim2.new(0, 13, 0.5, 0)
+        KnobFrame.Position = initialState and UDim2.new(1, -12, 0.5, 0) or UDim2.new(0, 12, 0.5, 0)
         KnobFrame.Rotation = initialState and 0 or 225
         KnobFrame.BackgroundColor3 = initialState and GetOnAccent(Window.CurrentTheme.ButtonBG) or Window.CurrentTheme.ButtonBG
         KnobFrame.BackgroundTransparency = 0
@@ -5854,7 +5854,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
         local function PerformToggle(newState, triggerCallback)
             isToggled = (newState == true)
-            local targetKnobPos = isToggled and UDim2.new(1, -13, 0.5, 0) or UDim2.new(0, 13, 0.5, 0)
+            local targetKnobPos = isToggled and UDim2.new(1, -12, 0.5, 0) or UDim2.new(0, 12, 0.5, 0)
             local targetRotation = isToggled and 0 or 225
             local targetBG = isToggled and Window.CurrentTheme.ButtonBG or GetThemedDarkColor(Window.CurrentTheme)
             local targetBaseColor = isToggled and GetOnAccent(Window.CurrentTheme.ButtonBG) or Window.CurrentTheme.ButtonBG
@@ -7496,8 +7496,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
         local ToggleFrame = Instance.new("Frame")
         ToggleFrame.Name = "TogglePill"
-        ToggleFrame.Size = UDim2.new(0, 44, 0, 24)
-        ToggleFrame.Position = UDim2.new(1, -54, 0.5, -12)
+        ToggleFrame.Size = UDim2.new(0, 43, 0, 22)
+        ToggleFrame.Position = UDim2.new(1, -53, 0.5, -11)
         ToggleFrame.BackgroundColor3 = initialState and Window.CurrentTheme.ButtonBG or ((Window.CurrentTheme.CardBG == Color3.fromRGB(255, 255, 255)) and Color3.fromRGB(200, 205, 215) or Color3.fromRGB(35, 38, 48))
         ToggleFrame.BackgroundTransparency = 0.05
         ToggleFrame.BorderSizePixel = 0
@@ -7527,8 +7527,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         local KnobFrame = Instance.new("Frame")
         KnobFrame.Name = GenerateSafeName("Knob")
         KnobFrame.AnchorPoint = Vector2.new(0.5, 0.5)
-        KnobFrame.Size = UDim2.new(0, 18, 0, 18)
-        KnobFrame.Position = isToggled and UDim2.new(1, -12, 0.5, 0) or UDim2.new(0, 12, 0.5, 0)
+        KnobFrame.Size = UDim2.new(0, 16, 0, 16)
+        KnobFrame.Position = isToggled and UDim2.new(1, -11, 0.5, 0) or UDim2.new(0, 11, 0.5, 0)
         KnobFrame.Rotation = isToggled and 0 or 225
         KnobFrame.BackgroundColor3 = isToggled and GetOnAccent(Window.CurrentTheme.ButtonBG) or Window.CurrentTheme.ButtonBG
         KnobFrame.BackgroundTransparency = 0
@@ -7564,7 +7564,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
         local function PerformToggle(newState, triggerCallback)
             isToggled = (newState == true)
-            local targetKnobPos = isToggled and UDim2.new(1, -12, 0.5, 0) or UDim2.new(0, 12, 0.5, 0)
+            local targetKnobPos = isToggled and UDim2.new(1, -11, 0.5, 0) or UDim2.new(0, 11, 0.5, 0)
             local targetRotation = isToggled and 0 or 225
             local targetBG = isToggled and Window.CurrentTheme.ButtonBG or GetThemedDarkColor(Window.CurrentTheme)
             local targetBaseColor = isToggled and GetOnAccent(Window.CurrentTheme.ButtonBG) or Window.CurrentTheme.ButtonBG
@@ -8714,7 +8714,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         SearchBarContainer.Position = UDim2.new(0.5, -math.floor(barW / 2), 0.5, -13)
         if SearchResultsOverlay then
             SearchResultsOverlay.Size = UDim2.new(0, barW, 0, SearchResultsOverlay.Size.Y.Offset)
-            SearchResultsOverlay.Position = UDim2.new(0.5, -math.floor(barW / 2), 0, 36)
+            SearchResultsOverlay.Position = UDim2.new(0.5, -math.floor(barW / 2), 0, 34)
         end
     end
     TrackConn(TopFrame:GetPropertyChangedSignal("AbsoluteSize"):Connect(UpdateSearchBarWidth))
@@ -8780,7 +8780,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     SearchResultsOverlay.Parent = MainContainer
 
     local ResultsCorner = Instance.new("UICorner")
-    ResultsCorner.CornerRadius = UDim.new(0, 12)
+    ApplyCornerRadii(ResultsCorner, 0, 0, 12, 12)
     ResultsCorner.Parent = SearchResultsOverlay
 
     AddUIShadow(SearchResultsOverlay, 20, 0.5)
@@ -8799,15 +8799,15 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     ResultsScroll.Parent = SearchResultsOverlay
 
     local ResultsPadding = Instance.new("UIPadding")
-    ResultsPadding.PaddingTop = UDim.new(0, 5)
-    ResultsPadding.PaddingBottom = UDim.new(0, 5)
-    ResultsPadding.PaddingLeft = UDim.new(0, 4)
-    ResultsPadding.PaddingRight = UDim.new(0, 4)
+    ResultsPadding.PaddingTop = UDim.new(0, 0)
+    ResultsPadding.PaddingBottom = UDim.new(0, 4)
+    ResultsPadding.PaddingLeft = UDim.new(0, 0)
+    ResultsPadding.PaddingRight = UDim.new(0, 0)
     ResultsPadding.Parent = ResultsScroll
 
     local ResultsLayout = Instance.new("UIListLayout")
     ResultsLayout.SortOrder = Enum.SortOrder.LayoutOrder
-    ResultsLayout.Padding = UDim.new(0, 3)
+    ResultsLayout.Padding = UDim.new(0, 0)
     ResultsLayout.Parent = ResultsScroll
 
     -- Sync width once layout is ready
@@ -8820,7 +8820,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             ClearSearchBtn.Visible = false
             SearchResultsOverlay.Visible = false
             SearchResultsOverlay.Size = UDim2.new(0, barW, 0, 0)
-            SearchResultsOverlay.Position = UDim2.new(0.5, -math.floor(barW / 2), 0, 36)
+            SearchResultsOverlay.Position = UDim2.new(0.5, -math.floor(barW / 2), 0, 34)
+            ApplyCornerRadii(SearchCorner, 13, 13, 13, 13)
             for _, item in ipairs(Window.SearchableItems) do
                 if item.Instance and item.Instance.Parent then
                     item.Instance.Visible = true
@@ -8830,6 +8831,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         end
 
         ClearSearchBtn.Visible = true
+        ApplyCornerRadii(SearchCorner, 13, 13, 0, 0)
+        ApplyCornerRadii(ResultsCorner, 0, 0, 12, 12)
 
         for _, item in ipairs(Window.SearchableItems) do
             if item.TabName == Window.ActiveTab and item.Instance and item.Instance.Parent then
@@ -8867,9 +8870,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             emptyLabel.Parent = ResultsScroll
 
             SearchResultsOverlay.Visible = true
-            SearchResultsOverlay.Position = UDim2.new(0.5, -math.floor(barW / 2), 0, 36)
+            SearchResultsOverlay.Position = UDim2.new(0.5, -math.floor(barW / 2), 0, 34)
             TweenService:Create(SearchResultsOverlay, TweenInfo.new(0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-                Size = UDim2.new(0, barW, 0, 38)
+                Size = UDim2.new(0, barW, 0, 32)
             }):Play()
             return
         end
@@ -8879,7 +8882,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             local item = matches[i]
             local rowBtn = Instance.new("TextButton")
             rowBtn.Name = "SearchResult"
-            rowBtn.Size = UDim2.new(1, -4, 0, 30)
+            rowBtn.Size = UDim2.new(1, 0, 0, 30)
             rowBtn.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme)
             rowBtn.BackgroundTransparency = 0
             rowBtn.Text = ""
@@ -8888,11 +8891,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
             local rowCorner = Instance.new("UICorner")
             if maxToShow == 1 then
-                rowCorner.CornerRadius = UDim.new(0, 6)
+                ApplyCornerRadii(rowCorner, 0, 0, 12, 12)
             elseif i == 1 then
-                ApplyCornerRadii(rowCorner, 6, 6, 0, 0)
+                ApplyCornerRadii(rowCorner, 0, 0, 0, 0)
             elseif i == maxToShow then
-                ApplyCornerRadii(rowCorner, 0, 0, 6, 6)
+                ApplyCornerRadii(rowCorner, 0, 0, 12, 12)
             else
                 ApplyCornerRadii(rowCorner, 0, 0, 0, 0)
             end
@@ -8961,6 +8964,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
                 SearchResultsOverlay.Visible = false
                 SearchResultsOverlay.Size = UDim2.new(0, barW, 0, 0)
+                ApplyCornerRadii(SearchCorner, 13, 13, 13, 13)
                 for _, it in ipairs(Window.SearchableItems) do
                     if it.Instance and it.Instance.Parent then
                         it.Instance.Visible = true
@@ -9197,9 +9201,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
     local ActiveTabGlow = Instance.new("Frame")
     ActiveTabGlow.Name = "ActiveTabGlow"
-    ActiveTabGlow.Size = UDim2.new(0, 155, 0, 30)
+    ActiveTabGlow.Size = UDim2.new(0, 176, 0, 26)
     ActiveTabGlow.Position = UDim2.new(0, 10, 0, 0)
-    ActiveTabGlow.BackgroundColor3 = Color3.fromRGB(220, 225, 235)
+    ActiveTabGlow.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
     ActiveTabGlow.BackgroundTransparency = 1
     ActiveTabGlow.BorderSizePixel = 0
     ActiveTabGlow.ZIndex = 3
@@ -9210,10 +9214,24 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     ActiveCorner.CornerRadius = UDim.new(0, 6)
     ActiveCorner.Parent = ActiveTabGlow
 
+    local ActiveGradient = Instance.new("UIGradient")
+    ActiveGradient.Name = "ActiveGradient"
+    ActiveGradient.Transparency = NumberSequence.new({
+        NumberSequenceKeypoint.new(0.0, 1.0),
+        NumberSequenceKeypoint.new(0.18, 0.78),
+        NumberSequenceKeypoint.new(0.82, 0.78),
+        NumberSequenceKeypoint.new(1.0, 1.0)
+    })
+    ActiveGradient.Parent = ActiveTabGlow
+
     Window.SidebarIndicatorLayer = SidebarIndicatorLayer
     Window.ActiveTabGlow = ActiveTabGlow
 
     local function UpdateActiveTabIndicator(instant)
+        if Window.SidebarCollapsed then
+            ActiveTabGlow.Visible = false
+            return
+        end
         if not Window.ActiveTab then return end
         local curTab = Window.Tabs[Window.ActiveTab]
         if not curTab or not curTab.Container or not curTab.Container.Parent then return end
@@ -9224,22 +9242,22 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         local targetY = (container.AbsolutePosition.Y - SidebarIndicatorLayer.AbsolutePosition.Y) / scale
         local targetX = (container.AbsolutePosition.X - SidebarIndicatorLayer.AbsolutePosition.X) / scale
         local targetW = (container.AbsoluteSize.X / scale) - 10
-        local targetH = (container.AbsoluteSize.Y / scale) - 4
+        local targetH = (container.AbsoluteSize.Y / scale) - 8
         if targetW <= 0 or targetH <= 0 then return end
 
-        local targetPos = UDim2.new(0, targetX + 5, 0, targetY + 2)
+        local targetPos = UDim2.new(0, targetX + 5, 0, targetY + 4)
         local targetSize = UDim2.new(0, targetW, 0, targetH)
 
         if not ActiveTabGlow.Visible or instant then
             ActiveTabGlow.Position = targetPos
             ActiveTabGlow.Size = targetSize
             ActiveTabGlow.Visible = true
-            if instant and ActiveTabGlow.BackgroundTransparency > 0.88 then
+            if instant and ActiveTabGlow.BackgroundTransparency > 0 then
                 TweenService:Create(ActiveTabGlow, TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-                    BackgroundTransparency = 0.88
+                    BackgroundTransparency = 0
                 }):Play()
             else
-                ActiveTabGlow.BackgroundTransparency = 0.88
+                ActiveTabGlow.BackgroundTransparency = 0
             end
         else
             TweenService:Create(ActiveTabGlow, TweenInfo.new(0.30, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
@@ -9287,9 +9305,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 local targetY = (curTab.Container.AbsolutePosition.Y - SidebarIndicatorLayer.AbsolutePosition.Y) / scale
                 local targetX = (curTab.Container.AbsolutePosition.X - SidebarIndicatorLayer.AbsolutePosition.X) / scale
                 local targetW = (curTab.Container.AbsoluteSize.X / scale) - 10
-                local targetH = (curTab.Container.AbsoluteSize.Y / scale) - 4
+                local targetH = (curTab.Container.AbsoluteSize.Y / scale) - 8
                 if targetW > 0 and targetH > 0 then
-                    ActiveTabGlow.Position = UDim2.new(0, targetX + 5, 0, targetY + 2)
+                    ActiveTabGlow.Position = UDim2.new(0, targetX + 5, 0, targetY + 4)
                     ActiveTabGlow.Size = UDim2.new(0, targetW, 0, targetH)
                 end
             end
@@ -9853,22 +9871,29 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 local lighter = Window.CurrentTheme.ButtonBG or Window.CurrentTheme.TopBG or Color3.fromRGB(90, 120, 200)
                 TweenService:Create(newTab.IconBox, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
                     BackgroundColor3 = lighter,
-                    BackgroundTransparency = 0.72
+                    BackgroundTransparency = 0.86
                 }):Play()
             end
             if newTab.IconStroke then
                 newTab.IconStroke.Color = Color3.new(1, 1, 1)
-                newTab.IconStroke.Transparency = 0.1
+                newTab.IconStroke.Transparency = 0.15
             end
             if newTab.IconStrokeGrad then
                 local accent = Window.CurrentTheme.ButtonBG or Color3.fromRGB(110, 150, 255)
                 local div = Window.CurrentTheme.Divider or Color3.fromRGB(65, 70, 88)
                 newTab.IconStrokeGrad.Color = ColorSequence.new({
                     ColorSequenceKeypoint.new(0.0, div),
-                    ColorSequenceKeypoint.new(0.42, accent),
-                    ColorSequenceKeypoint.new(0.5, accent:Lerp(Color3.new(1, 1, 1), 0.35)),
-                    ColorSequenceKeypoint.new(0.58, accent),
+                    ColorSequenceKeypoint.new(0.25, accent),
+                    ColorSequenceKeypoint.new(0.5, accent:Lerp(Color3.new(1, 1, 1), 0.3)),
+                    ColorSequenceKeypoint.new(0.75, accent),
                     ColorSequenceKeypoint.new(1.0, div),
+                })
+                newTab.IconStrokeGrad.Transparency = NumberSequence.new({
+                    NumberSequenceKeypoint.new(0.0, 0.5),
+                    NumberSequenceKeypoint.new(0.25, 0.2),
+                    NumberSequenceKeypoint.new(0.5, 0.0),
+                    NumberSequenceKeypoint.new(0.75, 0.2),
+                    NumberSequenceKeypoint.new(1.0, 0.5),
                 })
                 newTab.IconStrokeGrad.Enabled = true
             end
@@ -9975,6 +10000,21 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         TweenService:Create(SidebarScroll, ease, {Size = UDim2.new(0, targetW, 1, -52)}):Play()
         TweenService:Create(MainContentFrame, ease, {Size = UDim2.new(1, -targetW, 1, 0), Position = UDim2.new(0, targetW, 0, 0)}):Play()
 
+        -- Hide script name & discord text completely when collapsed, leaving only the centered logo
+        if MadebyText then
+            MadebyText.Visible = not Window.SidebarCollapsed
+        end
+        if DiscordBtn then
+            DiscordBtn.Visible = (not Window.SidebarCollapsed) and showDiscord
+        end
+        if MDicon then
+            local iconTargetPos = Window.SidebarCollapsed and UDim2.new(0.5, -22, 0.5, 0) or UDim2.new(0, 10, 0.5, 0)
+            TweenService:Create(MDicon, ease, {Position = iconTargetPos}):Play()
+        end
+        if ActiveTabGlow then
+            ActiveTabGlow.Visible = not Window.SidebarCollapsed
+        end
+
         task.delay(animTime, function()
             if Window.UpdateActiveTabIndicator then
                 Window.UpdateActiveTabIndicator(false)
@@ -9995,7 +10035,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                     if tab.IconBox then
                         tab.IconBox.Visible = true
                         tab.Button.Text = ""
-                        TweenService:Create(tab.IconBox, ease, {Position = UDim2.new(0.5, -12, 0.5, -12)}):Play()
+                        TweenService:Create(tab.IconBox, ease, {Position = UDim2.new(0.5, -14, 0.5, -14)}):Play()
                     elseif tab.Icon then
                         tab.Icon.Visible = true
                         tab.Button.Text = ""
@@ -10009,9 +10049,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                     tab.Button.Visible = true
                     if tab.IconBox then
                         tab.IconBox.Visible = true
-                        TweenService:Create(tab.IconBox, ease, {Position = UDim2.new(0, 8, 0.5, -12)}):Play()
-                        tab.Button.Position = UDim2.new(0, 40, 0, 0)
-                        tab.Button.Size = UDim2.new(1, -46, 1, 0)
+                        TweenService:Create(tab.IconBox, ease, {Position = UDim2.new(0, 6, 0.5, -14)}):Play()
+                        tab.Button.Position = UDim2.new(0, 42, 0, 0)
+                        tab.Button.Size = UDim2.new(1, -48, 1, 0)
                         tab.Button.TextXAlignment = Enum.TextXAlignment.Left
                     elseif tab.Icon then
                         tab.Icon.Visible = true
@@ -10081,8 +10121,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
         local HoverGlow = Instance.new("Frame")
         HoverGlow.Name = "HoverGlow"
-        HoverGlow.Size = UDim2.new(1, -10, 1, -4)
-        HoverGlow.Position = UDim2.new(0, 5, 0, 2)
+        HoverGlow.Size = UDim2.new(1, -10, 1, -8)
+        HoverGlow.Position = UDim2.new(0, 5, 0, 4)
         HoverGlow.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
         HoverGlow.BackgroundTransparency = 1
         HoverGlow.BorderSizePixel = 0
@@ -10122,8 +10162,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
             TabIconBox = Instance.new("Frame")
             TabIconBox.Name = "TabIconBox"
-            TabIconBox.Size = UDim2.new(0, 24, 0, 24)
-            TabIconBox.Position = Window.SidebarCollapsed and UDim2.new(0.5, -12, 0.5, -12) or UDim2.new(0, 8, 0.5, -12)
+            TabIconBox.Size = UDim2.new(0, 28, 0, 28)
+            TabIconBox.Position = Window.SidebarCollapsed and UDim2.new(0.5, -14, 0.5, -14) or UDim2.new(0, 6, 0.5, -14)
             TabIconBox.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme)
             TabIconBox.BackgroundTransparency = 0.25
             TabIconBox.BorderSizePixel = 0
@@ -10131,7 +10171,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             TabIconBox.Parent = TabContainer
 
             local iconBoxCorner = Instance.new("UICorner")
-            iconBoxCorner.CornerRadius = UDim.new(0, 6)
+            iconBoxCorner.CornerRadius = UDim.new(0, 7)
             iconBoxCorner.Parent = TabIconBox
 
             TabIconStroke = Instance.new("UIStroke")
@@ -10147,7 +10187,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
             TabIcon = Instance.new("ImageLabel")
             TabIcon.Name = "TabIcon"
-            TabIcon.Size = UDim2.new(0, 14, 0, 14)
+            TabIcon.Size = UDim2.new(0, 17, 0, 17)
             TabIcon.AnchorPoint = Vector2.new(0.5, 0.5)
             TabIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
             TabIcon.BackgroundTransparency = 1
@@ -10179,8 +10219,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             TabButton.TextXAlignment = Enum.TextXAlignment.Center
             TabButton.Text = TabIcon and "" or ((string.len(tabName) > 4) and (string.sub(tabName, 1, 4) .. ".") or tabName)
         else
-            TabButton.Size = UDim2.new(1, -46, 1, 0)
-            TabButton.Position = UDim2.new(0, 40, 0, 0)
+            TabButton.Size = UDim2.new(1, -48, 1, 0)
+            TabButton.Position = UDim2.new(0, 42, 0, 0)
             TabButton.TextXAlignment = Enum.TextXAlignment.Left
             TabButton.Text = tabName
         end
@@ -12268,11 +12308,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                             end
                         end
                     end
-                    -- Also rotate the active sidebar tab's icon-box stroke
+                    -- Gently rotate the active sidebar tab's icon-box stroke (slower to prevent flicker)
                     if Window.ActiveTab and Window.Tabs then
                         local curT = Window.Tabs[Window.ActiveTab]
                         if curT and curT.IconStrokeGrad and curT.IconStrokeGrad.Parent and curT.IconStrokeGrad.Enabled then
-                            curT.IconStrokeGrad.Rotation = (_strokeRot * 1.4) % 360
+                            curT.IconStrokeGrad.Rotation = (_strokeRot * 0.8) % 360
                         end
                     end
                 end)
@@ -13706,9 +13746,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         TrackConn(TabButton.MouseEnter:Connect(function()
             PlayHoverSFX()
             if Window.ActiveTab ~= tabName then
-                TweenService:Create(HoverGlow, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-                    BackgroundTransparency = 0
-                }):Play()
+                if not Window.SidebarCollapsed then
+                    TweenService:Create(HoverGlow, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+                        BackgroundTransparency = 0
+                    }):Play()
+                end
                 TweenService:Create(TabButton, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
                     TextColor3 = Window.CurrentTheme.Text
                 }):Play()
@@ -13800,21 +13842,28 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             if TabIcon then TabIcon.ImageColor3 = Window.CurrentTheme.Text end
             if TabIconBox then
                 TabIconBox.BackgroundColor3 = Window.CurrentTheme.ButtonBG or Window.CurrentTheme.TopBG or Color3.fromRGB(90, 120, 200)
-                TabIconBox.BackgroundTransparency = 0.72
+                TabIconBox.BackgroundTransparency = 0.86
             end
             if TabIconStroke then
                 TabIconStroke.Color = Color3.new(1, 1, 1)
-                TabIconStroke.Transparency = 0.1
+                TabIconStroke.Transparency = 0.15
             end
             if TabIconStrokeGrad then
                 local accent = Window.CurrentTheme.ButtonBG or Color3.fromRGB(110, 150, 255)
                 local div = Window.CurrentTheme.Divider or Color3.fromRGB(65, 70, 88)
                 TabIconStrokeGrad.Color = ColorSequence.new({
                     ColorSequenceKeypoint.new(0.0, div),
-                    ColorSequenceKeypoint.new(0.42, accent),
-                    ColorSequenceKeypoint.new(0.5, accent:Lerp(Color3.new(1, 1, 1), 0.35)),
-                    ColorSequenceKeypoint.new(0.58, accent),
+                    ColorSequenceKeypoint.new(0.25, accent),
+                    ColorSequenceKeypoint.new(0.5, accent:Lerp(Color3.new(1, 1, 1), 0.3)),
+                    ColorSequenceKeypoint.new(0.75, accent),
                     ColorSequenceKeypoint.new(1.0, div),
+                })
+                TabIconStrokeGrad.Transparency = NumberSequence.new({
+                    NumberSequenceKeypoint.new(0.0, 0.5),
+                    NumberSequenceKeypoint.new(0.25, 0.2),
+                    NumberSequenceKeypoint.new(0.5, 0.0),
+                    NumberSequenceKeypoint.new(0.75, 0.2),
+                    NumberSequenceKeypoint.new(1.0, 0.5),
                 })
                 TabIconStrokeGrad.Enabled = true
             end
