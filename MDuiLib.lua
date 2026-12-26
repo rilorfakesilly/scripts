@@ -14195,6 +14195,519 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         )
         Window.RegisteredColorPickers["CustomTheme"] = customThemeCP
 
+        -- Separate Theme Sharing / Saving / Loading (independent of script configs)
+        local THEME_FOLDER = "MorningDrift_Themes"
+        local function EnsureThemeFolder()
+            pcall(function()
+                if isfolder and makefolder and not isfolder(THEME_FOLDER) then
+                    makefolder(THEME_FOLDER)
+                end
+            end)
+        end
+
+        local function GetSavedThemeList()
+            local list = {}
+            pcall(function()
+                if listfiles and isfolder and isfolder(THEME_FOLDER) then
+                    for _, path in ipairs(listfiles(THEME_FOLDER)) do
+                        local name = tostring(path):match("([^/\\]+)%.json$")
+                        if name and name ~= "" then
+                            table.insert(list, name)
+                        end
+                    end
+                end
+            end)
+            table.sort(list)
+            if #list == 0 then table.insert(list, "None") end
+            return list
+        end
+
+        function Window:GetThemeShareData()
+            return {
+                _MDTheme = true,
+                Theme = Window.CurrentThemeKey or "Dark",
+                IsCustomTheme = Window.IsCustomTheme == true,
+                CustomThemeColor = (Window.CustomThemeColor and Window.CustomThemeColor:ToHex()) or nil,
+                BGTransparency = Window.CustomBGTransparency or 0.12,
+                ElementsTransparency = Window.ElementsTransparency or 0.33,
+                TopBottomTransparency = Window.TopBottomTransparency or (Window.CurrentTheme and Window.CurrentTheme.TopTrans) or 0.12,
+                Shadows = Window.ShadowsEnabled,
+                ShadowIntensity = math.floor((Window.ShadowIntensity or (1 / 1.8)) * 100),
+                SectionBGTransparent = Window.SectionsTransparent,
+                Blur = Window.BackgroundBlurEnabled,
+                Spiderweb = (Window.SpiderwebBGEnabled ~= nil) and Window.SpiderwebBGEnabled or Window.SpiderwebEnabled,
+                NoiseEnabled = Window.NoiseEnabled == true,
+                NoiseType = Window.NoiseType or "Texture",
+                NoiseSize = Window.NoiseSize or 128,
+            }
+        end
+
+        function Window:ApplyThemeShareData(data)
+            if type(data) ~= "table" then return false end
+            local themeKey = data.Theme
+            if themeKey == "Original" then themeKey = "Blue"
+            elseif themeKey == "Green" then themeKey = "Nature" end
+
+            if (data.IsCustomTheme or themeKey == "Custom") and data.CustomThemeColor and Window.ApplyCustomTheme then
+                pcall(function()
+                    Window:ApplyCustomTheme(Color3.fromHex(data.CustomThemeColor), false)
+                end)
+            elseif themeKey and Library.ThemePresets[themeKey] and Window.ApplyTheme then
+                pcall(function() Window:ApplyTheme(themeKey, false) end)
+            end
+
+            if data.BGTransparency ~= nil and Window.SetBackgroundTransparency then
+                pcall(function() Window:SetBackgroundTransparency(data.BGTransparency) end)
+            end
+            if data.ElementsTransparency ~= nil and Window.SetElementsTransparency then
+                pcall(function() Window:SetElementsTransparency(data.ElementsTransparency) end)
+            end
+            if data.TopBottomTransparency ~= nil and Window.SetTopBottomTransparency then
+                pcall(function() Window:SetTopBottomTransparency(data.TopBottomTransparency) end)
+            end
+            if data.Shadows ~= nil and Window.SetShadows then
+                pcall(function() Window:SetShadows(data.Shadows) end)
+            end
+            if data.ShadowIntensity ~= nil and Window.SetShadowIntensity then
+                pcall(function() Window:SetShadowIntensity(data.ShadowIntensity / 100) end)
+            end
+            if data.SectionBGTransparent ~= nil and Window.SetSectionsTransparent then
+                pcall(function() Window:SetSectionsTransparent(data.SectionBGTransparent) end)
+            end
+            if data.Blur ~= nil and Window.SetBackgroundBlur then
+                pcall(function() Window:SetBackgroundBlur(data.Blur) end)
+            end
+            if data.Spiderweb ~= nil and Window.SetSpiderwebBackground then
+                pcall(function() Window:SetSpiderwebBackground(data.Spiderweb) end)
+            end
+            if data.NoiseEnabled ~= nil and Window.SetNoiseEnabled then
+                pcall(function() Window:SetNoiseEnabled(data.NoiseEnabled) end)
+            end
+            if data.NoiseType ~= nil and Window.SetNoiseType then
+                pcall(function() Window:SetNoiseType(data.NoiseType) end)
+            end
+            if data.NoiseSize ~= nil and Window.SetNoiseSize then
+                pcall(function() Window:SetNoiseSize(data.NoiseSize) end)
+            end
+            if Window.UpdateThemeSwatches then
+                pcall(function() Window:UpdateThemeSwatches() end)
+            end
+            return true
+        end
+
+        function Window:ExportThemeToClipboard()
+            local ok, json = pcall(function() return HttpService:JSONEncode(Window:GetThemeShareData()) end)
+            if not ok or not json then
+                Window:Notify("Theme share", "Failed to encode theme JSON.", 3)
+                return nil
+            end
+            local copied = false
+            pcall(function()
+                if setclipboard then setclipboard(json); copied = true
+                elseif toclipboard then toclipboard(json); copied = true end
+            end)
+            Window:Notify("Theme share", copied and "Theme JSON copied to clipboard!" or "Clipboard unavailable.", 2.5)
+            return json
+        end
+
+        function Window:ImportThemeFromJSON(jsonStr)
+            if type(jsonStr) ~= "string" or jsonStr:gsub("%s+", "") == "" then
+                Window:Notify("Theme import", "Paste theme JSON first.", 3)
+                return false
+            end
+            local ok, decoded = pcall(function() return HttpService:JSONDecode(jsonStr) end)
+            if not ok or type(decoded) ~= "table" then
+                Window:Notify("Theme import", "Invalid theme JSON.", 3)
+                return false
+            end
+            Window:ApplyThemeShareData(decoded)
+            Window:Notify("Theme import", "Theme applied!", 2.5)
+            return true
+        end
+
+        function Window:SaveThemeFile(name)
+            local clean = tostring(name or ""):gsub("^%s+", ""):gsub("%s+$", ""):gsub("[^%w_%- ]", "")
+            if clean == "" then
+                Window:Notify("Theme save", "Enter a valid theme name.", 3)
+                return false
+            end
+            local ok, json = pcall(function() return HttpService:JSONEncode(Window:GetThemeShareData()) end)
+            if not ok or not json then return false end
+            EnsureThemeFolder()
+            local wrote = pcall(function()
+                if writefile then writefile(THEME_FOLDER .. "/" .. clean .. ".json", json) end
+            end)
+            if wrote then
+                Window:Notify("Theme saved", "Saved theme '" .. clean .. "'!", 2.5)
+                return clean
+            end
+            Window:Notify("Theme save", "Failed to write theme file.", 3)
+            return false
+        end
+
+        function Window:LoadThemeFile(name)
+            local clean = tostring(name or "")
+            if clean == "" or clean == "None" then
+                Window:Notify("Theme load", "Select a saved theme first.", 3)
+                return false
+            end
+            local path = THEME_FOLDER .. "/" .. clean .. ".json"
+            local raw = nil
+            pcall(function()
+                if isfile and readfile and isfile(path) then raw = readfile(path) end
+            end)
+            if not raw then
+                Window:Notify("Theme load", "Theme file not found.", 3)
+                return false
+            end
+            return Window:ImportThemeFromJSON(raw)
+        end
+
+        SettingsTab:AddDivider("Theme sharing & presets")
+        local themeJsonText = ""
+        local themeJsonBox = SettingsTab:AddTextbox("Theme JSON", "Paste theme JSON here...", "", function(txt)
+            themeJsonText = txt
+        end)
+        SettingsTab:AddButtonRow({
+            {
+                Text = "Copy theme",
+                Callback = function()
+                    Window:ExportThemeToClipboard()
+                end
+            },
+            {
+                Text = "Import theme",
+                Callback = function()
+                    local txt = (themeJsonBox and themeJsonBox.GetText and themeJsonBox.GetText()) or themeJsonText
+                    if Window:ImportThemeFromJSON(txt) and themeJsonBox and themeJsonBox.SetText then
+                        themeJsonBox.SetText("")
+                        themeJsonText = ""
+                    end
+                end
+            }
+        }, 28)
+
+        local themeSaveName = ""
+        local themeNameBox = SettingsTab:AddTextbox("Theme name", "e.g. MyTheme", "", function(txt)
+            themeSaveName = txt
+        end)
+        local selectedSavedTheme = "None"
+        local savedThemesDrop = SettingsTab:AddDropdown("Saved themes", GetSavedThemeList(), "None", function(sel)
+            selectedSavedTheme = sel
+        end)
+        SettingsTab:AddButtonRow({
+            {
+                Text = "Save theme",
+                Callback = function()
+                    local name = (themeNameBox and themeNameBox.GetText and themeNameBox.GetText()) or themeSaveName
+                    local saved = Window:SaveThemeFile(name)
+                    if saved and savedThemesDrop and savedThemesDrop.RefreshOptions then
+                        savedThemesDrop.RefreshOptions(GetSavedThemeList())
+                        if savedThemesDrop.SetSelected then savedThemesDrop.SetSelected(saved, false) end
+                        selectedSavedTheme = saved
+                    end
+                end
+            },
+            {
+                Text = "Load theme",
+                Callback = function()
+                    Window:LoadThemeFile(selectedSavedTheme)
+                end
+            }
+        }, 28)
+
+        -- Custom Images Manager
+        local CustomImagesLayer = Instance.new("Frame")
+        CustomImagesLayer.Name = "CustomImagesLayer"
+        CustomImagesLayer.Size = UDim2.new(1, 0, 1, 0)
+        CustomImagesLayer.Position = UDim2.new(0, 0, 0, 0)
+        CustomImagesLayer.BackgroundTransparency = 1
+        CustomImagesLayer.BorderSizePixel = 0
+        CustomImagesLayer.ClipsDescendants = true
+        CustomImagesLayer.ZIndex = 1
+        CustomImagesLayer.Parent = MainContainer
+        Window.CustomImagesLayer = CustomImagesLayer
+
+        Window.CustomImages = Window.CustomImages or {}
+        Window._CustomImageInstances = {}
+
+        local function NormalizeImageAsset(raw)
+            local s = tostring(raw or ""):gsub("^%s+", ""):gsub("%s+$", "")
+            if s == "" then return "" end
+            if s:find("://") then return s end
+            local num = s:match("%d+")
+            if num then return "rbxassetid://" .. num end
+            return s
+        end
+
+        function Window:RebuildCustomImages()
+            for _, inst in pairs(Window._CustomImageInstances) do
+                if inst and inst.Parent then pcall(function() inst:Destroy() end) end
+            end
+            table.clear(Window._CustomImageInstances)
+
+            for _, entry in ipairs(Window.CustomImages) do
+                if type(entry) == "table" and entry.ImageId and entry.ImageId ~= "" then
+                    local img = Instance.new("ImageLabel")
+                    img.Name = "CustomImg_" .. tostring(entry.Name or "Image")
+                    img.BackgroundTransparency = 1
+                    img.BorderSizePixel = 0
+                    img.AnchorPoint = Vector2.new(0.5, 0.5)
+                    img.Image = NormalizeImageAsset(entry.ImageId)
+                    img.Position = UDim2.new(math.clamp((tonumber(entry.PosX) or 50) / 100, 0, 1), 0, math.clamp((tonumber(entry.PosY) or 50) / 100, 0, 1), 0)
+                    img.Size = UDim2.new(0, math.max(8, tonumber(entry.SizeW) or 160), 0, math.max(8, tonumber(entry.SizeH) or 160))
+                    img.Rotation = tonumber(entry.Rotation) or 0
+                    img.ZIndex = math.clamp(math.floor(tonumber(entry.ZIndex) or 2), 1, 60)
+                    img.ImageTransparency = math.clamp((tonumber(entry.Transparency) or 0) / 100, 0, 1)
+                    if type(entry.Color) == "string" and entry.Color ~= "" then
+                        local okCol, col = pcall(function() return Color3.fromHex(entry.Color) end)
+                        img.ImageColor3 = okCol and col or Color3.new(1, 1, 1)
+                    else
+                        img.ImageColor3 = Color3.new(1, 1, 1)
+                    end
+                    local st = tostring(entry.ScaleType or "Fit")
+                    if st == "Stretch" then
+                        img.ScaleType = Enum.ScaleType.Stretch
+                    elseif st == "Crop" then
+                        img.ScaleType = Enum.ScaleType.Crop
+                    else
+                        img.ScaleType = Enum.ScaleType.Fit
+                    end
+                    img.Parent = CustomImagesLayer
+                    Window._CustomImageInstances[entry.Name] = img
+                end
+            end
+        end
+
+        function Window:GetCustomImages()
+            local copy = {}
+            for i, e in ipairs(Window.CustomImages or {}) do
+                if type(e) == "table" then
+                    copy[i] = {
+                        Name = e.Name,
+                        ImageId = e.ImageId,
+                        ScaleType = e.ScaleType or "Fit",
+                        PosX = tonumber(e.PosX) or 50,
+                        PosY = tonumber(e.PosY) or 50,
+                        SizeW = tonumber(e.SizeW) or 160,
+                        SizeH = tonumber(e.SizeH) or 160,
+                        Rotation = tonumber(e.Rotation) or 0,
+                        ZIndex = tonumber(e.ZIndex) or 2,
+                        Transparency = tonumber(e.Transparency) or 0,
+                        Color = e.Color or "FFFFFF",
+                    }
+                end
+            end
+            return copy
+        end
+
+        local imgDropObj = nil
+        local function GetCustomImageNames()
+            local list = {}
+            for _, e in ipairs(Window.CustomImages or {}) do
+                if e.Name and e.Name ~= "" then table.insert(list, e.Name) end
+            end
+            if #list == 0 then table.insert(list, "None") end
+            return list
+        end
+
+        function Window:SetCustomImages(list)
+            Window.CustomImages = {}
+            if type(list) == "table" then
+                for _, e in ipairs(list) do
+                    if type(e) == "table" and e.Name and e.ImageId then
+                        table.insert(Window.CustomImages, {
+                            Name = tostring(e.Name),
+                            ImageId = tostring(e.ImageId),
+                            ScaleType = tostring(e.ScaleType or "Fit"),
+                            PosX = tonumber(e.PosX) or 50,
+                            PosY = tonumber(e.PosY) or 50,
+                            SizeW = tonumber(e.SizeW) or 160,
+                            SizeH = tonumber(e.SizeH) or 160,
+                            Rotation = tonumber(e.Rotation) or 0,
+                            ZIndex = tonumber(e.ZIndex) or 2,
+                            Transparency = tonumber(e.Transparency) or 0,
+                            Color = tostring(e.Color or "FFFFFF"),
+                        })
+                    end
+                end
+            end
+            Window:RebuildCustomImages()
+            if imgDropObj and imgDropObj.RefreshOptions then
+                local names = GetCustomImageNames()
+                imgDropObj.RefreshOptions(names)
+                if imgDropObj.SetSelected then imgDropObj.SetSelected(names[1], false) end
+            end
+        end
+
+        SettingsTab.CurrentSectionContainer = nil
+        local customImgSection = SettingsTab:AddSection("Custom images", true)
+
+        local imgDraft = {
+            Name = "",
+            ImageId = "",
+            ScaleType = "Fit",
+            PosX = 50,
+            PosY = 50,
+            SizeW = 160,
+            SizeH = 160,
+            Rotation = 0,
+            ZIndex = 2,
+            Transparency = 0,
+            Color = Color3.new(1, 1, 1),
+        }
+        local editingImgName = nil
+        local selectedImgName = "None"
+
+        local imgNameBox = SettingsTab:AddTextbox("Image name", "e.g. Logo", "", function(txt)
+            imgDraft.Name = txt
+        end)
+        local imgIdBox = SettingsTab:AddTextbox("Image ID", "rbxassetid://... or number", "", function(txt)
+            imgDraft.ImageId = txt
+        end)
+        local imgScaleDrop = SettingsTab:AddDropdown("Scale type", {"Fit", "Stretch", "Crop"}, "Fit", function(v)
+            imgDraft.ScaleType = v
+        end)
+        local imgPosXSlider = SettingsTab:AddSlider("Position X", 0, 100, 50, function(v) imgDraft.PosX = v end, { Suffix = "%" })
+        local imgPosYSlider = SettingsTab:AddSlider("Position Y", 0, 100, 50, function(v) imgDraft.PosY = v end, { Suffix = "%" })
+        local imgSizeWSlider = SettingsTab:AddSlider("Width", 16, 800, 160, function(v) imgDraft.SizeW = v end, { Suffix = " px" })
+        local imgSizeHSlider = SettingsTab:AddSlider("Height", 16, 600, 160, function(v) imgDraft.SizeH = v end, { Suffix = " px" })
+        local imgRotSlider = SettingsTab:AddSlider("Rotation", 0, 360, 0, function(v) imgDraft.Rotation = v end, { Suffix = "°" })
+        local imgZSlider = SettingsTab:AddSlider("Z-Index", 1, 60, 2, function(v) imgDraft.ZIndex = v end, { Increment = 1 })
+        local imgTransSlider = SettingsTab:AddSlider("Transparency", 0, 100, 0, function(v) imgDraft.Transparency = v end, { Suffix = "%" })
+        local imgColorPicker = SettingsTab:AddColorPicker("Image color", Color3.new(1, 1, 1), function(c)
+            imgDraft.Color = c
+        end)
+
+        SettingsTab:AddButton("Save image", function()
+            local rawId = (imgIdBox and imgIdBox.GetText and imgIdBox.GetText()) or imgDraft.ImageId
+            local normId = NormalizeImageAsset(rawId)
+            if normId == "" then
+                Window:Notify("Custom image", "Enter an image ID first.", 3)
+                return
+            end
+            local rawName = (imgNameBox and imgNameBox.GetText and imgNameBox.GetText()) or imgDraft.Name
+            local cleanName = tostring(rawName or ""):gsub("^%s+", ""):gsub("%s+$", "")
+            if cleanName == "" then
+                cleanName = "Image_" .. tostring(#Window.CustomImages + 1)
+            end
+
+            local record = {
+                Name = cleanName,
+                ImageId = normId,
+                ScaleType = imgDraft.ScaleType or "Fit",
+                PosX = tonumber(imgDraft.PosX) or 50,
+                PosY = tonumber(imgDraft.PosY) or 50,
+                SizeW = tonumber(imgDraft.SizeW) or 160,
+                SizeH = tonumber(imgDraft.SizeH) or 160,
+                Rotation = tonumber(imgDraft.Rotation) or 0,
+                ZIndex = tonumber(imgDraft.ZIndex) or 2,
+                Transparency = tonumber(imgDraft.Transparency) or 0,
+                Color = (typeof(imgDraft.Color) == "Color3" and imgDraft.Color:ToHex()) or "FFFFFF",
+            }
+
+            local replaced = false
+            local matchName = editingImgName or cleanName
+            for i, e in ipairs(Window.CustomImages) do
+                if e.Name == matchName then
+                    Window.CustomImages[i] = record
+                    replaced = true
+                    break
+                end
+            end
+            if not replaced then
+                table.insert(Window.CustomImages, record)
+            end
+
+            editingImgName = nil
+            selectedImgName = cleanName
+            Window:RebuildCustomImages()
+            if imgDropObj and imgDropObj.RefreshOptions then
+                imgDropObj.RefreshOptions(GetCustomImageNames())
+                if imgDropObj.SetSelected then imgDropObj.SetSelected(cleanName, false) end
+            end
+            Window:Notify("Custom image", (replaced and "Updated '" or "Saved '") .. cleanName .. "'!", 2.5)
+        end)
+
+        imgDropObj = SettingsTab:AddDropdown("Saved images", GetCustomImageNames(), "None", function(sel)
+            selectedImgName = sel
+        end)
+
+        SettingsTab:AddButtonRow({
+            {
+                Text = "Edit",
+                Callback = function()
+                    if not selectedImgName or selectedImgName == "None" then
+                        Window:Notify("Custom image", "Select an image to edit.", 2.5)
+                        return
+                    end
+                    for _, e in ipairs(Window.CustomImages) do
+                        if e.Name == selectedImgName then
+                            editingImgName = e.Name
+                            imgDraft.Name = e.Name
+                            imgDraft.ImageId = e.ImageId
+                            imgDraft.ScaleType = e.ScaleType or "Fit"
+                            imgDraft.PosX = tonumber(e.PosX) or 50
+                            imgDraft.PosY = tonumber(e.PosY) or 50
+                            imgDraft.SizeW = tonumber(e.SizeW) or 160
+                            imgDraft.SizeH = tonumber(e.SizeH) or 160
+                            imgDraft.Rotation = tonumber(e.Rotation) or 0
+                            imgDraft.ZIndex = tonumber(e.ZIndex) or 2
+                            imgDraft.Transparency = tonumber(e.Transparency) or 0
+                            local okC, col = pcall(function() return Color3.fromHex(e.Color or "FFFFFF") end)
+                            imgDraft.Color = okC and col or Color3.new(1, 1, 1)
+
+                            if imgNameBox and imgNameBox.SetText then imgNameBox.SetText(imgDraft.Name) end
+                            if imgIdBox and imgIdBox.SetText then imgIdBox.SetText(imgDraft.ImageId) end
+                            if imgScaleDrop and imgScaleDrop.SetSelected then imgScaleDrop.SetSelected(imgDraft.ScaleType, false) end
+                            if imgPosXSlider and imgPosXSlider.SetValue then imgPosXSlider.SetValue(imgDraft.PosX, false) end
+                            if imgPosYSlider and imgPosYSlider.SetValue then imgPosYSlider.SetValue(imgDraft.PosY, false) end
+                            if imgSizeWSlider and imgSizeWSlider.SetValue then imgSizeWSlider.SetValue(imgDraft.SizeW, false) end
+                            if imgSizeHSlider and imgSizeHSlider.SetValue then imgSizeHSlider.SetValue(imgDraft.SizeH, false) end
+                            if imgRotSlider and imgRotSlider.SetValue then imgRotSlider.SetValue(imgDraft.Rotation, false) end
+                            if imgZSlider and imgZSlider.SetValue then imgZSlider.SetValue(imgDraft.ZIndex, false) end
+                            if imgTransSlider and imgTransSlider.SetValue then imgTransSlider.SetValue(imgDraft.Transparency, false) end
+                            if imgColorPicker and imgColorPicker.SetColor then imgColorPicker.SetColor(imgDraft.Color, false) end
+                            Window:Notify("Custom image", "Editing '" .. e.Name .. "'. Click Save image to apply.", 2.5)
+                            return
+                        end
+                    end
+                end
+            },
+            {
+                Text = "Delete",
+                Callback = function()
+                    if not selectedImgName or selectedImgName == "None" then
+                        Window:Notify("Custom image", "Select an image to delete.", 2.5)
+                        return
+                    end
+                    local target = selectedImgName
+                    Window:Confirm({
+                        Title = "Delete Image",
+                        Message = "Delete custom image '" .. target .. "'?",
+                        ConfirmText = "Delete",
+                        CancelText = "Cancel",
+                        OnConfirm = function()
+                            for i = #Window.CustomImages, 1, -1 do
+                                if Window.CustomImages[i].Name == target then
+                                    table.remove(Window.CustomImages, i)
+                                end
+                            end
+                            if editingImgName == target then editingImgName = nil end
+                            Window:RebuildCustomImages()
+                            local names = GetCustomImageNames()
+                            selectedImgName = names[1]
+                            if imgDropObj and imgDropObj.RefreshOptions then
+                                imgDropObj.RefreshOptions(names)
+                                if imgDropObj.SetSelected then imgDropObj.SetSelected(selectedImgName, false) end
+                            end
+                            Window:Notify("Custom image", "Deleted '" .. target .. "'.", 2.5)
+                        end
+                    })
+                end
+            }
+        }, 28)
+
         -- Reset current section container so ConfigSection sits cleanly on ContentFrame
         SettingsTab.CurrentSectionContainer = nil
 
