@@ -1488,7 +1488,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         ConfigLoadedCallbacks = {},
         ConfigSavedCallbacks = {},
         SidebarCollapsed = false,
-        SidebarWidth = 175,
+        SidebarWidth = 196,
         CollapsedSidebarWidth = 56,
         KeybindMap = {},
         SearchableItems = {},
@@ -5197,6 +5197,10 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         if Window.SnapshotFactoryDefaults then
             pcall(function() Window:SnapshotFactoryDefaults() end)
         end
+        -- Ensure section stroke glow gradients match the active theme immediately at startup
+        if Window._RefreshAllSectionStrokes then
+            pcall(function() Window._RefreshAllSectionStrokes(Window.CurrentTheme) end)
+        end
 
         -- Trigger Autoload Config if set
         task.spawn(function()
@@ -5806,33 +5810,37 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
         AddUIShadow(ToggleFrame, 20, 0.5)
 
+        local function BrightenForKnob(col, amt)
+            local h, s, v = Color3.toHSV(col or Color3.fromRGB(110, 150, 255))
+            return Color3.fromHSV(h, math.max(0, s * 0.9), math.min(1, v + (amt or 0.14)))
+        end
+
         local KnobFrame = Instance.new("Frame")
         KnobFrame.Name = GenerateSafeName("Knob")
         KnobFrame.Size = UDim2.new(0, 22, 0, 22)
         KnobFrame.AnchorPoint = Vector2.new(0.5, 0.5)
         KnobFrame.Position = initialState and UDim2.new(1, -13, 0.5, 0) or UDim2.new(0, 13, 0.5, 0)
         KnobFrame.Rotation = initialState and 0 or 225
-        KnobFrame.BackgroundTransparency = 1
+        KnobFrame.BackgroundColor3 = initialState and GetOnAccent(Window.CurrentTheme.ButtonBG) or Window.CurrentTheme.ButtonBG
+        KnobFrame.BackgroundTransparency = 0
+        KnobFrame.BorderSizePixel = 0
         KnobFrame.ZIndex = 11
         KnobFrame.Parent = ToggleFrame
 
+        local KnobCorner = Instance.new("UICorner")
+        KnobCorner.CornerRadius = UDim.new(1, 0)
+        KnobCorner.Parent = KnobFrame
+
         local BaseCircle = Instance.new("ImageLabel")
-        BaseCircle.Name = GenerateSafeName("Knob")
+        BaseCircle.Name = GenerateSafeName("KnobImg")
         BaseCircle.Size = UDim2.new(1, 0, 1, 0)
         BaseCircle.BackgroundTransparency = 1
-        BaseCircle.Image = "rbxassetid://118376432250064"
-        BaseCircle.ImageColor3 = initialState and GetOnAccent(Window.CurrentTheme.ButtonBG) or Window.CurrentTheme.ButtonBG
-        BaseCircle.ZIndex = 11
+        BaseCircle.Image = "rbxassetid://87661437590626"
+        BaseCircle.ImageColor3 = BrightenForKnob(KnobFrame.BackgroundColor3, 0.14)
+        BaseCircle.ZIndex = 12
         BaseCircle.Parent = KnobFrame
 
-        local OverlayCircle = Instance.new("ImageLabel")
-        OverlayCircle.Name = GenerateSafeName("Overlay")
-        OverlayCircle.Size = UDim2.new(1, 0, 1, 0)
-        OverlayCircle.BackgroundTransparency = 1
-        OverlayCircle.Image = "rbxassetid://100354746235648"
-        OverlayCircle.ImageColor3 = initialState and Window.CurrentTheme.ButtonBG or Color3.fromRGB(255, 255, 255)
-        OverlayCircle.ZIndex = 12
-        OverlayCircle.Parent = KnobFrame
+        local OverlayCircle = BaseCircle
 
         local ClickBtn = Instance.new("TextButton")
         ClickBtn.Name = GenerateSafeName("Trigger")
@@ -5850,14 +5858,14 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             local targetRotation = isToggled and 0 or 225
             local targetBG = isToggled and Window.CurrentTheme.ButtonBG or GetThemedDarkColor(Window.CurrentTheme)
             local targetBaseColor = isToggled and GetOnAccent(Window.CurrentTheme.ButtonBG) or Window.CurrentTheme.ButtonBG
-            local targetOverlayColor = isToggled and Window.CurrentTheme.ButtonBG or Color3.fromRGB(255, 255, 255)
+            local targetOverlayColor = BrightenForKnob(targetBaseColor, 0.14)
 
             TweenService:Create(KnobFrame, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
                 Position = targetKnobPos,
-                Rotation = targetRotation
+                Rotation = targetRotation,
+                BackgroundColor3 = targetBaseColor
             }):Play()
-            TweenService:Create(BaseCircle, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {ImageColor3 = targetBaseColor}):Play()
-            TweenService:Create(OverlayCircle, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {ImageColor3 = targetOverlayColor}):Play()
+            TweenService:Create(BaseCircle, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {ImageColor3 = targetOverlayColor}):Play()
             TweenService:Create(ToggleFrame, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {BackgroundColor3 = targetBG}):Play()
 
             if triggerCallback and onToggle then
@@ -5887,17 +5895,17 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 local isTog = isToggled
                 local targetBG = isTog and theme.ButtonBG or ((theme.CardBG == Color3.fromRGB(255, 255, 255)) and Color3.fromRGB(200, 205, 215) or Color3.fromRGB(35, 38, 48))
                 local targetBaseColor = isTog and GetOnAccent(theme.ButtonBG) or theme.ButtonBG
-                local targetOverlayColor = isTog and theme.ButtonBG or Color3.fromRGB(255, 255, 255)
+                local targetOverlayColor = BrightenForKnob(targetBaseColor, 0.14)
 
                 if animated then
                     local tw = TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
                     TweenService:Create(ToggleFrame, tw, {BackgroundColor3 = targetBG}):Play()
-                    TweenService:Create(BaseCircle, tw, {ImageColor3 = targetBaseColor}):Play()
-                    TweenService:Create(OverlayCircle, tw, {ImageColor3 = targetOverlayColor}):Play()
+                    TweenService:Create(KnobFrame, tw, {BackgroundColor3 = targetBaseColor}):Play()
+                    TweenService:Create(BaseCircle, tw, {ImageColor3 = targetOverlayColor}):Play()
                 else
                     ToggleFrame.BackgroundColor3 = targetBG
-                    BaseCircle.ImageColor3 = targetBaseColor
-                    OverlayCircle.ImageColor3 = targetOverlayColor
+                    KnobFrame.BackgroundColor3 = targetBaseColor
+                    BaseCircle.ImageColor3 = targetOverlayColor
                 end
 
                 if toggleData.Keybind and toggleData.Keybind.Container then
@@ -6061,31 +6069,36 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         FilledCorner.CornerRadius = UDim.new(0, 33)
         FilledCorner.Parent = FilledPart
 
+        local function BrightenSliderKnob(col, amt)
+            local h, s, v = Color3.toHSV(col or Color3.fromRGB(110, 150, 255))
+            return Color3.fromHSV(h, math.max(0, s * 0.9), math.min(1, v + (amt or 0.14)))
+        end
+
         local HandleFrame = Instance.new("Frame")
         HandleFrame.Name = "SliderHandle"
         HandleFrame.Size = UDim2.new(0, knobSize, 0, knobSize)
         HandleFrame.AnchorPoint = Vector2.new(0.5, 0.5)
         HandleFrame.Position = UDim2.new(initialPct, 0, 0.5, 0)
-        HandleFrame.BackgroundTransparency = 1
+        HandleFrame.BackgroundColor3 = Window.CurrentTheme.ButtonBG
+        HandleFrame.BackgroundTransparency = 0
+        HandleFrame.BorderSizePixel = 0
         HandleFrame.ZIndex = 12
         HandleFrame.Parent = TrackFrame
 
+        local HandleCorner = Instance.new("UICorner")
+        HandleCorner.CornerRadius = UDim.new(1, 0)
+        HandleCorner.Parent = HandleFrame
+
         local BaseCircle = Instance.new("ImageLabel")
-        BaseCircle.Name = GenerateSafeName("Knob")
+        BaseCircle.Name = GenerateSafeName("KnobImg")
         BaseCircle.Size = UDim2.new(1, 0, 1, 0)
         BaseCircle.BackgroundTransparency = 1
-        BaseCircle.Image = "rbxassetid://118376432250064"
-        BaseCircle.ZIndex = 12
+        BaseCircle.Image = "rbxassetid://87661437590626"
+        BaseCircle.ImageColor3 = BrightenSliderKnob(Window.CurrentTheme.ButtonBG, 0.14)
+        BaseCircle.ZIndex = 13
         BaseCircle.Parent = HandleFrame
 
-        local OverlayCircle = Instance.new("ImageLabel")
-        OverlayCircle.Name = GenerateSafeName("Overlay")
-        OverlayCircle.Size = UDim2.new(1, 0, 1, 0)
-        OverlayCircle.BackgroundTransparency = 1
-        OverlayCircle.Image = "rbxassetid://100354746235648"
-        OverlayCircle.ImageColor3 = Window.CurrentTheme.ButtonBG
-        OverlayCircle.ZIndex = 13
-        OverlayCircle.Parent = HandleFrame
+        local OverlayCircle = BaseCircle
 
         local Trigger = Instance.new("TextButton")
         Trigger.Name = "SliderTrigger"
@@ -6345,7 +6358,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             RefreshTheme = function(theme)
                 TrackFrame.BackgroundColor3 = GetThemedDarkColor(theme)
                 FilledPart.BackgroundColor3 = theme.ButtonBG
-                OverlayCircle.ImageColor3 = theme.ButtonBG
+                HandleFrame.BackgroundColor3 = theme.ButtonBG
+                BaseCircle.ImageColor3 = BrightenSliderKnob(theme.ButtonBG, 0.14)
                 if ValueLabel then
                     ValueLabel.TextColor3 = theme.Text
                 end
@@ -7505,29 +7519,37 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             UpdateCardBgImage()
         end
 
-        local BaseCircle = Instance.new("ImageLabel")
-        BaseCircle.Name = GenerateSafeName("Knob")
-        BaseCircle.AnchorPoint = Vector2.new(0.5, 0.5)
-        BaseCircle.Size = UDim2.new(0, 18, 0, 18)
-        BaseCircle.Position = isToggled and UDim2.new(1, -12, 0.5, 0) or UDim2.new(0, 12, 0.5, 0)
-        BaseCircle.Rotation = isToggled and 0 or 225
-        BaseCircle.BackgroundTransparency = 1
-        BaseCircle.Image = "rbxassetid://118376432250064"
-        BaseCircle.ImageColor3 = isToggled and GetOnAccent(Window.CurrentTheme.ButtonBG) or Window.CurrentTheme.ButtonBG
-        BaseCircle.ZIndex = 12
-        BaseCircle.Parent = KnobFolder
+        local function BrightenForKnob(col, amt)
+            local h, s, v = Color3.toHSV(col or Color3.fromRGB(110, 150, 255))
+            return Color3.fromHSV(h, math.max(0, s * 0.9), math.min(1, v + (amt or 0.14)))
+        end
 
-        local OverlayCircle = Instance.new("ImageLabel")
-        OverlayCircle.Name = GenerateSafeName("Overlay")
-        OverlayCircle.AnchorPoint = Vector2.new(0.5, 0.5)
-        OverlayCircle.Size = UDim2.new(0, 18, 0, 18)
-        OverlayCircle.Position = isToggled and UDim2.new(1, -12, 0.5, 0) or UDim2.new(0, 12, 0.5, 0)
-        OverlayCircle.Rotation = isToggled and 0 or 225
-        OverlayCircle.BackgroundTransparency = 1
-        OverlayCircle.Image = "rbxassetid://100354746235648"
-        OverlayCircle.ImageColor3 = isToggled and Window.CurrentTheme.ButtonBG or Color3.fromRGB(255, 255, 255)
-        OverlayCircle.ZIndex = 13
-        OverlayCircle.Parent = KnobFolder
+        local KnobFrame = Instance.new("Frame")
+        KnobFrame.Name = GenerateSafeName("Knob")
+        KnobFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+        KnobFrame.Size = UDim2.new(0, 18, 0, 18)
+        KnobFrame.Position = isToggled and UDim2.new(1, -12, 0.5, 0) or UDim2.new(0, 12, 0.5, 0)
+        KnobFrame.Rotation = isToggled and 0 or 225
+        KnobFrame.BackgroundColor3 = isToggled and GetOnAccent(Window.CurrentTheme.ButtonBG) or Window.CurrentTheme.ButtonBG
+        KnobFrame.BackgroundTransparency = 0
+        KnobFrame.BorderSizePixel = 0
+        KnobFrame.ZIndex = 12
+        KnobFrame.Parent = KnobFolder
+
+        local KnobCorner = Instance.new("UICorner")
+        KnobCorner.CornerRadius = UDim.new(1, 0)
+        KnobCorner.Parent = KnobFrame
+
+        local BaseCircle = Instance.new("ImageLabel")
+        BaseCircle.Name = GenerateSafeName("KnobImg")
+        BaseCircle.Size = UDim2.new(1, 0, 1, 0)
+        BaseCircle.BackgroundTransparency = 1
+        BaseCircle.Image = "rbxassetid://87661437590626"
+        BaseCircle.ImageColor3 = BrightenForKnob(KnobFrame.BackgroundColor3, 0.14)
+        BaseCircle.ZIndex = 13
+        BaseCircle.Parent = KnobFrame
+
+        local OverlayCircle = BaseCircle
 
         local ClickBtn = Instance.new("TextButton")
         ClickBtn.Name = "ClickTrigger"
@@ -7546,16 +7568,14 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             local targetRotation = isToggled and 0 or 225
             local targetBG = isToggled and Window.CurrentTheme.ButtonBG or GetThemedDarkColor(Window.CurrentTheme)
             local targetBaseColor = isToggled and GetOnAccent(Window.CurrentTheme.ButtonBG) or Window.CurrentTheme.ButtonBG
-            local targetOverlayColor = isToggled and Window.CurrentTheme.ButtonBG or Color3.fromRGB(255, 255, 255)
+            local targetOverlayColor = BrightenForKnob(targetBaseColor, 0.14)
 
-            TweenService:Create(BaseCircle, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+            TweenService:Create(KnobFrame, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
                 Position = targetKnobPos,
                 Rotation = targetRotation,
-                ImageColor3 = targetBaseColor
+                BackgroundColor3 = targetBaseColor
             }):Play()
-            TweenService:Create(OverlayCircle, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-                Position = targetKnobPos,
-                Rotation = targetRotation,
+            TweenService:Create(BaseCircle, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
                 ImageColor3 = targetOverlayColor
             }):Play()
             TweenService:Create(ToggleFrame, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {BackgroundColor3 = targetBG}):Play()
@@ -7638,17 +7658,17 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 local isTog = isToggled
                 local targetBG = isTog and theme.ButtonBG or GetThemedDarkColor(theme)
                 local targetBaseColor = isTog and GetOnAccent(theme.ButtonBG) or theme.ButtonBG
-                local targetOverlayColor = isTog and theme.ButtonBG or Color3.fromRGB(255, 255, 255)
+                local targetOverlayColor = BrightenForKnob(targetBaseColor, 0.14)
 
                 if animated then
                     local tw = TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
                     TweenService:Create(ToggleFrame, tw, {BackgroundColor3 = targetBG}):Play()
-                    TweenService:Create(BaseCircle, tw, {ImageColor3 = targetBaseColor}):Play()
-                    TweenService:Create(OverlayCircle, tw, {ImageColor3 = targetOverlayColor}):Play()
+                    TweenService:Create(KnobFrame, tw, {BackgroundColor3 = targetBaseColor}):Play()
+                    TweenService:Create(BaseCircle, tw, {ImageColor3 = targetOverlayColor}):Play()
                 else
                     ToggleFrame.BackgroundColor3 = targetBG
-                    BaseCircle.ImageColor3 = targetBaseColor
-                    OverlayCircle.ImageColor3 = targetOverlayColor
+                    KnobFrame.BackgroundColor3 = targetBaseColor
+                    BaseCircle.ImageColor3 = targetOverlayColor
                 end
 
                 if toggleData.ConnectedSlider and toggleData.ConnectedSlider.RefreshTheme then
@@ -8633,10 +8653,10 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     TopFrame.Parent = MainContainer
 
     local TopCorner = Instance.new("UICorner")
-    ApplyCornerRadii(TopCorner, 8, 8, 0, 0)
+    ApplyCornerRadii(TopCorner, 13, 13, 0, 0)
     TopCorner.Parent = TopFrame
 
-    local TopFrameNoise = AddNoise(TopFrame, { CornerRadii = {8, 8, 0, 0} })
+    local TopFrameNoise = AddNoise(TopFrame, { CornerRadii = {13, 13, 0, 0} })
 
     local MDTextFolder = Instance.new("Folder")
     MDTextFolder.Name = "Text"
@@ -9119,10 +9139,10 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
     TrackConn(CloseBtn.MouseEnter:Connect(PlayHoverSFX))
 
-    -- Sidebar panel background
+    -- Sidebar panel background (wider for icon box + text)
     local LeftFrame = Instance.new("Frame")
     LeftFrame.Name = "LeftFrame"
-    LeftFrame.Size = UDim2.new(0, 175, 1, -94)
+    LeftFrame.Size = UDim2.new(0, 196, 1, -94)
     LeftFrame.Position = UDim2.new(0, 0, 0, 42)
     LeftFrame.BackgroundColor3 = Window.CurrentTheme.MainBG
     LeftFrame.BackgroundTransparency = Window.TopBottomTransparency or Window.CurrentTheme.TopTrans or 0.12
@@ -9132,11 +9152,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
     local LeftFrameNoise = AddNoise(LeftFrame)
 
-    -- Main content panel background
+    -- Main content panel background (fills right column all the way to bottom edge)
     local MainFrame = Instance.new("Frame")
     MainFrame.Name = "MainFrame"
-    MainFrame.Size = UDim2.new(1, -175, 1, -94)
-    MainFrame.Position = UDim2.new(0, 175, 0, 42)
+    MainFrame.Size = UDim2.new(1, -196, 1, -42)
+    MainFrame.Position = UDim2.new(0, 196, 0, 42)
     MainFrame.BackgroundColor3 = Window.CurrentTheme.TopBG or Window.CurrentTheme.AccentBG
     MainFrame.BackgroundTransparency = Window.CustomBGTransparency or Window.CurrentTheme.MainTrans or 0.12
     MainFrame.BorderSizePixel = 0
@@ -9144,8 +9164,12 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     MainFrame.ZIndex = 1
     MainFrame.Parent = MainContainer
 
+    local MainFrameCorner = Instance.new("UICorner")
+    ApplyCornerRadii(MainFrameCorner, 0, 0, 0, 13)
+    MainFrameCorner.Parent = MainFrame
+
     -- Optional Noise Overlay on MainFrame
-    local MainFrameNoise = AddNoise(MainFrame)
+    local MainFrameNoise = AddNoise(MainFrame, { CornerRadii = {0, 0, 0, 13} })
 
     -- Init Spiderweb Background at ZIndex 2 (Above LeftFrame & MainFrame panel backgrounds, below UI contents)
     InitSpiderwebBackground(MainContainer, ScriptUi)
@@ -9153,7 +9177,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     -- Content Overlay Layer (ZIndex 21 for all UI controls, cards, tab buttons, dividers, and text)
     local ContentOverlay = Instance.new("Frame")
     ContentOverlay.Name = "ContentOverlay"
-    ContentOverlay.Size = UDim2.new(1, 0, 1, -94)
+    ContentOverlay.Size = UDim2.new(1, 0, 1, -42)
     ContentOverlay.Position = UDim2.new(0, 0, 0, 42)
     ContentOverlay.BackgroundTransparency = 1
     ContentOverlay.BorderSizePixel = 0
@@ -9163,7 +9187,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
     local SidebarIndicatorLayer = Instance.new("Frame")
     SidebarIndicatorLayer.Name = "SidebarIndicatorLayer"
-    SidebarIndicatorLayer.Size = UDim2.new(0, 175, 1, 0)
+    SidebarIndicatorLayer.Size = UDim2.new(0, 196, 1, -52)
     SidebarIndicatorLayer.Position = UDim2.new(0, 0, 0, 0)
     SidebarIndicatorLayer.BackgroundTransparency = 1
     SidebarIndicatorLayer.BorderSizePixel = 0
@@ -9229,7 +9253,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
     local SidebarScroll = Instance.new("ScrollingFrame")
     SidebarScroll.Name = "ScrollingFrame"
-    SidebarScroll.Size = UDim2.new(0, 175, 1, 0)
+    SidebarScroll.Size = UDim2.new(0, 196, 1, -52)
     SidebarScroll.Position = UDim2.new(0, 0, 0, 0)
     SidebarScroll.BackgroundTransparency = 1
     SidebarScroll.BorderSizePixel = 0
@@ -9306,8 +9330,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
     MainContentFrame = Instance.new("Frame")
     MainContentFrame.Name = "MainContentFrame"
-    MainContentFrame.Size = UDim2.new(1, -175, 1, 0)
-    MainContentFrame.Position = UDim2.new(0, 175, 0, 0)
+    MainContentFrame.Size = UDim2.new(1, -196, 1, 0)
+    MainContentFrame.Position = UDim2.new(0, 196, 0, 0)
     MainContentFrame.BackgroundTransparency = 1
     MainContentFrame.BorderSizePixel = 0
     MainContentFrame.ClipsDescendants = true
@@ -9316,7 +9340,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
     local BottomFrame = Instance.new("Frame")
     BottomFrame.Name = "BottomFrame"
-    BottomFrame.Size = UDim2.new(1, 0, 0, 52)
+    BottomFrame.Size = UDim2.new(0, 196, 0, 52)
     BottomFrame.Position = UDim2.new(0, 0, 1, -52)
     BottomFrame.BackgroundColor3 = Window.CurrentTheme.MainBG
     BottomFrame.BackgroundTransparency = Window.TopBottomTransparency or Window.CurrentTheme.TopTrans or 0.12
@@ -9325,10 +9349,10 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     BottomFrame.Parent = MainContainer
 
     local BottomCorner = Instance.new("UICorner")
-    ApplyCornerRadii(BottomCorner, 0, 0, 8, 8)
+    ApplyCornerRadii(BottomCorner, 0, 0, 13, 0)
     BottomCorner.Parent = BottomFrame
 
-    local BottomFrameNoise = AddNoise(BottomFrame, { CornerRadii = {0, 0, 8, 8} })
+    local BottomFrameNoise = AddNoise(BottomFrame, { CornerRadii = {0, 0, 13, 0} })
 
     local lp = LocalPlayer or Players.LocalPlayer
     local uId = lp and lp.UserId or 0
@@ -9376,16 +9400,17 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
     local MadebyText = Instance.new("TextLabel")
     MadebyText.Name = "MadebyText"
-    MadebyText.Size = UDim2.new(0, 220, 0, 22)
+    MadebyText.Size = UDim2.new(1, -68, 0, 22)
     MadebyText.AnchorPoint = Vector2.new(0, 0)
-    MadebyText.Position = showDiscord and UDim2.new(0, 64, 0, 7) or UDim2.new(0, 64, 0.5, -11)
+    MadebyText.Position = showDiscord and UDim2.new(0, 62, 0, 7) or UDim2.new(0, 62, 0.5, -11)
     MadebyText.BackgroundTransparency = 1
     MadebyText.FontFace = FontRegular
     local rawPlayerName = lp and lp.Name or "Player"
     local initialPlayerDisplay = streamerMode and (Window.MaskedUsername or maskedUsername) or rawPlayerName
     MadebyText.Text = playerProfileEnabled and initialPlayerDisplay or ((scriptName and scriptName ~= "" and scriptName) or (hubTitle and hubTitle ~= "" and hubTitle) or (Window.ScriptName and Window.ScriptName ~= "" and Window.ScriptName) or "script name")
     MadebyText.TextColor3 = Window.CurrentTheme.Text
-    MadebyText.TextSize = 14
+    MadebyText.TextSize = 13
+    MadebyText.TextTruncate = Enum.TextTruncate.AtEnd
     MadebyText.TextXAlignment = Enum.TextXAlignment.Left
     MadebyText.ZIndex = 6
     MadebyText.Parent = BottomFrame
@@ -9394,14 +9419,15 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
     local DiscordBtn = Instance.new("TextButton")
     DiscordBtn.Name = "DiscordServerLink"
-    DiscordBtn.Size = UDim2.new(0, 220, 0, 18)
+    DiscordBtn.Size = UDim2.new(1, -68, 0, 18)
     DiscordBtn.AnchorPoint = Vector2.new(0, 0)
-    DiscordBtn.Position = UDim2.new(0, 64, 0, 28)
+    DiscordBtn.Position = UDim2.new(0, 62, 0, 28)
     DiscordBtn.BackgroundTransparency = 1
     DiscordBtn.FontFace = FontRegular
     DiscordBtn.Text = discordDisplay
     DiscordBtn.TextColor3 = Window.CurrentTheme.SubText
-    DiscordBtn.TextSize = 11
+    DiscordBtn.TextSize = 10
+    DiscordBtn.TextTruncate = Enum.TextTruncate.AtEnd
     DiscordBtn.TextXAlignment = Enum.TextXAlignment.Left
     DiscordBtn.Visible = showDiscord
     DiscordBtn.ZIndex = 7
@@ -9431,22 +9457,13 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
     local LocalTime = Instance.new("TextLabel")
     LocalTime.Name = "LocalTime"
-    LocalTime.Size = UDim2.new(0, 240, 1, 0)
-    LocalTime.AnchorPoint = Vector2.new(1, 0.5)
-    LocalTime.Position = UDim2.new(1, -26, 0.5, 0)
+    LocalTime.Visible = false
     LocalTime.BackgroundTransparency = 1
-    LocalTime.FontFace = FontFingerPaintRegular
-    LocalTime.Text = os.date("%b %d, %Y • %I:%M %p")
-    LocalTime.TextColor3 = Window.CurrentTheme.Text
-    LocalTime.TextSize = 11
-    LocalTime.TextXAlignment = Enum.TextXAlignment.Right
-    LocalTime.TextYAlignment = Enum.TextYAlignment.Center
-    LocalTime.ZIndex = 6
-    LocalTime.Parent = BottomFrame
+    LocalTime.Text = ""
 
     -- Concentric Rounded Corner Resize Arc
     local THICK, GAP = 4, 4
-    local RADIUS = 8 + GAP -- window corner radius + gap, so the arc is concentric
+    local RADIUS = 13 + GAP -- window corner radius + gap, so the arc is concentric
 
     local ArcHolder = Instance.new("Frame")
     ArcHolder.Name = "ResizeArc"
@@ -9801,6 +9818,19 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                     ImageColor3 = Window.CurrentTheme.SubText
                 }):Play()
             end
+            if oldTab.IconBox then
+                TweenService:Create(oldTab.IconBox, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+                    BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme),
+                    BackgroundTransparency = 0.25
+                }):Play()
+            end
+            if oldTab.IconStroke then
+                oldTab.IconStroke.Color = Window.CurrentTheme.Divider or Color3.fromRGB(65, 70, 88)
+                oldTab.IconStroke.Transparency = 0.45
+            end
+            if oldTab.IconStrokeGrad then
+                oldTab.IconStrokeGrad.Enabled = false
+            end
         end
 
         if newTab and newTab.Button then
@@ -9818,6 +9848,29 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 TweenService:Create(newTab.Icon, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
                     ImageColor3 = Window.CurrentTheme.Text
                 }):Play()
+            end
+            if newTab.IconBox then
+                local lighter = Window.CurrentTheme.ButtonBG or Window.CurrentTheme.TopBG or Color3.fromRGB(90, 120, 200)
+                TweenService:Create(newTab.IconBox, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+                    BackgroundColor3 = lighter,
+                    BackgroundTransparency = 0.72
+                }):Play()
+            end
+            if newTab.IconStroke then
+                newTab.IconStroke.Color = Color3.new(1, 1, 1)
+                newTab.IconStroke.Transparency = 0.1
+            end
+            if newTab.IconStrokeGrad then
+                local accent = Window.CurrentTheme.ButtonBG or Color3.fromRGB(110, 150, 255)
+                local div = Window.CurrentTheme.Divider or Color3.fromRGB(65, 70, 88)
+                newTab.IconStrokeGrad.Color = ColorSequence.new({
+                    ColorSequenceKeypoint.new(0.0, div),
+                    ColorSequenceKeypoint.new(0.42, accent),
+                    ColorSequenceKeypoint.new(0.5, accent:Lerp(Color3.new(1, 1, 1), 0.35)),
+                    ColorSequenceKeypoint.new(0.58, accent),
+                    ColorSequenceKeypoint.new(1.0, div),
+                })
+                newTab.IconStrokeGrad.Enabled = true
             end
         end
 
@@ -9892,14 +9945,15 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     end
 
     function Window:SetSidebarWidth(width)
-        Window.SidebarWidth = math.max(width or 175, 40)
+        Window.SidebarWidth = math.max(width or 196, 40)
         if not Window.SidebarCollapsed then
             local w = Window.SidebarWidth
             LeftFrame.Size = UDim2.new(0, w, 1, -94)
-            MainFrame.Size = UDim2.new(1, -w, 1, -94)
+            BottomFrame.Size = UDim2.new(0, w, 0, 52)
+            MainFrame.Size = UDim2.new(1, -w, 1, -42)
             MainFrame.Position = UDim2.new(0, w, 0, 42)
-            SidebarIndicatorLayer.Size = UDim2.new(0, w, 1, 0)
-            SidebarScroll.Size = UDim2.new(0, w, 1, 0)
+            SidebarIndicatorLayer.Size = UDim2.new(0, w, 1, -52)
+            SidebarScroll.Size = UDim2.new(0, w, 1, -52)
             MainContentFrame.Size = UDim2.new(1, -w, 1, 0)
             MainContentFrame.Position = UDim2.new(0, w, 0, 0)
             if Window.UpdateActiveTabIndicator then
@@ -9910,14 +9964,15 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
     function Window:SetSidebarCollapsed(collapsed)
         Window.SidebarCollapsed = (collapsed == true)
-        local targetW = Window.SidebarCollapsed and (Window.CollapsedSidebarWidth or 48) or (Window.SidebarWidth or 175)
+        local targetW = Window.SidebarCollapsed and (Window.CollapsedSidebarWidth or 56) or (Window.SidebarWidth or 196)
         local animTime = 0.22
         local ease = TweenInfo.new(animTime, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
 
         TweenService:Create(LeftFrame, ease, {Size = UDim2.new(0, targetW, 1, -94)}):Play()
-        TweenService:Create(MainFrame, ease, {Size = UDim2.new(1, -targetW, 1, -94), Position = UDim2.new(0, targetW, 0, 42)}):Play()
-        TweenService:Create(SidebarIndicatorLayer, ease, {Size = UDim2.new(0, targetW, 1, 0)}):Play()
-        TweenService:Create(SidebarScroll, ease, {Size = UDim2.new(0, targetW, 1, 0)}):Play()
+        TweenService:Create(BottomFrame, ease, {Size = UDim2.new(0, targetW, 0, 52)}):Play()
+        TweenService:Create(MainFrame, ease, {Size = UDim2.new(1, -targetW, 1, -42), Position = UDim2.new(0, targetW, 0, 42)}):Play()
+        TweenService:Create(SidebarIndicatorLayer, ease, {Size = UDim2.new(0, targetW, 1, -52)}):Play()
+        TweenService:Create(SidebarScroll, ease, {Size = UDim2.new(0, targetW, 1, -52)}):Play()
         TweenService:Create(MainContentFrame, ease, {Size = UDim2.new(1, -targetW, 1, 0), Position = UDim2.new(0, targetW, 0, 0)}):Play()
 
         task.delay(animTime, function()
@@ -9937,7 +9992,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                     tab.Button.Size = UDim2.new(1, 0, 1, 0)
                     tab.Button.Position = UDim2.new(0, 0, 0, 0)
                     tab.Button.ZIndex = 4
-                    if tab.Icon then
+                    if tab.IconBox then
+                        tab.IconBox.Visible = true
+                        tab.Button.Text = ""
+                        TweenService:Create(tab.IconBox, ease, {Position = UDim2.new(0.5, -12, 0.5, -12)}):Play()
+                    elseif tab.Icon then
                         tab.Icon.Visible = true
                         tab.Button.Text = ""
                         TweenService:Create(tab.Icon, ease, {Position = UDim2.new(0.5, -9, 0.5, -9)}):Play()
@@ -9948,15 +10007,21 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                     end
                 else
                     tab.Button.Visible = true
-                    if tab.Icon then
+                    if tab.IconBox then
+                        tab.IconBox.Visible = true
+                        TweenService:Create(tab.IconBox, ease, {Position = UDim2.new(0, 8, 0.5, -12)}):Play()
+                        tab.Button.Position = UDim2.new(0, 40, 0, 0)
+                        tab.Button.Size = UDim2.new(1, -46, 1, 0)
+                        tab.Button.TextXAlignment = Enum.TextXAlignment.Left
+                    elseif tab.Icon then
                         tab.Icon.Visible = true
                         TweenService:Create(tab.Icon, ease, {Position = UDim2.new(0, 12, 0.5, -9)}):Play()
-                        tab.Button.Position = UDim2.new(0, 36, 0, 0)
-                        tab.Button.Size = UDim2.new(1, -44, 1, 0)
+                        tab.Button.Position = UDim2.new(0, 40, 0, 0)
+                        tab.Button.Size = UDim2.new(1, -46, 1, 0)
                         tab.Button.TextXAlignment = Enum.TextXAlignment.Left
                     else
-                        tab.Button.Position = UDim2.new(0, 14, 0, 0)
-                        tab.Button.Size = UDim2.new(1, -20, 1, 0)
+                        tab.Button.Position = UDim2.new(0, 40, 0, 0)
+                        tab.Button.Size = UDim2.new(1, -46, 1, 0)
                         tab.Button.TextXAlignment = Enum.TextXAlignment.Left
                     end
                     tab.Button.Text = fullTabName
@@ -10009,7 +10074,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
         local TabContainer = Instance.new("Frame")
         TabContainer.Name = tabName
-        TabContainer.Size = UDim2.new(0, 165, 0, 34)
+        TabContainer.Size = UDim2.new(0, 186, 0, 34)
         TabContainer.BackgroundTransparency = 1
         TabContainer.LayoutOrder = layoutOrder or (totalTabs + 1)
         TabContainer.Parent = SidebarScroll
@@ -10039,6 +10104,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         HoverGradient.Parent = HoverGlow
 
         local TabIcon = nil
+        local TabIconBox = nil
+        local TabIconStroke = nil
+        local TabIconStrokeGrad = nil
         if tabIcon and tabIcon ~= "" and tabIcon ~= false then
             local resolvedIcon = Library:GetIcon(tabIcon)
             if resolvedIcon then
@@ -10051,17 +10119,50 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             if type(tabIcon) == "number" or tostring(tabIcon):match("^%d+$") then
                 tabIcon = "rbxassetid://" .. tostring(tabIcon)
             end
+
+            TabIconBox = Instance.new("Frame")
+            TabIconBox.Name = "TabIconBox"
+            TabIconBox.Size = UDim2.new(0, 24, 0, 24)
+            TabIconBox.Position = Window.SidebarCollapsed and UDim2.new(0.5, -12, 0.5, -12) or UDim2.new(0, 8, 0.5, -12)
+            TabIconBox.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme)
+            TabIconBox.BackgroundTransparency = 0.25
+            TabIconBox.BorderSizePixel = 0
+            TabIconBox.ZIndex = 5
+            TabIconBox.Parent = TabContainer
+
+            local iconBoxCorner = Instance.new("UICorner")
+            iconBoxCorner.CornerRadius = UDim.new(0, 6)
+            iconBoxCorner.Parent = TabIconBox
+
+            TabIconStroke = Instance.new("UIStroke")
+            TabIconStroke.Thickness = 1
+            TabIconStroke.Color = Window.CurrentTheme.Divider or Color3.fromRGB(65, 70, 88)
+            TabIconStroke.Transparency = 0.45
+            TabIconStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            TabIconStroke.Parent = TabIconBox
+
+            TabIconStrokeGrad = Instance.new("UIGradient")
+            TabIconStrokeGrad.Enabled = false
+            TabIconStrokeGrad.Parent = TabIconStroke
+
             TabIcon = Instance.new("ImageLabel")
             TabIcon.Name = "TabIcon"
-            TabIcon.Size = UDim2.new(0, 18, 0, 18)
-            TabIcon.Position = Window.SidebarCollapsed and UDim2.new(0.5, -9, 0.5, -9) or UDim2.new(0, 12, 0.5, -9)
+            TabIcon.Size = UDim2.new(0, 14, 0, 14)
+            TabIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+            TabIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
             TabIcon.BackgroundTransparency = 1
             TabIcon.Image = tabIcon
             TabIcon.ImageColor3 = Window.CurrentTheme.SubText
             TabIcon.Visible = true
-            TabIcon.ZIndex = 5
-            TabIcon.Parent = TabContainer
+            TabIcon.ZIndex = 6
+            TabIcon.Parent = TabIconBox
 
+            TrackConn(TabIconBox.InputBegan:Connect(function(input)
+                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                    PlayClickSFX()
+                    SwitchTab(tabName)
+                end
+            end))
             TrackConn(TabIcon.InputBegan:Connect(function(input)
                 if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
                     PlayClickSFX()
@@ -10078,15 +10179,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             TabButton.TextXAlignment = Enum.TextXAlignment.Center
             TabButton.Text = TabIcon and "" or ((string.len(tabName) > 4) and (string.sub(tabName, 1, 4) .. ".") or tabName)
         else
-            if TabIcon then
-                TabButton.Size = UDim2.new(1, -44, 1, 0)
-                TabButton.Position = UDim2.new(0, 36, 0, 0)
-                TabButton.TextXAlignment = Enum.TextXAlignment.Left
-            else
-                TabButton.Size = UDim2.new(1, -20, 1, 0)
-                TabButton.Position = UDim2.new(0, 14, 0, 0)
-                TabButton.TextXAlignment = Enum.TextXAlignment.Left
-            end
+            TabButton.Size = UDim2.new(1, -46, 1, 0)
+            TabButton.Position = UDim2.new(0, 40, 0, 0)
+            TabButton.TextXAlignment = Enum.TextXAlignment.Left
             TabButton.Text = tabName
         end
         TabButton.BackgroundTransparency = 1
@@ -10173,6 +10268,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             HoverGlow = HoverGlow,
             HoverGradient = HoverGradient,
             Icon = TabIcon,
+            IconBox = TabIconBox,
+            IconStroke = TabIconStroke,
+            IconStrokeGrad = TabIconStrokeGrad,
             ContentFrame = ContentFrame,
             Layout = ContentLayout,
             UpdateCanvasSize = UpdateCanvasSize
@@ -12083,9 +12181,21 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             StrokeGradient.Rotation = 0
             StrokeGradient.Parent = SectionStroke
 
+        -- Smooth fade sequence on StrokeGradient so initial load never looks harsh/flat
+        local function BuildStrokeFadeSeq()
+            return NumberSequence.new({
+                NumberSequenceKeypoint.new(0.0, 0.72),
+                NumberSequenceKeypoint.new(0.35, 0.55),
+                NumberSequenceKeypoint.new(0.5, 0.0),
+                NumberSequenceKeypoint.new(0.65, 0.55),
+                NumberSequenceKeypoint.new(1.0, 0.72),
+            })
+        end
+
             if not Window._SectionStrokeDriverInit then
                 Window._SectionStrokeDriverInit = true
                 Window._AnimatedSectionStrokes = {}
+                Window._CurrentStrokeTransSeq = BuildStrokeFadeSeq()
 
                 local function BuildStrokeSeq(theme)
                     local div = (theme and theme.Divider) or Color3.fromRGB(65, 70, 88)
@@ -12120,6 +12230,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                             end
                             if entry.Gradient and entry.Gradient.Parent then
                                 entry.Gradient.Color = Window._CurrentStrokeSeq
+                                entry.Gradient.Transparency = Window._CurrentStrokeTransSeq or BuildStrokeFadeSeq()
                             end
                         end
                     end
@@ -12157,11 +12268,19 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                             end
                         end
                     end
+                    -- Also rotate the active sidebar tab's icon-box stroke
+                    if Window.ActiveTab and Window.Tabs then
+                        local curT = Window.Tabs[Window.ActiveTab]
+                        if curT and curT.IconStrokeGrad and curT.IconStrokeGrad.Parent and curT.IconStrokeGrad.Enabled then
+                            curT.IconStrokeGrad.Rotation = (_strokeRot * 1.4) % 360
+                        end
+                    end
                 end)
                 TrackConn(_sConn)
             end
 
             StrokeGradient.Color = Window._CurrentStrokeSeq
+            StrokeGradient.Transparency = Window._CurrentStrokeTransSeq or BuildStrokeFadeSeq()
             table.insert(Window._AnimatedSectionStrokes, {
                 Card = SectionCard,
                 Stroke = SectionStroke,
@@ -13598,6 +13717,18 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                         ImageColor3 = Window.CurrentTheme.Text
                     }):Play()
                 end
+                if TabIconBox then
+                    TweenService:Create(TabIconBox, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+                        BackgroundColor3 = Window.CurrentTheme.TopBG or Window.CurrentTheme.CardBG,
+                        BackgroundTransparency = 0.05
+                    }):Play()
+                end
+                if TabIconStroke then
+                    TweenService:Create(TabIconStroke, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+                        Color = Window.CurrentTheme.Text,
+                        Transparency = 0.35
+                    }):Play()
+                end
             end
         end))
 
@@ -13612,6 +13743,18 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 if TabIcon then
                     TweenService:Create(TabIcon, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
                         ImageColor3 = Window.CurrentTheme.SubText
+                    }):Play()
+                end
+                if TabIconBox then
+                    TweenService:Create(TabIconBox, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+                        BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme),
+                        BackgroundTransparency = 0.25
+                    }):Play()
+                end
+                if TabIconStroke then
+                    TweenService:Create(TabIconStroke, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+                        Color = Window.CurrentTheme.Divider or Color3.fromRGB(65, 70, 88),
+                        Transparency = 0.45
                     }):Play()
                 end
             end
@@ -13654,6 +13797,27 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             TabButton.TextSize = 16
             TabButton.FontFace = FontFingerPaintBold
             HoverGlow.BackgroundTransparency = 1
+            if TabIcon then TabIcon.ImageColor3 = Window.CurrentTheme.Text end
+            if TabIconBox then
+                TabIconBox.BackgroundColor3 = Window.CurrentTheme.ButtonBG or Window.CurrentTheme.TopBG or Color3.fromRGB(90, 120, 200)
+                TabIconBox.BackgroundTransparency = 0.72
+            end
+            if TabIconStroke then
+                TabIconStroke.Color = Color3.new(1, 1, 1)
+                TabIconStroke.Transparency = 0.1
+            end
+            if TabIconStrokeGrad then
+                local accent = Window.CurrentTheme.ButtonBG or Color3.fromRGB(110, 150, 255)
+                local div = Window.CurrentTheme.Divider or Color3.fromRGB(65, 70, 88)
+                TabIconStrokeGrad.Color = ColorSequence.new({
+                    ColorSequenceKeypoint.new(0.0, div),
+                    ColorSequenceKeypoint.new(0.42, accent),
+                    ColorSequenceKeypoint.new(0.5, accent:Lerp(Color3.new(1, 1, 1), 0.35)),
+                    ColorSequenceKeypoint.new(0.58, accent),
+                    ColorSequenceKeypoint.new(1.0, div),
+                })
+                TabIconStrokeGrad.Enabled = true
+            end
             task.defer(function()
                 if Window.UpdateActiveTabIndicator then
                     Window.UpdateActiveTabIndicator(true)
@@ -14424,7 +14588,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         CustomImagesLayer.BackgroundTransparency = 1
         CustomImagesLayer.BorderSizePixel = 0
         CustomImagesLayer.ClipsDescendants = true
-        CustomImagesLayer.ZIndex = 1
+        CustomImagesLayer.ZIndex = 25
         CustomImagesLayer.Parent = MainContainer
         Window.CustomImagesLayer = CustomImagesLayer
 
@@ -14454,6 +14618,35 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             local s = tostring(szStr or "1024x1024")
             local w, h = s:match("(%d+)x(%d+)")
             return tonumber(w) or 1024, tonumber(h) or 1024
+        end
+
+        local function ApplyFlipEasing(t, style)
+            t = math.clamp(t, 0, 1)
+            local s = tostring(style or "Linear")
+            if s == "EaseIn" then
+                return t * t
+            elseif s == "EaseOut" then
+                return 1 - (1 - t) * (1 - t)
+            elseif s == "EaseInOut" then
+                return (t < 0.5) and (2 * t * t) or (1 - ((-2 * t + 2) ^ 2) / 2)
+            elseif s == "SmoothStep" then
+                return t * t * (3 - 2 * t)
+            elseif s == "Bounce" then
+                local n1, d1 = 7.5625, 2.75
+                if t < 1 / d1 then
+                    return n1 * t * t
+                elseif t < 2 / d1 then
+                    t = t - 1.5 / d1
+                    return n1 * t * t + 0.75
+                elseif t < 2.5 / d1 then
+                    t = t - 2.25 / d1
+                    return n1 * t * t + 0.9375
+                else
+                    t = t - 2.625 / d1
+                    return n1 * t * t + 0.984375
+                end
+            end
+            return t
         end
 
         local function ApplyEntryToImageLabel(img, entry)
@@ -14513,26 +14706,26 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
                 local st = _flipbookAnimStates[key]
                 if not st then
-                    st = { frame = 0, acc = 0 }
+                    st = { elapsed = 0 }
                     _flipbookAnimStates[key] = st
                 end
-                st.acc = st.acc + dt
-                local frameDur = 1 / fps
-                if st.acc >= frameDur then
-                    local advance = math.floor(st.acc / frameDur)
-                    st.acc = st.acc - advance * frameDur
-                    if loop then
-                        st.frame = (st.frame + advance) % totalFrames
-                    else
-                        st.frame = math.min(totalFrames - 1, st.frame + advance)
-                    end
+                local cycleDur = totalFrames / fps
+                if cycleDur <= 0 then cycleDur = 1 end
+                st.elapsed = st.elapsed + dt
+                local rawT
+                if loop then
+                    rawT = (st.elapsed % cycleDur) / cycleDur
+                else
+                    rawT = math.clamp(st.elapsed / cycleDur, 0, 1)
                 end
+                local easedT = ApplyFlipEasing(rawT, entry.FlipEasing)
+                local frameIdx = math.min(totalFrames - 1, math.max(0, math.floor(easedT * totalFrames)))
 
                 local sheetW, sheetH = ParseSheetSize(entry.SheetSize)
                 local cellW = sheetW / cols
                 local cellH = sheetH / rows
-                local colIdx = st.frame % cols
-                local rowIdx = math.floor(st.frame / cols)
+                local colIdx = frameIdx % cols
+                local rowIdx = math.floor(frameIdx / cols)
                 img.ImageRectSize = Vector2.new(cellW, cellH)
                 img.ImageRectOffset = Vector2.new(colIdx * cellW, rowIdx * cellH)
             end
@@ -14589,6 +14782,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 FlipFrames = math.max(0, math.floor(tonumber(e.FlipFrames) or 0)),
                 FlipFPS = math.clamp(tonumber(e.FlipFPS) or 12, 1, 60),
                 FlipLoop = (e.FlipLoop ~= false),
+                FlipEasing = tostring(e.FlipEasing or "Linear"),
                 SheetSize = tostring(e.SheetSize or "1024x1024"),
             }
         end
@@ -14673,6 +14867,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             FlipFrames = 0,
             FlipFPS = 12,
             FlipLoop = true,
+            FlipEasing = "Linear",
             SheetSize = "1024x1024",
         }
         local editingImgName = nil
@@ -14736,8 +14931,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             EnsureFlipbookDriver()
         end
 
-        -- Compact paired rows
-        local imgRow1 = SettingsTab:AddRow(44, 6)
+        -- Compact paired rows (heights match in-section card/slider heights to eliminate gaps)
+        local imgRow1 = SettingsTab:AddRow(42, 6)
         local imgNameBox = SettingsTab:AddTextbox("Image name", "e.g. Logo", "", function(txt)
             imgDraft.Name = txt
         end, imgRow1, nil, 0.5)
@@ -14746,7 +14941,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             ApplyLiveDraft()
         end, imgRow1, nil, 0.5)
 
-        local imgRow2 = SettingsTab:AddRow(44, 6)
+        local imgRow2 = SettingsTab:AddRow(42, 6)
         local imgScaleDrop = SettingsTab:AddDropdown("Scale", {"Fit", "Stretch", "Crop"}, "Fit", function(v)
             imgDraft.ScaleType = v
             ApplyLiveDraft()
@@ -14768,7 +14963,14 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         local imgRotSlider = SettingsTab:AddSlider("Rotation", 0, 360, 0, function(v) imgDraft.Rotation = v; ApplyLiveDraft() end, { Suffix = "°" }, imgRow5, nil, 0.5)
         local imgZSlider = SettingsTab:AddSlider("Z-Index", 1, 60, 2, function(v) imgDraft.ZIndex = v; ApplyLiveDraft() end, { Increment = 1 }, imgRow5, nil, 0.5)
 
-        local imgTransSlider = SettingsTab:AddSlider("Transparency", 0, 100, 0, function(v) imgDraft.Transparency = v; ApplyLiveDraft() end, { Suffix = "%" })
+        local RefreshFlipbookVisibility
+        local imgRow6 = SettingsTab:AddRow(54, 6)
+        local imgTransSlider = SettingsTab:AddSlider("Transparency", 0, 100, 0, function(v) imgDraft.Transparency = v; ApplyLiveDraft() end, { Suffix = "%" }, imgRow6, nil, 0.5)
+        local imgFlipToggle = SettingsTab:AddToggle("Flipbook", false, function(v)
+            imgDraft.IsFlipbook = v
+            RefreshFlipbookVisibility()
+            ApplyLiveDraft()
+        end, imgRow6, nil, 0.5)
 
         -- Animated flipbook controls (collapsed unless toggled on)
         local flipContainer = Instance.new("Frame")
@@ -14784,9 +14986,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         flipLayout.Parent = flipContainer
 
         local customGridRow = nil
-        local flipGridDrop, flipSheetDrop, flipColsBox, flipRowsBox, flipFramesBox, flipFpsSlider, flipLoopToggle
+        local flipGridDrop, flipSheetDrop, flipColsBox, flipRowsBox, flipFramesBox, flipFpsSlider, flipLoopToggle, flipEasingDrop
 
-        local function RefreshFlipbookVisibility()
+        RefreshFlipbookVisibility = function()
             flipContainer.Visible = (imgDraft.IsFlipbook == true)
             if customGridRow then
                 customGridRow.Visible = (imgDraft.IsFlipbook == true and imgDraft.FlipGrid == "Custom")
@@ -14796,15 +14998,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             end
         end
 
-        local imgFlipToggle = SettingsTab:AddToggle("Animated (Flipbook sprite sheet)", false, function(v)
-            imgDraft.IsFlipbook = v
-            RefreshFlipbookVisibility()
-            ApplyLiveDraft()
-        end)
-
         flipContainer.Parent = SettingsTab.CurrentSectionContainer or SettingsTab.ContentFrame
 
-        local flipRow1 = SettingsTab:AddRow(44, 6, flipContainer)
+        local flipRow1 = SettingsTab:AddRow(42, 6, flipContainer)
         flipGridDrop = SettingsTab:AddDropdown("Grid", {"2x2 (4 frames)", "4x4 (16 frames)", "8x8 (64 frames)", "Custom"}, "4x4 (16 frames)", function(v)
             imgDraft.FlipGrid = v
             local c, r = ParseGridPreset(v)
@@ -14822,7 +15018,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             ApplyLiveDraft()
         end, flipRow1, nil, 0.5)
 
-        customGridRow = SettingsTab:AddRow(44, 6, flipContainer)
+        customGridRow = SettingsTab:AddRow(42, 6, flipContainer)
         customGridRow.Visible = false
         flipColsBox = SettingsTab:AddTextbox("Columns", "e.g. 4", "4", function(txt)
             imgDraft.FlipCols = math.max(1, math.floor(tonumber(txt) or 4))
@@ -14843,10 +15039,15 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             ApplyLiveDraft()
         end, { Increment = 1 }, flipRow2, nil, 0.5)
 
+        local flipRow3 = SettingsTab:AddRow(42, 6, flipContainer)
+        flipEasingDrop = SettingsTab:AddDropdown("Easing", {"Linear", "EaseIn", "EaseOut", "EaseInOut", "SmoothStep", "Bounce"}, "Linear", function(v)
+            imgDraft.FlipEasing = v
+            ApplyLiveDraft()
+        end, flipRow3, nil, 0.5)
         flipLoopToggle = SettingsTab:AddToggle("Loop animation", true, function(v)
             imgDraft.FlipLoop = v
             ApplyLiveDraft()
-        end, flipContainer)
+        end, flipRow3, nil, 0.5)
 
         imgDropObj = SettingsTab:AddDropdown("Saved images", GetCustomImageNames(), "None", function(sel)
             selectedImgName = sel
@@ -14927,6 +15128,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                             imgDraft.FlipFrames = math.max(0, math.floor(tonumber(e.FlipFrames) or 0))
                             imgDraft.FlipFPS = math.clamp(tonumber(e.FlipFPS) or 12, 1, 60)
                             imgDraft.FlipLoop = (e.FlipLoop ~= false)
+                            imgDraft.FlipEasing = e.FlipEasing or "Linear"
                             imgDraft.SheetSize = e.SheetSize or "1024x1024"
 
                             if imgNameBox and imgNameBox.SetText then imgNameBox.SetText(imgDraft.Name) end
@@ -14947,6 +15149,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                             if flipRowsBox and flipRowsBox.SetText then flipRowsBox.SetText(tostring(imgDraft.FlipRows)) end
                             if flipFramesBox and flipFramesBox.SetText then flipFramesBox.SetText(tostring(imgDraft.FlipFrames)) end
                             if flipFpsSlider and flipFpsSlider.SetValue then flipFpsSlider.SetValue(imgDraft.FlipFPS, false) end
+                            if flipEasingDrop and flipEasingDrop.SetSelected then flipEasingDrop.SetSelected(imgDraft.FlipEasing, false) end
                             if flipLoopToggle and flipLoopToggle.SetState then flipLoopToggle.SetState(imgDraft.FlipLoop, false) end
                             _suppressLiveUpdate = false
                             RefreshFlipbookVisibility()
@@ -15250,11 +15453,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         Window:Destroy()
     end))
 
-    TrackConn(RunService.Heartbeat:Connect(function()
-        if ScriptUi and ScriptUi.Enabled then
-            LocalTime.Text = os.date("%b %d, %Y • %I:%M %p")
-        end
-    end))
+    -- Removed LocalTime heartbeat update (date/time removed from bottom bar)
 
     local function SampleThemeColor()
         local cur = Window.CurrentTheme or Library.ThemePresets.Dark
@@ -15769,8 +15968,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             "rbxassetid://15396333997",
             "rbxassetid://132261474823036",
             "rbxassetid://104249430704982",
-            "rbxassetid://118376432250064",
-            "rbxassetid://100354746235648",
+            "rbxassetid://87661437590626",
             "rbxassetid://2418686949",
             "rbxassetid://5054663650",
             "rbxassetid://5054663737",
