@@ -14416,7 +14416,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             }
         }, 28)
 
-        -- Custom Images Manager
+        -- Custom Images Manager (compact, live-updating, flipbook support)
         local CustomImagesLayer = Instance.new("Frame")
         CustomImagesLayer.Name = "CustomImagesLayer"
         CustomImagesLayer.Size = UDim2.new(1, 0, 1, 0)
@@ -14430,6 +14430,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
         Window.CustomImages = Window.CustomImages or {}
         Window._CustomImageInstances = {}
+        Window._CustomImagePreview = nil
+        Window._CustomImagePreviewEntry = nil
 
         local function NormalizeImageAsset(raw)
             local s = tostring(raw or ""):gsub("^%s+", ""):gsub("%s+$", "")
@@ -14438,6 +14440,157 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             local num = s:match("%d+")
             if num then return "rbxassetid://" .. num end
             return s
+        end
+
+        local function ParseGridPreset(preset)
+            local p = tostring(preset or "4x4 (16 frames)")
+            if p:find("2x2") then return 2, 2
+            elseif p:find("8x8") then return 8, 8
+            elseif p:find("4x4") then return 4, 4 end
+            return nil, nil
+        end
+
+        local function ParseSheetSize(szStr)
+            local s = tostring(szStr or "1024x1024")
+            local w, h = s:match("(%d+)x(%d+)")
+            return tonumber(w) or 1024, tonumber(h) or 1024
+        end
+
+        local function ApplyEntryToImageLabel(img, entry)
+            if not img or not img.Parent or type(entry) ~= "table" then return end
+            img.Name = "CustomImg_" .. tostring(entry.Name or "Image")
+            img.Image = NormalizeImageAsset(entry.ImageId)
+            img.Position = UDim2.new(math.clamp((tonumber(entry.PosX) or 50) / 100, 0, 1), 0, math.clamp((tonumber(entry.PosY) or 50) / 100, 0, 1), 0)
+            img.Size = UDim2.new(0, math.max(8, tonumber(entry.SizeW) or 160), 0, math.max(8, tonumber(entry.SizeH) or 160))
+            img.Rotation = tonumber(entry.Rotation) or 0
+            img.ZIndex = math.clamp(math.floor(tonumber(entry.ZIndex) or 2), 1, 60)
+            img.ImageTransparency = math.clamp((tonumber(entry.Transparency) or 0) / 100, 0, 1)
+
+            if typeof(entry.Color) == "Color3" then
+                img.ImageColor3 = entry.Color
+            elseif type(entry.Color) == "string" and entry.Color ~= "" then
+                local okCol, col = pcall(function() return Color3.fromHex(entry.Color) end)
+                img.ImageColor3 = okCol and col or Color3.new(1, 1, 1)
+            else
+                img.ImageColor3 = Color3.new(1, 1, 1)
+            end
+
+            local st = tostring(entry.ScaleType or "Fit")
+            if st == "Stretch" then
+                img.ScaleType = Enum.ScaleType.Stretch
+            elseif st == "Crop" then
+                img.ScaleType = Enum.ScaleType.Crop
+            else
+                img.ScaleType = Enum.ScaleType.Fit
+            end
+
+            if entry.IsFlipbook then
+                local cols = math.max(1, math.floor(tonumber(entry.FlipCols) or 4))
+                local rows = math.max(1, math.floor(tonumber(entry.FlipRows) or 4))
+                local sheetW, sheetH = ParseSheetSize(entry.SheetSize)
+                img.ImageRectSize = Vector2.new(sheetW / cols, sheetH / rows)
+            else
+                img.ImageRectSize = Vector2.new(0, 0)
+                img.ImageRectOffset = Vector2.new(0, 0)
+            end
+        end
+
+        local _flipbookAnimStates = {}
+        local function UpdateFlipbooks(dt)
+            if not ScriptUi or not ScriptUi.Enabled then return end
+            local hasAny = false
+
+            local function stepEntry(key, img, entry)
+                if not entry or not entry.IsFlipbook or not img or not img.Parent then return end
+                hasAny = true
+                local cols = math.max(1, math.floor(tonumber(entry.FlipCols) or 4))
+                local rows = math.max(1, math.floor(tonumber(entry.FlipRows) or 4))
+                local maxFrames = cols * rows
+                local totalFrames = math.floor(tonumber(entry.FlipFrames) or 0)
+                if totalFrames <= 0 or totalFrames > maxFrames then totalFrames = maxFrames end
+                local fps = math.clamp(tonumber(entry.FlipFPS) or 12, 1, 60)
+                local loop = (entry.FlipLoop ~= false)
+
+                local st = _flipbookAnimStates[key]
+                if not st then
+                    st = { frame = 0, acc = 0 }
+                    _flipbookAnimStates[key] = st
+                end
+                st.acc = st.acc + dt
+                local frameDur = 1 / fps
+                if st.acc >= frameDur then
+                    local advance = math.floor(st.acc / frameDur)
+                    st.acc = st.acc - advance * frameDur
+                    if loop then
+                        st.frame = (st.frame + advance) % totalFrames
+                    else
+                        st.frame = math.min(totalFrames - 1, st.frame + advance)
+                    end
+                end
+
+                local sheetW, sheetH = ParseSheetSize(entry.SheetSize)
+                local cellW = sheetW / cols
+                local cellH = sheetH / rows
+                local colIdx = st.frame % cols
+                local rowIdx = math.floor(st.frame / cols)
+                img.ImageRectSize = Vector2.new(cellW, cellH)
+                img.ImageRectOffset = Vector2.new(colIdx * cellW, rowIdx * cellH)
+            end
+
+            for _, entry in ipairs(Window.CustomImages or {}) do
+                if entry and entry.IsFlipbook and entry.Name then
+                    stepEntry(entry.Name, Window._CustomImageInstances[entry.Name], entry)
+                end
+            end
+            if Window._CustomImagePreview and Window._CustomImagePreviewEntry and Window._CustomImagePreviewEntry.IsFlipbook then
+                stepEntry("__preview__", Window._CustomImagePreview, Window._CustomImagePreviewEntry)
+            end
+
+            if not hasAny and Window._CustomImageFlipbookConn then
+                pcall(function() Window._CustomImageFlipbookConn:Disconnect() end)
+                Window._CustomImageFlipbookConn = nil
+            end
+        end
+
+        local function EnsureFlipbookDriver()
+            local need = false
+            for _, entry in ipairs(Window.CustomImages or {}) do
+                if entry and entry.IsFlipbook then need = true; break end
+            end
+            if not need and Window._CustomImagePreviewEntry and Window._CustomImagePreviewEntry.IsFlipbook then
+                need = true
+            end
+            if need and not Window._CustomImageFlipbookConn then
+                Window._CustomImageFlipbookConn = RunService.Heartbeat:Connect(UpdateFlipbooks)
+                TrackConn(Window._CustomImageFlipbookConn)
+            elseif not need and Window._CustomImageFlipbookConn then
+                pcall(function() Window._CustomImageFlipbookConn:Disconnect() end)
+                Window._CustomImageFlipbookConn = nil
+            end
+        end
+
+        local function SerializeImageEntry(e)
+            return {
+                Name = tostring(e.Name or "Image"),
+                ImageId = NormalizeImageAsset(e.ImageId),
+                ScaleType = tostring(e.ScaleType or "Fit"),
+                PosX = tonumber(e.PosX) or 50,
+                PosY = tonumber(e.PosY) or 50,
+                SizeW = tonumber(e.SizeW) or 160,
+                SizeH = tonumber(e.SizeH) or 160,
+                Rotation = tonumber(e.Rotation) or 0,
+                ZIndex = tonumber(e.ZIndex) or 2,
+                Transparency = tonumber(e.Transparency) or 0,
+                Color = (typeof(e.Color) == "Color3" and e.Color:ToHex()) or tostring(e.Color or "FFFFFF"),
+                IsFlipbook = e.IsFlipbook == true,
+                FlipGrid = tostring(e.FlipGrid or "4x4 (16 frames)"),
+                FlipCols = math.max(1, math.floor(tonumber(e.FlipCols) or 4)),
+                FlipRows = math.max(1, math.floor(tonumber(e.FlipRows) or 4)),
+                FlipFrames = math.max(0, math.floor(tonumber(e.FlipFrames) or 0)),
+                FlipFPS = math.clamp(tonumber(e.FlipFPS) or 12, 1, 60),
+                FlipLoop = (e.FlipLoop ~= false),
+                SheetSize = tostring(e.SheetSize or "1024x1024"),
+            }
         end
 
         function Window:RebuildCustomImages()
@@ -14449,53 +14602,22 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             for _, entry in ipairs(Window.CustomImages) do
                 if type(entry) == "table" and entry.ImageId and entry.ImageId ~= "" then
                     local img = Instance.new("ImageLabel")
-                    img.Name = "CustomImg_" .. tostring(entry.Name or "Image")
                     img.BackgroundTransparency = 1
                     img.BorderSizePixel = 0
                     img.AnchorPoint = Vector2.new(0.5, 0.5)
-                    img.Image = NormalizeImageAsset(entry.ImageId)
-                    img.Position = UDim2.new(math.clamp((tonumber(entry.PosX) or 50) / 100, 0, 1), 0, math.clamp((tonumber(entry.PosY) or 50) / 100, 0, 1), 0)
-                    img.Size = UDim2.new(0, math.max(8, tonumber(entry.SizeW) or 160), 0, math.max(8, tonumber(entry.SizeH) or 160))
-                    img.Rotation = tonumber(entry.Rotation) or 0
-                    img.ZIndex = math.clamp(math.floor(tonumber(entry.ZIndex) or 2), 1, 60)
-                    img.ImageTransparency = math.clamp((tonumber(entry.Transparency) or 0) / 100, 0, 1)
-                    if type(entry.Color) == "string" and entry.Color ~= "" then
-                        local okCol, col = pcall(function() return Color3.fromHex(entry.Color) end)
-                        img.ImageColor3 = okCol and col or Color3.new(1, 1, 1)
-                    else
-                        img.ImageColor3 = Color3.new(1, 1, 1)
-                    end
-                    local st = tostring(entry.ScaleType or "Fit")
-                    if st == "Stretch" then
-                        img.ScaleType = Enum.ScaleType.Stretch
-                    elseif st == "Crop" then
-                        img.ScaleType = Enum.ScaleType.Crop
-                    else
-                        img.ScaleType = Enum.ScaleType.Fit
-                    end
+                    ApplyEntryToImageLabel(img, entry)
                     img.Parent = CustomImagesLayer
                     Window._CustomImageInstances[entry.Name] = img
                 end
             end
+            EnsureFlipbookDriver()
         end
 
         function Window:GetCustomImages()
             local copy = {}
             for i, e in ipairs(Window.CustomImages or {}) do
                 if type(e) == "table" then
-                    copy[i] = {
-                        Name = e.Name,
-                        ImageId = e.ImageId,
-                        ScaleType = e.ScaleType or "Fit",
-                        PosX = tonumber(e.PosX) or 50,
-                        PosY = tonumber(e.PosY) or 50,
-                        SizeW = tonumber(e.SizeW) or 160,
-                        SizeH = tonumber(e.SizeH) or 160,
-                        Rotation = tonumber(e.Rotation) or 0,
-                        ZIndex = tonumber(e.ZIndex) or 2,
-                        Transparency = tonumber(e.Transparency) or 0,
-                        Color = e.Color or "FFFFFF",
-                    }
+                    copy[i] = SerializeImageEntry(e)
                 end
             end
             return copy
@@ -14513,22 +14635,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
         function Window:SetCustomImages(list)
             Window.CustomImages = {}
+            table.clear(_flipbookAnimStates)
             if type(list) == "table" then
                 for _, e in ipairs(list) do
                     if type(e) == "table" and e.Name and e.ImageId then
-                        table.insert(Window.CustomImages, {
-                            Name = tostring(e.Name),
-                            ImageId = tostring(e.ImageId),
-                            ScaleType = tostring(e.ScaleType or "Fit"),
-                            PosX = tonumber(e.PosX) or 50,
-                            PosY = tonumber(e.PosY) or 50,
-                            SizeW = tonumber(e.SizeW) or 160,
-                            SizeH = tonumber(e.SizeH) or 160,
-                            Rotation = tonumber(e.Rotation) or 0,
-                            ZIndex = tonumber(e.ZIndex) or 2,
-                            Transparency = tonumber(e.Transparency) or 0,
-                            Color = tostring(e.Color or "FFFFFF"),
-                        })
+                        table.insert(Window.CustomImages, SerializeImageEntry(e))
                     end
                 end
             end
@@ -14555,85 +14666,236 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             ZIndex = 2,
             Transparency = 0,
             Color = Color3.new(1, 1, 1),
+            IsFlipbook = false,
+            FlipGrid = "4x4 (16 frames)",
+            FlipCols = 4,
+            FlipRows = 4,
+            FlipFrames = 0,
+            FlipFPS = 12,
+            FlipLoop = true,
+            SheetSize = "1024x1024",
         }
         local editingImgName = nil
         local selectedImgName = "None"
+        local _suppressLiveUpdate = false
 
-        local imgNameBox = SettingsTab:AddTextbox("Image name", "e.g. Logo", "", function(txt)
-            imgDraft.Name = txt
-        end)
-        local imgIdBox = SettingsTab:AddTextbox("Image ID", "rbxassetid://... or number", "", function(txt)
-            imgDraft.ImageId = txt
-        end)
-        local imgScaleDrop = SettingsTab:AddDropdown("Scale type", {"Fit", "Stretch", "Crop"}, "Fit", function(v)
-            imgDraft.ScaleType = v
-        end)
-        local imgPosXSlider = SettingsTab:AddSlider("Position X", 0, 100, 50, function(v) imgDraft.PosX = v end, { Suffix = "%" })
-        local imgPosYSlider = SettingsTab:AddSlider("Position Y", 0, 100, 50, function(v) imgDraft.PosY = v end, { Suffix = "%" })
-        local imgSizeWSlider = SettingsTab:AddSlider("Width", 16, 800, 160, function(v) imgDraft.SizeW = v end, { Suffix = " px" })
-        local imgSizeHSlider = SettingsTab:AddSlider("Height", 16, 600, 160, function(v) imgDraft.SizeH = v end, { Suffix = " px" })
-        local imgRotSlider = SettingsTab:AddSlider("Rotation", 0, 360, 0, function(v) imgDraft.Rotation = v end, { Suffix = "°" })
-        local imgZSlider = SettingsTab:AddSlider("Z-Index", 1, 60, 2, function(v) imgDraft.ZIndex = v end, { Increment = 1 })
-        local imgTransSlider = SettingsTab:AddSlider("Transparency", 0, 100, 0, function(v) imgDraft.Transparency = v end, { Suffix = "%" })
-        local imgColorPicker = SettingsTab:AddColorPicker("Image color", Color3.new(1, 1, 1), function(c)
-            imgDraft.Color = c
-        end)
+        local function ClearPreviewImage()
+            if Window._CustomImagePreview and Window._CustomImagePreview.Parent then
+                pcall(function() Window._CustomImagePreview:Destroy() end)
+            end
+            Window._CustomImagePreview = nil
+            Window._CustomImagePreviewEntry = nil
+            _flipbookAnimStates["__preview__"] = nil
+        end
 
-        SettingsTab:AddButton("Save image", function()
-            local rawId = (imgIdBox and imgIdBox.GetText and imgIdBox.GetText()) or imgDraft.ImageId
-            local normId = NormalizeImageAsset(rawId)
+        local function ApplyLiveDraft()
+            if _suppressLiveUpdate then return end
+            local normId = NormalizeImageAsset(imgDraft.ImageId)
             if normId == "" then
-                Window:Notify("Custom image", "Enter an image ID first.", 3)
+                if not editingImgName then ClearPreviewImage() end
+                EnsureFlipbookDriver()
                 return
             end
-            local rawName = (imgNameBox and imgNameBox.GetText and imgNameBox.GetText()) or imgDraft.Name
-            local cleanName = tostring(rawName or ""):gsub("^%s+", ""):gsub("%s+$", "")
-            if cleanName == "" then
-                cleanName = "Image_" .. tostring(#Window.CustomImages + 1)
-            end
 
-            local record = {
-                Name = cleanName,
-                ImageId = normId,
-                ScaleType = imgDraft.ScaleType or "Fit",
-                PosX = tonumber(imgDraft.PosX) or 50,
-                PosY = tonumber(imgDraft.PosY) or 50,
-                SizeW = tonumber(imgDraft.SizeW) or 160,
-                SizeH = tonumber(imgDraft.SizeH) or 160,
-                Rotation = tonumber(imgDraft.Rotation) or 0,
-                ZIndex = tonumber(imgDraft.ZIndex) or 2,
-                Transparency = tonumber(imgDraft.Transparency) or 0,
-                Color = (typeof(imgDraft.Color) == "Color3" and imgDraft.Color:ToHex()) or "FFFFFF",
-            }
-
-            local replaced = false
-            local matchName = editingImgName or cleanName
-            for i, e in ipairs(Window.CustomImages) do
-                if e.Name == matchName then
-                    Window.CustomImages[i] = record
-                    replaced = true
-                    break
+            if editingImgName then
+                -- Live-update the saved image directly without needing to click Save
+                for i, e in ipairs(Window.CustomImages) do
+                    if e.Name == editingImgName then
+                        local updated = SerializeImageEntry(imgDraft)
+                        updated.Name = editingImgName
+                        Window.CustomImages[i] = updated
+                        local inst = Window._CustomImageInstances[editingImgName]
+                        if not inst or not inst.Parent then
+                            inst = Instance.new("ImageLabel")
+                            inst.BackgroundTransparency = 1
+                            inst.BorderSizePixel = 0
+                            inst.AnchorPoint = Vector2.new(0.5, 0.5)
+                            inst.Parent = CustomImagesLayer
+                            Window._CustomImageInstances[editingImgName] = inst
+                        end
+                        ApplyEntryToImageLabel(inst, updated)
+                        EnsureFlipbookDriver()
+                        return
+                    end
                 end
             end
-            if not replaced then
-                table.insert(Window.CustomImages, record)
-            end
 
-            editingImgName = nil
-            selectedImgName = cleanName
-            Window:RebuildCustomImages()
-            if imgDropObj and imgDropObj.RefreshOptions then
-                imgDropObj.RefreshOptions(GetCustomImageNames())
-                if imgDropObj.SetSelected then imgDropObj.SetSelected(cleanName, false) end
+            -- Creating a new image: show live preview immediately
+            local previewEntry = SerializeImageEntry(imgDraft)
+            previewEntry.Name = "Preview"
+            Window._CustomImagePreviewEntry = previewEntry
+            if not Window._CustomImagePreview or not Window._CustomImagePreview.Parent then
+                local pImg = Instance.new("ImageLabel")
+                pImg.BackgroundTransparency = 1
+                pImg.BorderSizePixel = 0
+                pImg.AnchorPoint = Vector2.new(0.5, 0.5)
+                pImg.Parent = CustomImagesLayer
+                Window._CustomImagePreview = pImg
             end
-            Window:Notify("Custom image", (replaced and "Updated '" or "Saved '") .. cleanName .. "'!", 2.5)
+            ApplyEntryToImageLabel(Window._CustomImagePreview, previewEntry)
+            EnsureFlipbookDriver()
+        end
+
+        -- Compact paired rows
+        local imgRow1 = SettingsTab:AddRow(44, 6)
+        local imgNameBox = SettingsTab:AddTextbox("Image name", "e.g. Logo", "", function(txt)
+            imgDraft.Name = txt
+        end, imgRow1, nil, 0.5)
+        local imgIdBox = SettingsTab:AddTextbox("Image ID", "ID or rbxassetid://", "", function(txt)
+            imgDraft.ImageId = txt
+            ApplyLiveDraft()
+        end, imgRow1, nil, 0.5)
+
+        local imgRow2 = SettingsTab:AddRow(44, 6)
+        local imgScaleDrop = SettingsTab:AddDropdown("Scale", {"Fit", "Stretch", "Crop"}, "Fit", function(v)
+            imgDraft.ScaleType = v
+            ApplyLiveDraft()
+        end, imgRow2, nil, 0.5)
+        local imgColorPicker = SettingsTab:AddColorPicker("Color", Color3.new(1, 1, 1), function(c)
+            imgDraft.Color = c
+            ApplyLiveDraft()
+        end, imgRow2, nil, 0.5)
+
+        local imgRow3 = SettingsTab:AddRow(54, 6)
+        local imgPosXSlider = SettingsTab:AddSlider("Pos X", 0, 100, 50, function(v) imgDraft.PosX = v; ApplyLiveDraft() end, { Suffix = "%" }, imgRow3, nil, 0.5)
+        local imgPosYSlider = SettingsTab:AddSlider("Pos Y", 0, 100, 50, function(v) imgDraft.PosY = v; ApplyLiveDraft() end, { Suffix = "%" }, imgRow3, nil, 0.5)
+
+        local imgRow4 = SettingsTab:AddRow(54, 6)
+        local imgSizeWSlider = SettingsTab:AddSlider("Width", 16, 800, 160, function(v) imgDraft.SizeW = v; ApplyLiveDraft() end, { Suffix = " px" }, imgRow4, nil, 0.5)
+        local imgSizeHSlider = SettingsTab:AddSlider("Height", 16, 600, 160, function(v) imgDraft.SizeH = v; ApplyLiveDraft() end, { Suffix = " px" }, imgRow4, nil, 0.5)
+
+        local imgRow5 = SettingsTab:AddRow(54, 6)
+        local imgRotSlider = SettingsTab:AddSlider("Rotation", 0, 360, 0, function(v) imgDraft.Rotation = v; ApplyLiveDraft() end, { Suffix = "°" }, imgRow5, nil, 0.5)
+        local imgZSlider = SettingsTab:AddSlider("Z-Index", 1, 60, 2, function(v) imgDraft.ZIndex = v; ApplyLiveDraft() end, { Increment = 1 }, imgRow5, nil, 0.5)
+
+        local imgTransSlider = SettingsTab:AddSlider("Transparency", 0, 100, 0, function(v) imgDraft.Transparency = v; ApplyLiveDraft() end, { Suffix = "%" })
+
+        -- Animated flipbook controls (collapsed unless toggled on)
+        local flipContainer = Instance.new("Frame")
+        flipContainer.Name = GenerateSafeName("FlipbookOptions")
+        flipContainer.Size = UDim2.new(1, 0, 0, 0)
+        flipContainer.AutomaticSize = Enum.AutomaticSize.Y
+        flipContainer.BackgroundTransparency = 1
+        flipContainer.BorderSizePixel = 0
+        flipContainer.Visible = false
+        local flipLayout = Instance.new("UIListLayout")
+        flipLayout.SortOrder = Enum.SortOrder.LayoutOrder
+        flipLayout.Padding = UDim.new(0, 6)
+        flipLayout.Parent = flipContainer
+
+        local customGridRow = nil
+        local flipGridDrop, flipSheetDrop, flipColsBox, flipRowsBox, flipFramesBox, flipFpsSlider, flipLoopToggle
+
+        local function RefreshFlipbookVisibility()
+            flipContainer.Visible = (imgDraft.IsFlipbook == true)
+            if customGridRow then
+                customGridRow.Visible = (imgDraft.IsFlipbook == true and imgDraft.FlipGrid == "Custom")
+            end
+            if SettingsTab and SettingsTab.UpdateCanvasSize then
+                SettingsTab:UpdateCanvasSize()
+            end
+        end
+
+        local imgFlipToggle = SettingsTab:AddToggle("Animated (Flipbook sprite sheet)", false, function(v)
+            imgDraft.IsFlipbook = v
+            RefreshFlipbookVisibility()
+            ApplyLiveDraft()
         end)
+
+        flipContainer.Parent = SettingsTab.CurrentSectionContainer or SettingsTab.ContentFrame
+
+        local flipRow1 = SettingsTab:AddRow(44, 6, flipContainer)
+        flipGridDrop = SettingsTab:AddDropdown("Grid", {"2x2 (4 frames)", "4x4 (16 frames)", "8x8 (64 frames)", "Custom"}, "4x4 (16 frames)", function(v)
+            imgDraft.FlipGrid = v
+            local c, r = ParseGridPreset(v)
+            if c and r then
+                imgDraft.FlipCols = c
+                imgDraft.FlipRows = r
+                if flipColsBox and flipColsBox.SetText then flipColsBox.SetText(tostring(c)) end
+                if flipRowsBox and flipRowsBox.SetText then flipRowsBox.SetText(tostring(r)) end
+            end
+            RefreshFlipbookVisibility()
+            ApplyLiveDraft()
+        end, flipRow1, nil, 0.5)
+        flipSheetDrop = SettingsTab:AddDropdown("Sheet size", {"1024x1024", "512x512", "2048x2048", "256x256"}, "1024x1024", function(v)
+            imgDraft.SheetSize = v
+            ApplyLiveDraft()
+        end, flipRow1, nil, 0.5)
+
+        customGridRow = SettingsTab:AddRow(44, 6, flipContainer)
+        customGridRow.Visible = false
+        flipColsBox = SettingsTab:AddTextbox("Columns", "e.g. 4", "4", function(txt)
+            imgDraft.FlipCols = math.max(1, math.floor(tonumber(txt) or 4))
+            ApplyLiveDraft()
+        end, customGridRow, nil, 0.5)
+        flipRowsBox = SettingsTab:AddTextbox("Rows", "e.g. 4", "4", function(txt)
+            imgDraft.FlipRows = math.max(1, math.floor(tonumber(txt) or 4))
+            ApplyLiveDraft()
+        end, customGridRow, nil, 0.5)
+
+        local flipRow2 = SettingsTab:AddRow(54, 6, flipContainer)
+        flipFramesBox = SettingsTab:AddTextbox("Frames (0=auto)", "0", "0", function(txt)
+            imgDraft.FlipFrames = math.max(0, math.floor(tonumber(txt) or 0))
+            ApplyLiveDraft()
+        end, flipRow2, nil, 0.5)
+        flipFpsSlider = SettingsTab:AddSlider("FPS", 1, 60, 12, function(v)
+            imgDraft.FlipFPS = v
+            ApplyLiveDraft()
+        end, { Increment = 1 }, flipRow2, nil, 0.5)
+
+        flipLoopToggle = SettingsTab:AddToggle("Loop animation", true, function(v)
+            imgDraft.FlipLoop = v
+            ApplyLiveDraft()
+        end, flipContainer)
 
         imgDropObj = SettingsTab:AddDropdown("Saved images", GetCustomImageNames(), "None", function(sel)
             selectedImgName = sel
         end)
 
+        -- Single compact row: Save | Edit | Delete
         SettingsTab:AddButtonRow({
+            {
+                Text = "Save image",
+                Callback = function()
+                    local rawId = (imgIdBox and imgIdBox.GetText and imgIdBox.GetText()) or imgDraft.ImageId
+                    local normId = NormalizeImageAsset(rawId)
+                    if normId == "" then
+                        Window:Notify("Custom image", "Enter an image ID first.", 3)
+                        return
+                    end
+                    local rawName = (imgNameBox and imgNameBox.GetText and imgNameBox.GetText()) or imgDraft.Name
+                    local cleanName = tostring(rawName or ""):gsub("^%s+", ""):gsub("%s+$", "")
+                    if cleanName == "" then
+                        cleanName = "Image_" .. tostring(#Window.CustomImages + 1)
+                    end
+                    imgDraft.Name = cleanName
+                    imgDraft.ImageId = normId
+                    local record = SerializeImageEntry(imgDraft)
+
+                    local replaced = false
+                    local matchName = editingImgName or cleanName
+                    for i, e in ipairs(Window.CustomImages) do
+                        if e.Name == matchName then
+                            Window.CustomImages[i] = record
+                            replaced = true
+                            break
+                        end
+                    end
+                    if not replaced then
+                        table.insert(Window.CustomImages, record)
+                    end
+
+                    ClearPreviewImage()
+                    editingImgName = nil
+                    selectedImgName = cleanName
+                    Window:RebuildCustomImages()
+                    if imgDropObj and imgDropObj.RefreshOptions then
+                        imgDropObj.RefreshOptions(GetCustomImageNames())
+                        if imgDropObj.SetSelected then imgDropObj.SetSelected(cleanName, false) end
+                    end
+                    Window:Notify("Custom image", (replaced and "Updated '" or "Saved '") .. cleanName .. "'!", 2.5)
+                end
+            },
             {
                 Text = "Edit",
                 Callback = function()
@@ -14643,7 +14905,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                     end
                     for _, e in ipairs(Window.CustomImages) do
                         if e.Name == selectedImgName then
+                            ClearPreviewImage()
                             editingImgName = e.Name
+                            _suppressLiveUpdate = true
                             imgDraft.Name = e.Name
                             imgDraft.ImageId = e.ImageId
                             imgDraft.ScaleType = e.ScaleType or "Fit"
@@ -14656,6 +14920,14 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                             imgDraft.Transparency = tonumber(e.Transparency) or 0
                             local okC, col = pcall(function() return Color3.fromHex(e.Color or "FFFFFF") end)
                             imgDraft.Color = okC and col or Color3.new(1, 1, 1)
+                            imgDraft.IsFlipbook = e.IsFlipbook == true
+                            imgDraft.FlipGrid = e.FlipGrid or "4x4 (16 frames)"
+                            imgDraft.FlipCols = math.max(1, math.floor(tonumber(e.FlipCols) or 4))
+                            imgDraft.FlipRows = math.max(1, math.floor(tonumber(e.FlipRows) or 4))
+                            imgDraft.FlipFrames = math.max(0, math.floor(tonumber(e.FlipFrames) or 0))
+                            imgDraft.FlipFPS = math.clamp(tonumber(e.FlipFPS) or 12, 1, 60)
+                            imgDraft.FlipLoop = (e.FlipLoop ~= false)
+                            imgDraft.SheetSize = e.SheetSize or "1024x1024"
 
                             if imgNameBox and imgNameBox.SetText then imgNameBox.SetText(imgDraft.Name) end
                             if imgIdBox and imgIdBox.SetText then imgIdBox.SetText(imgDraft.ImageId) end
@@ -14668,7 +14940,17 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                             if imgZSlider and imgZSlider.SetValue then imgZSlider.SetValue(imgDraft.ZIndex, false) end
                             if imgTransSlider and imgTransSlider.SetValue then imgTransSlider.SetValue(imgDraft.Transparency, false) end
                             if imgColorPicker and imgColorPicker.SetColor then imgColorPicker.SetColor(imgDraft.Color, false) end
-                            Window:Notify("Custom image", "Editing '" .. e.Name .. "'. Click Save image to apply.", 2.5)
+                            if imgFlipToggle and imgFlipToggle.SetState then imgFlipToggle.SetState(imgDraft.IsFlipbook, false) end
+                            if flipGridDrop and flipGridDrop.SetSelected then flipGridDrop.SetSelected(imgDraft.FlipGrid, false) end
+                            if flipSheetDrop and flipSheetDrop.SetSelected then flipSheetDrop.SetSelected(imgDraft.SheetSize, false) end
+                            if flipColsBox and flipColsBox.SetText then flipColsBox.SetText(tostring(imgDraft.FlipCols)) end
+                            if flipRowsBox and flipRowsBox.SetText then flipRowsBox.SetText(tostring(imgDraft.FlipRows)) end
+                            if flipFramesBox and flipFramesBox.SetText then flipFramesBox.SetText(tostring(imgDraft.FlipFrames)) end
+                            if flipFpsSlider and flipFpsSlider.SetValue then flipFpsSlider.SetValue(imgDraft.FlipFPS, false) end
+                            if flipLoopToggle and flipLoopToggle.SetState then flipLoopToggle.SetState(imgDraft.FlipLoop, false) end
+                            _suppressLiveUpdate = false
+                            RefreshFlipbookVisibility()
+                            Window:Notify("Custom image", "Live-editing '" .. e.Name .. "' — changes apply instantly.", 2.5)
                             return
                         end
                     end
@@ -14693,7 +14975,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                                     table.remove(Window.CustomImages, i)
                                 end
                             end
-                            if editingImgName == target then editingImgName = nil end
+                            _flipbookAnimStates[target] = nil
+                            if editingImgName == target then
+                                editingImgName = nil
+                                ClearPreviewImage()
+                            end
                             Window:RebuildCustomImages()
                             local names = GetCustomImageNames()
                             selectedImgName = names[1]
