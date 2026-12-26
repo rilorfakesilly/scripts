@@ -6600,6 +6600,56 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     local ActiveColorPickerModal = nil
     local ActiveColorPickerCleanup = nil
 
+    -- Shared modal border glow helper (auto-disconnects with the modal's conn tracker)
+    local function AttachModalGlowStroke(card, trackFn, accentOverride)
+        local stroke = Instance.new("UIStroke")
+        stroke.Thickness = 1.4
+        stroke.Color = Color3.new(1, 1, 1)
+        stroke.Transparency = 0.2
+        stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        stroke.Parent = card
+
+        local theme = Window.CurrentTheme or Library.ThemePresets.Dark
+        local div = theme.Divider or Color3.fromRGB(65, 70, 88)
+        local accent = accentOverride or theme.ButtonBG or Color3.fromRGB(110, 150, 255)
+        local ah, as, av = Color3.toHSV(accent)
+        local glow = Color3.fromHSV(ah, math.max(0.25, as * 0.85), math.max(0.88, math.min(1, av + 0.22)))
+        local peak = glow:Lerp(Color3.new(1, 1, 1), 0.32)
+
+        local grad = Instance.new("UIGradient")
+        grad.Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0.0, div),
+            ColorSequenceKeypoint.new(0.30, div),
+            ColorSequenceKeypoint.new(0.45, glow),
+            ColorSequenceKeypoint.new(0.5, peak),
+            ColorSequenceKeypoint.new(0.55, glow),
+            ColorSequenceKeypoint.new(0.70, div),
+            ColorSequenceKeypoint.new(1.0, div),
+        })
+        grad.Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0.0, 0.55),
+            NumberSequenceKeypoint.new(0.32, 0.35),
+            NumberSequenceKeypoint.new(0.5, 0.0),
+            NumberSequenceKeypoint.new(0.68, 0.35),
+            NumberSequenceKeypoint.new(1.0, 0.55),
+        })
+        grad.Parent = stroke
+
+        local rot = 0
+        local lastT = os.clock()
+        local conn = RunService.Heartbeat:Connect(function()
+            if not card or not card.Parent then return end
+            local now = os.clock()
+            local dt = now - lastT
+            if dt < 0.033 then return end
+            lastT = now
+            rot = (rot + dt * 42) % 360
+            grad.Rotation = rot
+        end)
+        trackFn(conn)
+        return stroke, grad
+    end
+
     function Window:OpenColorPicker(title, initialColor, onColorSelected)
         if ActiveColorPickerCleanup then
             pcall(ActiveColorPickerCleanup)
@@ -6613,14 +6663,17 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         initialColor = initialColor or Color3.fromRGB(255, 255, 255)
         local curH, curS, curV = initialColor:ToHSV()
         local selectedColor = initialColor
+        local theme = Window.CurrentTheme or Library.ThemePresets.Dark
+        Window._RecentColors = Window._RecentColors or {}
 
         local ModalBackdrop = Instance.new("Frame")
         ModalBackdrop.Name = GenerateSafeName("Backdrop")
         ModalBackdrop.Size = UDim2.new(1, 0, 1, 0)
         ModalBackdrop.Position = UDim2.new(0, 0, 0, 0)
+        ModalBackdrop.BackgroundColor3 = Color3.new(0, 0, 0)
         ModalBackdrop.BackgroundTransparency = 1
         ModalBackdrop.BorderSizePixel = 0
-        ModalBackdrop.Active = false
+        ModalBackdrop.Active = true
         ModalBackdrop.ZIndex = 80
         ModalBackdrop.Parent = ScriptUi
 
@@ -6646,61 +6699,128 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
         ActiveColorPickerCleanup = DisconnectModalConns
 
+        local hasRecent = #Window._RecentColors > 0
+        local modalH = hasRecent and 366 or 338
+
         local ModalCard = Instance.new("Frame")
         ModalCard.Name = "ColorPickerModal"
-        ModalCard.Size = UDim2.new(0, 290, 0, 310)
+        ModalCard.Size = UDim2.new(0, 304, 0, modalH)
         ModalCard.AnchorPoint = Vector2.new(0.5, 0.5)
-        ModalCard.Position = UDim2.new(0.5, 0, 0.5, 20)
-        ModalCard.BackgroundColor3 = Window.CurrentTheme.CardBG
-        ModalCard.BackgroundTransparency = 0.02
+        ModalCard.Position = UDim2.new(0.5, 0, 0.5, 0)
+        ModalCard.BackgroundColor3 = theme.MainBG or theme.CardBG
+        ModalCard.BackgroundTransparency = 0.04
         ModalCard.BorderSizePixel = 0
+        ModalCard.Active = true
         ModalCard.ZIndex = 81
         ModalCard.Parent = ModalBackdrop
 
+        local ModalScale = Instance.new("UIScale")
+        ModalScale.Scale = 0.93
+        ModalScale.Parent = ModalCard
+
         local ModalCorner = Instance.new("UICorner")
-        ModalCorner.CornerRadius = UDim.new(0, 12)
+        ModalCorner.CornerRadius = UDim.new(0, 13)
         ModalCorner.Parent = ModalCard
 
-        local ModalStroke = Instance.new("UIStroke")
-        ModalStroke.Thickness = 1.4
-        ModalStroke.Color = Color3.fromRGB(255, 255, 255)
-        ModalStroke.Transparency = 1
-        ModalStroke.Parent = ModalCard
-
+        AttachModalGlowStroke(ModalCard, TrackModalConn)
         AddUIShadow(ModalCard, 28, 0.6)
+
+        -- Header bar with icon box
+        local HeaderBar = Instance.new("Frame")
+        HeaderBar.Name = "HeaderBar"
+        HeaderBar.Size = UDim2.new(1, 0, 0, 42)
+        HeaderBar.BackgroundTransparency = 1
+        HeaderBar.Active = true
+        HeaderBar.ZIndex = 82
+        HeaderBar.Parent = ModalCard
+        AttachUniversalDrag(HeaderBar, ModalCard)
+
+        local IconBox = Instance.new("Frame")
+        IconBox.Name = "IconBox"
+        IconBox.Size = UDim2.new(0, 26, 0, 26)
+        IconBox.AnchorPoint = Vector2.new(0, 0.5)
+        IconBox.Position = UDim2.new(0, 12, 0.5, 0)
+        IconBox.BackgroundColor3 = GetThemedDarkColor(theme)
+        IconBox.BackgroundTransparency = 0.05
+        IconBox.BorderSizePixel = 0
+        IconBox.ZIndex = 83
+        IconBox.Parent = HeaderBar
+
+        local IconBoxCorner = Instance.new("UICorner")
+        IconBoxCorner.CornerRadius = UDim.new(0, 7)
+        IconBoxCorner.Parent = IconBox
+
+        local IconBoxStroke = Instance.new("UIStroke")
+        IconBoxStroke.Thickness = 1
+        IconBoxStroke.Color = theme.Divider or Color3.fromRGB(65, 70, 88)
+        IconBoxStroke.Transparency = 0.4
+        IconBoxStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        IconBoxStroke.Parent = IconBox
+
+        local HeaderIcon = Instance.new("ImageLabel")
+        HeaderIcon.Size = UDim2.new(0, 15, 0, 15)
+        HeaderIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+        HeaderIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
+        HeaderIcon.BackgroundTransparency = 1
+        HeaderIcon.Image = Library:GetIcon("palette") or "rbxassetid://10734950309"
+        HeaderIcon.ImageColor3 = theme.ButtonBG
+        HeaderIcon.ZIndex = 84
+        HeaderIcon.Parent = IconBox
 
         local HeaderLabel = Instance.new("TextLabel")
         HeaderLabel.Name = "HeaderTitle"
-        HeaderLabel.Size = UDim2.new(1, -50, 0, 32)
-        HeaderLabel.Position = UDim2.new(0, 14, 0, 4)
+        HeaderLabel.Size = UDim2.new(1, -88, 1, 0)
+        HeaderLabel.Position = UDim2.new(0, 46, 0, 0)
         HeaderLabel.BackgroundTransparency = 1
         HeaderLabel.FontFace = FontFingerPaintBold
         HeaderLabel.Text = title or "Select color"
-        HeaderLabel.TextColor3 = Window.CurrentTheme.Text
-        HeaderLabel.TextSize = 12
+        HeaderLabel.TextColor3 = theme.Text
+        HeaderLabel.TextSize = 13
+        HeaderLabel.TextTruncate = Enum.TextTruncate.AtEnd
         HeaderLabel.TextXAlignment = Enum.TextXAlignment.Left
-        HeaderLabel.Active = true
-        HeaderLabel.ZIndex = 82
-        HeaderLabel.Parent = ModalCard
-
-        AttachUniversalDrag(HeaderLabel, ModalCard)
+        HeaderLabel.ZIndex = 83
+        HeaderLabel.Parent = HeaderBar
 
         local CloseModalBtn = Instance.new("ImageButton")
         CloseModalBtn.Name = "CloseBtn"
-        CloseModalBtn.Size = UDim2.new(0, 22, 0, 22)
-        CloseModalBtn.Position = UDim2.new(1, -30, 0, 8)
-        CloseModalBtn.BackgroundTransparency = 1
+        CloseModalBtn.Size = UDim2.new(0, 24, 0, 24)
+        CloseModalBtn.AnchorPoint = Vector2.new(1, 0.5)
+        CloseModalBtn.Position = UDim2.new(1, -10, 0.5, 0)
+        CloseModalBtn.BackgroundColor3 = GetThemedDarkColor(theme)
+        CloseModalBtn.BackgroundTransparency = 0.5
         CloseModalBtn.Image = "rbxassetid://132261474823036"
-        CloseModalBtn.ImageColor3 = Window.CurrentTheme.Text or Color3.fromRGB(245, 245, 250)
-        CloseModalBtn.ZIndex = 83
-        CloseModalBtn.Parent = ModalCard
+        CloseModalBtn.ImageColor3 = theme.SubText
+        CloseModalBtn.ZIndex = 84
+        CloseModalBtn.Parent = HeaderBar
 
-        TrackModalConn(CloseModalBtn.MouseEnter:Connect(PlayHoverSFX))
+        local CloseBtnCorner = Instance.new("UICorner")
+        CloseBtnCorner.CornerRadius = UDim.new(0, 6)
+        CloseBtnCorner.Parent = CloseModalBtn
 
+        TrackModalConn(CloseModalBtn.MouseEnter:Connect(function()
+            PlayHoverSFX()
+            TweenService:Create(CloseModalBtn, TweenInfo.new(0.15), { ImageColor3 = theme.Text, BackgroundTransparency = 0.15 }):Play()
+        end))
+        TrackModalConn(CloseModalBtn.MouseLeave:Connect(function()
+            TweenService:Create(CloseModalBtn, TweenInfo.new(0.15), { ImageColor3 = theme.SubText, BackgroundTransparency = 0.5 }):Play()
+        end))
+
+        local HeaderDivider = Instance.new("ImageLabel")
+        HeaderDivider.Name = "HeaderDivider"
+        HeaderDivider.Size = UDim2.new(1, -24, 0, 2)
+        HeaderDivider.Position = UDim2.new(0, 12, 0, 42)
+        HeaderDivider.BackgroundTransparency = 1
+        HeaderDivider.Image = "rbxassetid://133887791984569"
+        HeaderDivider.ImageColor3 = theme.Divider or Color3.fromRGB(65, 70, 88)
+        HeaderDivider.ImageTransparency = 0.2
+        HeaderDivider.ZIndex = 82
+        HeaderDivider.Parent = ModalCard
+
+        -- Saturation / Value Canvas
         local SVBox = Instance.new("Frame")
         SVBox.Name = "SVBox"
-        SVBox.Size = UDim2.new(1, -28, 0, 125)
-        SVBox.Position = UDim2.new(0, 14, 0, 38)
+        SVBox.Size = UDim2.new(1, -28, 0, 130)
+        SVBox.Position = UDim2.new(0, 14, 0, 52)
         SVBox.BackgroundColor3 = Color3.fromHSV(curH, 1, 1)
         SVBox.BorderSizePixel = 0
         SVBox.ClipsDescendants = false
@@ -6708,7 +6828,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         SVBox.Parent = ModalCard
 
         local SVCorner = Instance.new("UICorner")
-        SVCorner.CornerRadius = UDim.new(0, 6)
+        SVCorner.CornerRadius = UDim.new(0, 8)
         SVCorner.Parent = SVBox
 
         local WhiteGradFrame = Instance.new("Frame")
@@ -6717,17 +6837,12 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         WhiteGradFrame.BorderSizePixel = 0
         WhiteGradFrame.ZIndex = 82
         WhiteGradFrame.Parent = SVBox
-
         local WhiteGradCorner = Instance.new("UICorner")
-        WhiteGradCorner.CornerRadius = UDim.new(0, 6)
+        WhiteGradCorner.CornerRadius = UDim.new(0, 8)
         WhiteGradCorner.Parent = WhiteGradFrame
-
         local WhiteGrad = Instance.new("UIGradient")
         WhiteGrad.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 255, 255))
-        WhiteGrad.Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 0),
-            NumberSequenceKeypoint.new(1, 1)
-        })
+        WhiteGrad.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) })
         WhiteGrad.Rotation = 0
         WhiteGrad.Parent = WhiteGradFrame
 
@@ -6737,17 +6852,12 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         BlackGradFrame.BorderSizePixel = 0
         BlackGradFrame.ZIndex = 83
         BlackGradFrame.Parent = SVBox
-
         local BlackGradCorner = Instance.new("UICorner")
-        BlackGradCorner.CornerRadius = UDim.new(0, 6)
+        BlackGradCorner.CornerRadius = UDim.new(0, 8)
         BlackGradCorner.Parent = BlackGradFrame
-
         local BlackGrad = Instance.new("UIGradient")
         BlackGrad.Color = ColorSequence.new(Color3.fromRGB(0, 0, 0), Color3.fromRGB(0, 0, 0))
-        BlackGrad.Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 1),
-            NumberSequenceKeypoint.new(1, 0)
-        })
+        BlackGrad.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0) })
         BlackGrad.Rotation = 90
         BlackGrad.Parent = BlackGradFrame
 
@@ -6760,13 +6870,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         SVHandle.BorderSizePixel = 0
         SVHandle.ZIndex = 85
         SVHandle.Parent = SVBox
-
         local SVHandleCorner = Instance.new("UICorner")
         SVHandleCorner.CornerRadius = UDim.new(1, 0)
         SVHandleCorner.Parent = SVHandle
-
         local SVHandleStroke = Instance.new("UIStroke")
-        SVHandleStroke.Thickness = 1.5
+        SVHandleStroke.Thickness = 1.6
         SVHandleStroke.Color = Color3.fromRGB(0, 0, 0)
         SVHandleStroke.Parent = SVHandle
 
@@ -6778,20 +6886,19 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         SVTrigger.ZIndex = 86
         SVTrigger.Parent = SVBox
 
+        -- Hue Slider Bar
         local HueBar = Instance.new("Frame")
         HueBar.Name = "HueBar"
-        HueBar.Size = UDim2.new(1, -28, 0, 14)
-        HueBar.Position = UDim2.new(0, 14, 0, 172)
+        HueBar.Size = UDim2.new(1, -28, 0, 12)
+        HueBar.Position = UDim2.new(0, 14, 0, 192)
         HueBar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
         HueBar.BorderSizePixel = 0
         HueBar.ClipsDescendants = false
         HueBar.ZIndex = 82
         HueBar.Parent = ModalCard
-
         local HueCorner = Instance.new("UICorner")
-        HueCorner.CornerRadius = UDim.new(0, 7)
+        HueCorner.CornerRadius = UDim.new(1, 0)
         HueCorner.Parent = HueBar
-
         local HueGrad = Instance.new("UIGradient")
         HueGrad.Color = ColorSequence.new({
             ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255, 0, 0)),
@@ -6806,18 +6913,16 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
         local HueHandle = Instance.new("Frame")
         HueHandle.Name = "HueHandle"
-        HueHandle.Size = UDim2.new(0, 16, 0, 16)
+        HueHandle.Size = UDim2.new(0, 14, 0, 14)
         HueHandle.AnchorPoint = Vector2.new(0.5, 0.5)
         HueHandle.Position = UDim2.new(curH, 0, 0.5, 0)
         HueHandle.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
         HueHandle.BorderSizePixel = 0
         HueHandle.ZIndex = 85
         HueHandle.Parent = HueBar
-
         local HueHandleCorner = Instance.new("UICorner")
         HueHandleCorner.CornerRadius = UDim.new(1, 0)
         HueHandleCorner.Parent = HueHandle
-
         local HueHandleStroke = Instance.new("UIStroke")
         HueHandleStroke.Thickness = 1.5
         HueHandleStroke.Color = Color3.fromRGB(0, 0, 0)
@@ -6825,104 +6930,181 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
         local HueTrigger = Instance.new("TextButton")
         HueTrigger.Name = "HueTrigger"
-        HueTrigger.Size = UDim2.new(1, 0, 1, 0)
+        HueTrigger.Size = UDim2.new(1, 0, 1, 8)
+        HueTrigger.Position = UDim2.new(0, 0, 0, -4)
         HueTrigger.BackgroundTransparency = 1
         HueTrigger.Text = ""
         HueTrigger.ZIndex = 86
         HueTrigger.Parent = HueBar
 
+        -- Split Previous / New Swatch + Hex + RGB mini inputs
+        local SwatchWrap = Instance.new("Frame")
+        SwatchWrap.Name = "SplitSwatch"
+        SwatchWrap.Size = UDim2.new(0, 48, 0, 26)
+        SwatchWrap.Position = UDim2.new(0, 14, 0, 214)
+        SwatchWrap.BackgroundTransparency = 1
+        SwatchWrap.ClipsDescendants = true
+        SwatchWrap.ZIndex = 82
+        SwatchWrap.Parent = ModalCard
+        local SwatchWrapCorner = Instance.new("UICorner")
+        SwatchWrapCorner.CornerRadius = UDim.new(0, 6)
+        SwatchWrapCorner.Parent = SwatchWrap
+        local SwatchStroke = Instance.new("UIStroke")
+        SwatchStroke.Thickness = 1
+        SwatchStroke.Color = theme.Divider or Color3.fromRGB(65, 70, 88)
+        SwatchStroke.Transparency = 0.25
+        SwatchStroke.Parent = SwatchWrap
+
+        local PrevSwatchBtn = Instance.new("TextButton")
+        PrevSwatchBtn.Name = "PrevSwatch"
+        PrevSwatchBtn.Size = UDim2.new(0.5, 0, 1, 0)
+        PrevSwatchBtn.Position = UDim2.new(0, 0, 0, 0)
+        PrevSwatchBtn.BackgroundColor3 = initialColor
+        PrevSwatchBtn.BorderSizePixel = 0
+        PrevSwatchBtn.Text = ""
+        PrevSwatchBtn.AutoButtonColor = false
+        PrevSwatchBtn.ZIndex = 83
+        PrevSwatchBtn.Parent = SwatchWrap
+
         local PreviewSwatch = Instance.new("Frame")
         PreviewSwatch.Name = "PreviewSwatch"
-        PreviewSwatch.Size = UDim2.new(0, 36, 0, 26)
-        PreviewSwatch.Position = UDim2.new(0, 14, 0, 196)
+        PreviewSwatch.Size = UDim2.new(0.5, 0, 1, 0)
+        PreviewSwatch.Position = UDim2.new(0.5, 0, 0, 0)
         PreviewSwatch.BackgroundColor3 = initialColor
         PreviewSwatch.BorderSizePixel = 0
-        PreviewSwatch.ZIndex = 82
-        PreviewSwatch.Parent = ModalCard
+        PreviewSwatch.ZIndex = 83
+        PreviewSwatch.Parent = SwatchWrap
 
-        local SwatchCorner = Instance.new("UICorner")
-        SwatchCorner.CornerRadius = UDim.new(0, 6)
-        SwatchCorner.Parent = PreviewSwatch
+        local function MakeMiniBox(name, posX, width, textVal, placeholder)
+            local box = Instance.new("Frame")
+            box.Name = name
+            box.Size = UDim2.new(0, width, 0, 26)
+            box.Position = UDim2.new(0, posX, 0, 214)
+            box.BackgroundColor3 = GetThemedDarkColor(theme)
+            box.BorderSizePixel = 0
+            box.ZIndex = 82
+            box.Parent = ModalCard
+            local bc = Instance.new("UICorner")
+            bc.CornerRadius = UDim.new(0, 6)
+            bc.Parent = box
+            local bs = Instance.new("UIStroke")
+            bs.Thickness = 1
+            bs.Color = theme.Divider or Color3.fromRGB(65, 70, 88)
+            bs.Transparency = 0.55
+            bs.Parent = box
 
-        local SwatchStroke = Instance.new("UIStroke")
-        SwatchStroke.Thickness = 1.2
-        SwatchStroke.Color = Color3.fromRGB(255, 255, 255)
-        SwatchStroke.Transparency = 0.5
-        SwatchStroke.Parent = PreviewSwatch
+            local tb = Instance.new("TextBox")
+            tb.Size = UDim2.new(1, -6, 1, 0)
+            tb.Position = UDim2.new(0, 3, 0, 0)
+            tb.BackgroundTransparency = 1
+            tb.FontFace = FontFingerPaintRegular
+            tb.PlaceholderText = placeholder
+            tb.PlaceholderColor3 = theme.SubText
+            tb.Text = textVal
+            tb.TextColor3 = theme.Text
+            tb.TextSize = 10
+            tb.ClearTextOnFocus = false
+            tb.ZIndex = 83
+            tb.Parent = box
+            return tb
+        end
 
-        local HexContainer = Instance.new("Frame")
-        HexContainer.Name = "HexContainer"
-        HexContainer.Size = UDim2.new(1, -62, 0, 26)
-        HexContainer.Position = UDim2.new(0, 56, 0, 196)
-        HexContainer.BackgroundColor3 = Color3.fromRGB(20, 22, 28)
-        HexContainer.BorderSizePixel = 0
-        HexContainer.ZIndex = 82
-        HexContainer.Parent = ModalCard
-
-        local HexCorner = Instance.new("UICorner")
-        HexCorner.CornerRadius = UDim.new(0, 6)
-        HexCorner.Parent = HexContainer
-
-        local HexBox = Instance.new("TextBox")
-        HexBox.Name = "HexBox"
-        HexBox.Size = UDim2.new(1, -12, 1, 0)
-        HexBox.Position = UDim2.new(0, 6, 0, 0)
-        HexBox.BackgroundTransparency = 1
-        HexBox.FontFace = FontFingerPaintRegular
-        HexBox.PlaceholderText = "#FFFFFF"
-        HexBox.PlaceholderColor3 = Window.CurrentTheme.SubText
-        HexBox.Text = "#" .. initialColor:ToHex():upper()
-        HexBox.TextColor3 = Window.CurrentTheme.Text
-        HexBox.TextSize = 11
-        HexBox.ClearTextOnFocus = false
-        HexBox.ZIndex = 83
-        HexBox.Parent = HexContainer
+        local HexBox = MakeMiniBox("HexContainer", 68, 92, "#" .. initialColor:ToHex():upper(), "#FFFFFF")
+        local RBox = MakeMiniBox("RBox", 166, 38, tostring(math.floor(initialColor.R * 255 + 0.5)), "R")
+        local GBox = MakeMiniBox("GBox", 209, 38, tostring(math.floor(initialColor.G * 255 + 0.5)), "G")
+        local BBox = MakeMiniBox("BBox", 252, 38, tostring(math.floor(initialColor.B * 255 + 0.5)), "B")
 
         local PresetsRow = Instance.new("Frame")
         PresetsRow.Name = "PresetsRow"
         PresetsRow.Size = UDim2.new(1, -28, 0, 22)
-        PresetsRow.Position = UDim2.new(0, 14, 0, 230)
+        PresetsRow.Position = UDim2.new(0, 14, 0, 250)
         PresetsRow.BackgroundTransparency = 1
         PresetsRow.ZIndex = 82
         PresetsRow.Parent = ModalCard
-
         local PresetsLayout = Instance.new("UIListLayout")
         PresetsLayout.FillDirection = Enum.FillDirection.Horizontal
         PresetsLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
         PresetsLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-        PresetsLayout.Padding = UDim.new(0, 6)
+        PresetsLayout.Padding = UDim.new(0, 8)
         PresetsLayout.Parent = PresetsRow
 
         local presetColors = {
-            Color3.fromRGB(255, 60, 60),
-            Color3.fromRGB(255, 145, 0),
-            Color3.fromRGB(255, 225, 0),
-            Color3.fromRGB(60, 220, 90),
-            Color3.fromRGB(0, 210, 255),
-            Color3.fromRGB(60, 120, 255),
-            Color3.fromRGB(180, 80, 255),
+            Color3.fromRGB(255, 72, 92),
+            Color3.fromRGB(255, 146, 62),
+            Color3.fromRGB(255, 222, 62),
+            Color3.fromRGB(68, 210, 118),
+            Color3.fromRGB(56, 206, 232),
+            Color3.fromRGB(74, 152, 255),
+            Color3.fromRGB(168, 108, 252),
             Color3.fromRGB(255, 255, 255)
         }
 
+        local RecentRow = nil
+        if hasRecent then
+            RecentRow = Instance.new("Frame")
+            RecentRow.Name = "RecentRow"
+            RecentRow.Size = UDim2.new(1, -28, 0, 20)
+            RecentRow.Position = UDim2.new(0, 14, 0, 278)
+            RecentRow.BackgroundTransparency = 1
+            RecentRow.ZIndex = 82
+            RecentRow.Parent = ModalCard
+            local RecentLayout = Instance.new("UIListLayout")
+            RecentLayout.FillDirection = Enum.FillDirection.Horizontal
+            RecentLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+            RecentLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+            RecentLayout.Padding = UDim.new(0, 6)
+            RecentLayout.Parent = RecentRow
+        end
+
+        local FooterY = hasRecent and 310 or 284
+        local FooterRow = Instance.new("Frame")
+        FooterRow.Name = "FooterRow"
+        FooterRow.Size = UDim2.new(1, -28, 0, 32)
+        FooterRow.Position = UDim2.new(0, 14, 0, FooterY)
+        FooterRow.BackgroundTransparency = 1
+        FooterRow.ZIndex = 82
+        FooterRow.Parent = ModalCard
+
+        local CancelBtn = Instance.new("TextButton")
+        CancelBtn.Name = "CancelButton"
+        CancelBtn.Size = UDim2.new(0.46, 0, 1, 0)
+        CancelBtn.Position = UDim2.new(0, 0, 0, 0)
+        CancelBtn.BackgroundColor3 = GetThemedDarkColor(theme)
+        CancelBtn.BorderSizePixel = 0
+        CancelBtn.FontFace = FontFingerPaintRegular
+        CancelBtn.Text = "Cancel"
+        CancelBtn.TextColor3 = theme.Text
+        CancelBtn.TextSize = 12
+        CancelBtn.ZIndex = 83
+        CancelBtn.Parent = FooterRow
+        local CancelCorner = Instance.new("UICorner")
+        CancelCorner.CornerRadius = UDim.new(0, 8)
+        CancelCorner.Parent = CancelBtn
+        local CancelStroke = Instance.new("UIStroke")
+        CancelStroke.Thickness = 1
+        CancelStroke.Color = theme.Divider or Color3.fromRGB(65, 70, 88)
+        CancelStroke.Transparency = 0.5
+        CancelStroke.Parent = CancelBtn
+
         local ApplyBtn = Instance.new("TextButton")
         ApplyBtn.Name = "ApplyButton"
-        ApplyBtn.Size = UDim2.new(1, -28, 0, 32)
-        ApplyBtn.Position = UDim2.new(0, 14, 0, 262)
-        ApplyBtn.BackgroundColor3 = Window.CurrentTheme.ButtonBG
+        ApplyBtn.Size = UDim2.new(0.50, 0, 1, 0)
+        ApplyBtn.Position = UDim2.new(0.50, 0, 0, 0)
+        ApplyBtn.BackgroundColor3 = theme.ButtonBG
         ApplyBtn.BorderSizePixel = 0
         ApplyBtn.FontFace = FontTabBtn
         ApplyBtn.Text = "Apply color"
-        ApplyBtn.TextColor3 = GetOnAccent(Window.CurrentTheme.ButtonBG)
+        ApplyBtn.TextColor3 = GetOnAccent(theme.ButtonBG)
         ApplyBtn.TextSize = 12
         ApplyBtn.ZIndex = 83
-        ApplyBtn.Parent = ModalCard
-
+        ApplyBtn.Parent = FooterRow
         local ApplyCorner = Instance.new("UICorner")
         ApplyCorner.CornerRadius = UDim.new(0, 8)
         ApplyCorner.Parent = ApplyBtn
 
         local isDraggingSV = false
         local isDraggingHue = false
+        local isClosed = false
 
         local function RefreshAll(source)
             curH = math.clamp(curH, 0, 1)
@@ -6937,6 +7119,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
             if source ~= "hex" then
                 HexBox.Text = "#" .. selectedColor:ToHex():upper()
+            end
+            if source ~= "rgb" then
+                RBox.Text = tostring(math.floor(selectedColor.R * 255 + 0.5))
+                GBox.Text = tostring(math.floor(selectedColor.G * 255 + 0.5))
+                BBox.Text = tostring(math.floor(selectedColor.B * 255 + 0.5))
             end
         end
 
@@ -6957,20 +7144,24 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             RefreshAll("hue")
         end
 
+        TrackModalConn(PrevSwatchBtn.MouseButton1Click:Connect(function()
+            PlayClickSFX()
+            curH, curS, curV = initialColor:ToHSV()
+            RefreshAll("revert")
+        end))
+
         TrackModalConn(SVTrigger.InputBegan:Connect(function(input)
             if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
                 isDraggingSV = true
                 UpdateSV(input.Position.X, input.Position.Y)
             end
         end))
-
         TrackModalConn(HueTrigger.InputBegan:Connect(function(input)
             if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
                 isDraggingHue = true
                 UpdateHue(input.Position.X)
             end
         end))
-
         TrackModalConn(UserInputService.InputChanged:Connect(function(input)
             if isDraggingSV and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
                 UpdateSV(input.Position.X, input.Position.Y)
@@ -6978,7 +7169,6 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 UpdateHue(input.Position.X)
             end
         end))
-
         TrackModalConn(UserInputService.InputEnded:Connect(function(input)
             if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
                 isDraggingSV = false
@@ -6997,25 +7187,33 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             end
         end))
 
-        for _, col in ipairs(presetColors) do
+        local function OnRGBLost()
+            local r = math.clamp(math.floor((tonumber(RBox.Text) or 0) + 0.5), 0, 255)
+            local g = math.clamp(math.floor((tonumber(GBox.Text) or 0) + 0.5), 0, 255)
+            local b = math.clamp(math.floor((tonumber(BBox.Text) or 0) + 0.5), 0, 255)
+            curH, curS, curV = Color3.fromRGB(r, g, b):ToHSV()
+            RefreshAll("rgb")
+        end
+        TrackModalConn(RBox.FocusLost:Connect(OnRGBLost))
+        TrackModalConn(GBox.FocusLost:Connect(OnRGBLost))
+        TrackModalConn(BBox.FocusLost:Connect(OnRGBLost))
+
+        local function AddPresetDot(parentRow, col, sizePx)
             local dot = Instance.new("TextButton")
-            dot.Size = UDim2.new(0, 20, 0, 20)
+            dot.Size = UDim2.new(0, sizePx, 0, sizePx)
             dot.BackgroundColor3 = col
             dot.Text = ""
             dot.BorderSizePixel = 0
             dot.ZIndex = 83
-            dot.Parent = PresetsRow
-
+            dot.Parent = parentRow
             local dotCorner = Instance.new("UICorner")
             dotCorner.CornerRadius = UDim.new(1, 0)
             dotCorner.Parent = dot
-
             local dotStroke = Instance.new("UIStroke")
             dotStroke.Thickness = 1.2
-            dotStroke.Color = Color3.fromRGB(255, 255, 255)
-            dotStroke.Transparency = 1
+            dotStroke.Color = Color3.new(1, 1, 1)
+            dotStroke.Transparency = 0.85
             dotStroke.Parent = dot
-
             TrackModalConn(dot.MouseButton1Click:Connect(function()
                 PlayClickSFX()
                 curH, curS, curV = col:ToHSV()
@@ -7023,15 +7221,31 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             end))
         end
 
+        for _, col in ipairs(presetColors) do
+            AddPresetDot(PresetsRow, col, 20)
+        end
+        if RecentRow then
+            for _, hex in ipairs(Window._RecentColors) do
+                local okR, rCol = pcall(function() return Color3.fromHex(hex) end)
+                if okR and rCol then
+                    AddPresetDot(RecentRow, rCol, 16)
+                end
+            end
+        end
+
         local function CloseModal()
+            if isClosed then return end
+            isClosed = true
             PlayClickSFX()
             DisconnectModalConns()
             if ActiveColorPickerCleanup == DisconnectModalConns then
                 ActiveColorPickerCleanup = nil
             end
-            local t = TweenService:Create(ModalCard, TweenInfo.new(0.20, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {
-                Position = UDim2.new(0.5, 0, 0.5, 40),
-                Size = UDim2.new(0, 270, 0, 290)
+            TweenService:Create(ModalBackdrop, TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {
+                BackgroundTransparency = 1
+            }):Play()
+            local t = TweenService:Create(ModalScale, TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {
+                Scale = 0.93
             })
             t:Play()
             t.Completed:Connect(function()
@@ -7044,28 +7258,52 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             end)
         end
 
-        TrackModalConn(CloseModalBtn.MouseButton1Click:Connect(CloseModal))
-
-
-        TrackModalConn(ApplyBtn.MouseButton1Click:Connect(function()
-            PlayClickSFX()
+        local function CommitColor()
+            local hex = selectedColor:ToHex():upper()
+            local existingIdx = table.find(Window._RecentColors, hex)
+            if existingIdx then table.remove(Window._RecentColors, existingIdx) end
+            table.insert(Window._RecentColors, 1, hex)
+            while #Window._RecentColors > 8 do table.remove(Window._RecentColors) end
             if onColorSelected then
                 pcall(onColorSelected, selectedColor)
             end
             CloseModal()
+        end
+
+        TrackModalConn(CloseModalBtn.MouseButton1Click:Connect(CloseModal))
+        TrackModalConn(CancelBtn.MouseButton1Click:Connect(CloseModal))
+        TrackModalConn(ApplyBtn.MouseButton1Click:Connect(CommitColor))
+        TrackModalConn(ModalBackdrop.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                local p = input.Position
+                local cp = ModalCard.AbsolutePosition
+                local cs = ModalCard.AbsoluteSize
+                if p.X < cp.X or p.X > cp.X + cs.X or p.Y < cp.Y or p.Y > cp.Y + cs.Y then
+                    CloseModal()
+                end
+            end
+        end))
+        TrackModalConn(UserInputService.InputBegan:Connect(function(input, gpe)
+            if gpe then return end
+            if input.KeyCode == Enum.KeyCode.Escape then
+                CloseModal()
+            elseif input.KeyCode == Enum.KeyCode.Return then
+                CommitColor()
+            end
         end))
 
-        -- Animate In 
-        ModalBackdrop.BackgroundTransparency = 1
-        TweenService:Create(ModalCard, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-            Position = UDim2.new(0.5, 0, 0.5, 0),
-            Size = UDim2.new(0, 290, 0, 310)
+        -- Animate In (scrim fade + scale pop)
+        TweenService:Create(ModalBackdrop, TweenInfo.new(0.20, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+            BackgroundTransparency = 0.52
+        }):Play()
+        TweenService:Create(ModalScale, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+            Scale = 1.0
         }):Play()
 
         RefreshAll("init")
     end
 
-    -- Confirmation modal 
+    -- Confirmation modal (Elevated Glass + Animated Glow)
     function Window:Confirm(titleOrOptions, message, onYes, onNo)
         local title, desc, yesText, noText
         if type(titleOrOptions) == "table" then
@@ -7082,125 +7320,236 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             noText = "Cancel"
         end
 
+        local theme = Window.CurrentTheme or Library.ThemePresets.Dark
+        local lowerYes = tostring(yesText):lower()
+        local isDestructive = lowerYes:find("delete") or lowerYes:find("remove") or lowerYes:find("reset") or lowerYes:find("unload")
+        local actionColor = isDestructive and Color3.fromRGB(228, 68, 88) or theme.ButtonBG
+        local actionIcon = isDestructive and (Library:GetIcon("trash-2") or Library:GetIcon("alert-triangle")) or Library:GetIcon("alert-circle")
+
         local ConfirmBackdrop = Instance.new("Frame")
         ConfirmBackdrop.Name = GenerateSafeName("Backdrop")
         ConfirmBackdrop.Size = UDim2.new(1, 0, 1, 0)
         ConfirmBackdrop.Position = UDim2.new(0, 0, 0, 0)
-        ConfirmBackdrop.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+        ConfirmBackdrop.BackgroundColor3 = Color3.new(0, 0, 0)
         ConfirmBackdrop.BackgroundTransparency = 1
         ConfirmBackdrop.BorderSizePixel = 0
-        ConfirmBackdrop.Active = false
+        ConfirmBackdrop.Active = true
         ConfirmBackdrop.ZIndex = 120
         ConfirmBackdrop.Parent = ScriptUi
 
+        local confirmConns = {}
+        local function TrackConfirmConn(conn)
+            table.insert(confirmConns, conn)
+            TrackConn(conn)
+            return conn
+        end
+        local function DisconnectConfirmConns()
+            for _, c in ipairs(confirmConns) do
+                pcall(function() if c and c.Disconnect then c:Disconnect() end end)
+            end
+            table.clear(confirmConns)
+        end
+
         local ModalCard = Instance.new("Frame")
         ModalCard.Name = "ConfirmModal"
-        ModalCard.Size = UDim2.new(0, 320, 0, 150)
+        ModalCard.Size = UDim2.new(0, 336, 0, 0)
+        ModalCard.AutomaticSize = Enum.AutomaticSize.Y
         ModalCard.AnchorPoint = Vector2.new(0.5, 0.5)
-        ModalCard.Position = UDim2.new(0.5, 0, 0.5, 20)
-        ModalCard.BackgroundColor3 = Window.CurrentTheme.CardBG
-        ModalCard.BackgroundTransparency = 0.02
+        ModalCard.Position = UDim2.new(0.5, 0, 0.5, 0)
+        ModalCard.BackgroundColor3 = theme.MainBG or theme.CardBG
+        ModalCard.BackgroundTransparency = 0.04
         ModalCard.BorderSizePixel = 0
+        ModalCard.Active = true
         ModalCard.ZIndex = 121
         ModalCard.Parent = ConfirmBackdrop
 
+        local ModalScale = Instance.new("UIScale")
+        ModalScale.Scale = 0.93
+        ModalScale.Parent = ModalCard
+
         local ModalCorner = Instance.new("UICorner")
-        ModalCorner.CornerRadius = UDim.new(0, 10)
+        ModalCorner.CornerRadius = UDim.new(0, 13)
         ModalCorner.Parent = ModalCard
 
-        AddUIShadow(ModalCard, 24, 0.55)
+        AttachModalGlowStroke(ModalCard, TrackConfirmConn, actionColor)
+        AddUIShadow(ModalCard, 28, 0.6)
+
+        local CardPad = Instance.new("UIPadding")
+        CardPad.PaddingTop = UDim.new(0, 12)
+        CardPad.PaddingBottom = UDim.new(0, 12)
+        CardPad.PaddingLeft = UDim.new(0, 14)
+        CardPad.PaddingRight = UDim.new(0, 14)
+        CardPad.Parent = ModalCard
+
+        local CardLayout = Instance.new("UIListLayout")
+        CardLayout.SortOrder = Enum.SortOrder.LayoutOrder
+        CardLayout.Padding = UDim.new(0, 10)
+        CardLayout.Parent = ModalCard
+
+        -- Header with icon box
+        local HeaderRow = Instance.new("Frame")
+        HeaderRow.Size = UDim2.new(1, 0, 0, 28)
+        HeaderRow.BackgroundTransparency = 1
+        HeaderRow.LayoutOrder = 1
+        HeaderRow.ZIndex = 122
+        HeaderRow.Parent = ModalCard
+
+        local IconBox = Instance.new("Frame")
+        IconBox.Size = UDim2.new(0, 26, 0, 26)
+        IconBox.AnchorPoint = Vector2.new(0, 0.5)
+        IconBox.Position = UDim2.new(0, 0, 0.5, 0)
+        IconBox.BackgroundColor3 = GetThemedDarkColor(theme):Lerp(actionColor, 0.18)
+        IconBox.BackgroundTransparency = 0.05
+        IconBox.BorderSizePixel = 0
+        IconBox.ZIndex = 123
+        IconBox.Parent = HeaderRow
+        local IconBoxCorner = Instance.new("UICorner")
+        IconBoxCorner.CornerRadius = UDim.new(0, 7)
+        IconBoxCorner.Parent = IconBox
+        local IconBoxStroke = Instance.new("UIStroke")
+        IconBoxStroke.Thickness = 1
+        IconBoxStroke.Color = actionColor
+        IconBoxStroke.Transparency = 0.45
+        IconBoxStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        IconBoxStroke.Parent = IconBox
+
+        local HIcon = Instance.new("ImageLabel")
+        HIcon.Size = UDim2.new(0, 14, 0, 14)
+        HIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+        HIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
+        HIcon.BackgroundTransparency = 1
+        HIcon.Image = actionIcon or "rbxassetid://10709752996"
+        HIcon.ImageColor3 = actionColor
+        HIcon.ZIndex = 124
+        HIcon.Parent = IconBox
 
         local TitleLabel = Instance.new("TextLabel")
-        TitleLabel.Size = UDim2.new(1, -24, 0, 26)
-        TitleLabel.Position = UDim2.new(0, 12, 0, 10)
+        TitleLabel.Size = UDim2.new(1, -36, 1, 0)
+        TitleLabel.Position = UDim2.new(0, 36, 0, 0)
         TitleLabel.BackgroundTransparency = 1
         TitleLabel.FontFace = FontFingerPaintBold
         TitleLabel.Text = title
-        TitleLabel.TextColor3 = Window.CurrentTheme.Text
+        TitleLabel.TextColor3 = theme.Text
         TitleLabel.TextSize = 13
+        TitleLabel.TextTruncate = Enum.TextTruncate.AtEnd
         TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
-        TitleLabel.ZIndex = 122
-        TitleLabel.Parent = ModalCard
+        TitleLabel.ZIndex = 123
+        TitleLabel.Parent = HeaderRow
+
+        local HeaderDivider = Instance.new("ImageLabel")
+        HeaderDivider.Size = UDim2.new(1, 0, 0, 2)
+        HeaderDivider.BackgroundTransparency = 1
+        HeaderDivider.Image = "rbxassetid://133887791984569"
+        HeaderDivider.ImageColor3 = theme.Divider or Color3.fromRGB(65, 70, 88)
+        HeaderDivider.ImageTransparency = 0.2
+        HeaderDivider.LayoutOrder = 2
+        HeaderDivider.ZIndex = 122
+        HeaderDivider.Parent = ModalCard
 
         local DescLabel = Instance.new("TextLabel")
-        DescLabel.Size = UDim2.new(1, -24, 0, 52)
-        DescLabel.Position = UDim2.new(0, 12, 0, 38)
+        DescLabel.Size = UDim2.new(1, 0, 0, 0)
+        DescLabel.AutomaticSize = Enum.AutomaticSize.Y
         DescLabel.BackgroundTransparency = 1
         DescLabel.FontFace = FontFingerPaintRegular
         DescLabel.Text = desc
-        DescLabel.TextColor3 = Window.CurrentTheme.SubText
+        DescLabel.TextColor3 = theme.SubText
         DescLabel.TextSize = 11
         DescLabel.TextWrapped = true
         DescLabel.TextXAlignment = Enum.TextXAlignment.Left
         DescLabel.TextYAlignment = Enum.TextYAlignment.Top
+        DescLabel.LayoutOrder = 3
         DescLabel.ZIndex = 122
         DescLabel.Parent = ModalCard
 
         local BtnRow = Instance.new("Frame")
-        BtnRow.Size = UDim2.new(1, -24, 0, 32)
-        BtnRow.Position = UDim2.new(0, 12, 1, -42)
+        BtnRow.Size = UDim2.new(1, 0, 0, 32)
         BtnRow.BackgroundTransparency = 1
+        BtnRow.LayoutOrder = 4
         BtnRow.ZIndex = 122
         BtnRow.Parent = ModalCard
 
         local CancelBtn = Instance.new("TextButton")
         CancelBtn.Size = UDim2.new(0.48, 0, 1, 0)
         CancelBtn.Position = UDim2.new(0, 0, 0, 0)
-        CancelBtn.BackgroundColor3 = (Window.CurrentTheme.CardBG == Color3.fromRGB(255, 255, 255)) and Color3.fromRGB(220, 225, 235) or Color3.fromRGB(35, 38, 48)
+        CancelBtn.BackgroundColor3 = GetThemedDarkColor(theme)
         CancelBtn.BorderSizePixel = 0
         CancelBtn.FontFace = FontFingerPaintRegular
         CancelBtn.Text = noText
-        CancelBtn.TextColor3 = Window.CurrentTheme.Text
+        CancelBtn.TextColor3 = theme.Text
         CancelBtn.TextSize = 11
         CancelBtn.ZIndex = 123
         CancelBtn.Parent = BtnRow
-
         local CancelCorner = Instance.new("UICorner")
         CancelCorner.CornerRadius = UDim.new(0, 8)
         CancelCorner.Parent = CancelBtn
+        local CancelStroke = Instance.new("UIStroke")
+        CancelStroke.Thickness = 1
+        CancelStroke.Color = theme.Divider or Color3.fromRGB(65, 70, 88)
+        CancelStroke.Transparency = 0.5
+        CancelStroke.Parent = CancelBtn
 
         local YesBtn = Instance.new("TextButton")
         YesBtn.Size = UDim2.new(0.48, 0, 1, 0)
         YesBtn.Position = UDim2.new(0.52, 0, 0, 0)
-        YesBtn.BackgroundColor3 = Window.CurrentTheme.ButtonBG
+        YesBtn.BackgroundColor3 = actionColor
         YesBtn.BorderSizePixel = 0
         YesBtn.FontFace = FontTabBtn
         YesBtn.Text = yesText
-        YesBtn.TextColor3 = GetOnAccent(Window.CurrentTheme.ButtonBG)
+        YesBtn.TextColor3 = GetOnAccent(actionColor)
         YesBtn.TextSize = 11
         YesBtn.ZIndex = 123
         YesBtn.Parent = BtnRow
-
         local YesCorner = Instance.new("UICorner")
         YesCorner.CornerRadius = UDim.new(0, 8)
         YesCorner.Parent = YesBtn
 
-        local function Close()
+        local isClosed = false
+        local function Close(callback)
+            if isClosed then return end
+            isClosed = true
             PlayClickSFX()
-            TweenService:Create(ModalCard, TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {
-                Position = UDim2.new(0.5, 0, 0.5, 20),
-                Size = UDim2.new(0, 300, 0, 130)
+            DisconnectConfirmConns()
+            TweenService:Create(ConfirmBackdrop, TweenInfo.new(0.16, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {
+                BackgroundTransparency = 1
             }):Play()
-            task.delay(0.18, function()
+            local tw = TweenService:Create(ModalScale, TweenInfo.new(0.16, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {
+                Scale = 0.93
+            })
+            tw:Play()
+            task.delay(0.17, function()
                 if ConfirmBackdrop and ConfirmBackdrop.Parent then
                     ConfirmBackdrop:Destroy()
                 end
             end)
+            if callback then pcall(callback) end
         end
 
-        CancelBtn.MouseButton1Click:Connect(function()
-            Close()
-            if onNo then pcall(onNo) end
-        end)
+        TrackConfirmConn(CancelBtn.MouseButton1Click:Connect(function() Close(onNo) end))
+        TrackConfirmConn(YesBtn.MouseButton1Click:Connect(function() Close(onYes) end))
+        TrackConfirmConn(ConfirmBackdrop.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                local p = input.Position
+                local cp = ModalCard.AbsolutePosition
+                local cs = ModalCard.AbsoluteSize
+                if p.X < cp.X or p.X > cp.X + cs.X or p.Y < cp.Y or p.Y > cp.Y + cs.Y then
+                    Close(onNo)
+                end
+            end
+        end))
+        TrackConfirmConn(UserInputService.InputBegan:Connect(function(input, gpe)
+            if gpe then return end
+            if input.KeyCode == Enum.KeyCode.Escape then
+                Close(onNo)
+            elseif input.KeyCode == Enum.KeyCode.Return then
+                Close(onYes)
+            end
+        end))
 
-        YesBtn.MouseButton1Click:Connect(function()
-            Close()
-            if onYes then pcall(onYes) end
-        end)
-
-        TweenService:Create(ModalCard, TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-            Position = UDim2.new(0.5, 0, 0.5, 0),
-            Size = UDim2.new(0, 320, 0, 150)
+        TweenService:Create(ConfirmBackdrop, TweenInfo.new(0.20, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+            BackgroundTransparency = 0.52
+        }):Play()
+        TweenService:Create(ModalScale, TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+            Scale = 1.0
         }):Play()
     end
     Window.PromptConfirm = Window.Confirm
