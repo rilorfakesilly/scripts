@@ -8753,6 +8753,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     LastWindowPos = MainContainer.Position
 
     local SwitchTab = nil
+    local UpdateCollapsedIconSize = nil
 
     local TopFrame = Instance.new("Frame")
     TopFrame.Name = "TopFrame"
@@ -8806,10 +8807,10 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         end
     end
 
-    -- Topbar Search Bar (top-left)
+    -- Topbar Search Bar (top-left, compact width)
     local SearchBarContainer = Instance.new("Frame")
     SearchBarContainer.Name = "SearchBarContainer"
-    SearchBarContainer.Size = UDim2.new(0, 230, 0, 26)
+    SearchBarContainer.Size = UDim2.new(0, 175, 0, 26)
     SearchBarContainer.Position = UDim2.new(0, 12, 0.5, -13)
     SearchBarContainer.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme)
     SearchBarContainer.BackgroundTransparency = 0.1
@@ -8817,12 +8818,12 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     SearchBarContainer.ZIndex = 6
     SearchBarContainer.Parent = TopFrame
 
-    -- Responsive search bar width (42% of TopFrame, clamped 160-320px)
+    -- Responsive search bar width (25% of TopFrame, clamped 140-210px)
     local SearchConnector, SearchDividerLine
     local function UpdateSearchBarWidth()
         local topW = TopFrame.AbsoluteSize.X
         if topW <= 0 then return end
-        local barW = math.clamp(math.floor(topW * 0.42), 160, 320)
+        local barW = math.clamp(math.floor(topW * 0.25), 140, 210)
         SearchBarContainer.Size = UDim2.new(0, barW, 0, 26)
         SearchBarContainer.Position = UDim2.new(0, 12, 0.5, -13)
         if SearchResultsOverlay then
@@ -8886,7 +8887,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     -- Search Results Dropdown Overlay (Floats on MainContainer)
     local SearchResultsOverlay = Instance.new("Frame")
     SearchResultsOverlay.Name = "SearchResultsOverlay"
-    SearchResultsOverlay.Size = UDim2.new(0, 230, 0, 0)
+    SearchResultsOverlay.Size = UDim2.new(0, 175, 0, 0)
     SearchResultsOverlay.Position = UDim2.new(0, 12, 0, 34)
     SearchResultsOverlay.BackgroundColor3 = Window.CurrentTheme.CardBG
     SearchResultsOverlay.BackgroundTransparency = 1
@@ -8903,7 +8904,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     -- Solid bridge frame + section-style divider covering the seam between SearchBarContainer and SearchResultsOverlay
     SearchConnector = Instance.new("Frame")
     SearchConnector.Name = "SearchConnector"
-    SearchConnector.Size = UDim2.new(0, 230, 0, 8)
+    SearchConnector.Size = UDim2.new(0, 175, 0, 8)
     SearchConnector.Position = UDim2.new(0, 12, 0, 30)
     SearchConnector.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme)
     SearchConnector.BackgroundTransparency = 0
@@ -10158,7 +10159,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         local ic = math.floor(COLLAPSED_ICON_BASE * mult + 0.5)
         return UDim2.new(0, b, 0, b), UDim2.new(0, ic, 0, ic)
     end
-    local function UpdateCollapsedIconSize(tab, isHovered, animated)
+    UpdateCollapsedIconSize = function(tab, isHovered, animated)
         if not Window.SidebarCollapsed or not tab or not tab.IconBox then return end
         local isAct = (Window.ActiveTab == tab.Name)
         -- Non-stacking: active always wins (1.0x), else hover (0.93x), else idle (0.85x)
