@@ -9469,40 +9469,44 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     Window.SidebarIndicatorLayer = SidebarIndicatorLayer
     Window.ActiveTabGlow = ActiveTabGlow
 
-    local function UpdateActiveTabIndicator(instant)
-        if Window.SidebarCollapsed then
-            ActiveTabGlow.Visible = false
+    local function ApplyTabGlowState(tab, mode)
+        if not tab or not tab.HoverGlow then return end
+        local glow = tab.HoverGlow
+        local grad = tab.HoverGradient
+        local accent = (Window.CurrentTheme and Window.CurrentTheme.ButtonBG) or Color3.fromRGB(110, 150, 255)
+        glow.BackgroundColor3 = accent
+        glow.ZIndex = 1
+        if Window.SidebarCollapsed or mode == "none" then
+            glow.BackgroundTransparency = 1
             return
         end
-        if not Window.ActiveTab then return end
-        local curTab = Window.Tabs[Window.ActiveTab]
-        if not curTab or not curTab.Container or not curTab.Container.Parent then return end
-        local container = curTab.Container
-        local scale = (UIScaleConstraint and UIScaleConstraint.Scale) or 1
-        if scale <= 0 then scale = 1 end
-        
-        local targetCenterY = (container.AbsolutePosition.Y - SidebarIndicatorLayer.AbsolutePosition.Y + (container.AbsoluteSize.Y * 0.5)) / scale
-        local targetX = (container.AbsolutePosition.X - SidebarIndicatorLayer.AbsolutePosition.X) / scale
-        local targetW = (container.AbsoluteSize.X / scale) - 12
-        local targetH = 28
-        if targetW <= 0 or targetH <= 0 then return end
+        if grad then
+            if mode == "active" then
+                grad.Transparency = NumberSequence.new({
+                    NumberSequenceKeypoint.new(0.0, 0.78),
+                    NumberSequenceKeypoint.new(0.65, 0.78),
+                    NumberSequenceKeypoint.new(1.0, 1.0)
+                })
+            else
+                grad.Transparency = NumberSequence.new({
+                    NumberSequenceKeypoint.new(0.0, 0.90),
+                    NumberSequenceKeypoint.new(0.65, 0.90),
+                    NumberSequenceKeypoint.new(1.0, 1.0)
+                })
+            end
+        end
+        glow.BackgroundTransparency = 0
+    end
 
-        local targetPos = UDim2.new(0, targetX + 6, 0, targetCenterY)
-        local targetSize = UDim2.new(0, targetW, 0, targetH)
-
-        ActiveTabGlow.BackgroundColor3 = Window.CurrentTheme.ButtonBG or Color3.fromRGB(110, 150, 255)
-        ActiveTabGlow.BackgroundTransparency = 0
-        ActiveTabGlow.ZIndex = 2
-        if not ActiveTabGlow.Visible or instant then
-            ActiveTabGlow.Position = targetPos
-            ActiveTabGlow.Size = targetSize
-            ActiveTabGlow.Visible = true
-        else
-            TweenService:Create(ActiveTabGlow, TweenInfo.new(0.30, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-                Position = targetPos,
-                Size = targetSize,
-                BackgroundTransparency = 0
-            }):Play()
+    local function UpdateActiveTabIndicator(instant)
+        -- Drive highlight directly inside each TabContainer for 0px drift and guaranteed layering
+        ActiveTabGlow.Visible = false
+        if not Window.Tabs then return end
+        for tName, tObj in pairs(Window.Tabs) do
+            if tObj and tObj.HoverGlow then
+                local isAct = (Window.ActiveTab == tName or Window.ActiveTab == tObj.Name)
+                ApplyTabGlowState(tObj, isAct and "active" or "none")
+            end
         end
     end
     Window.UpdateActiveTabIndicator = UpdateActiveTabIndicator
@@ -10065,9 +10069,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             }):Play()
             oldTab.Button.FontFace = FontTabBtn
             if oldTab.HoverGlow then
-                TweenService:Create(oldTab.HoverGlow, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-                    BackgroundTransparency = 1
-                }):Play()
+                ApplyTabGlowState(oldTab, "none")
             end
             if oldTab.Icon then
                 TweenService:Create(oldTab.Icon, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
@@ -10077,7 +10079,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             if oldTab.IconBox then
                 TweenService:Create(oldTab.IconBox, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
                     BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme),
-                    BackgroundTransparency = 0.25
+                    BackgroundTransparency = 0.05
                 }):Play()
             end
             if oldTab.IconStroke then
@@ -10097,9 +10099,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             }):Play()
             newTab.Button.FontFace = FontBold
             if newTab.HoverGlow then
-                TweenService:Create(newTab.HoverGlow, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-                    BackgroundTransparency = 1
-                }):Play()
+                ApplyTabGlowState(newTab, "active")
             end
             if newTab.Icon then
                 TweenService:Create(newTab.Icon, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
@@ -10107,10 +10107,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 }):Play()
             end
             if newTab.IconBox then
-                local lighter = Window.CurrentTheme.ButtonBG or Window.CurrentTheme.TopBG or Color3.fromRGB(90, 120, 200)
+                local accent = Window.CurrentTheme.ButtonBG or Color3.fromRGB(110, 150, 255)
+                local activeBoxBg = GetThemedDarkColor(Window.CurrentTheme):Lerp(accent, 0.16)
                 TweenService:Create(newTab.IconBox, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-                    BackgroundColor3 = lighter,
-                    BackgroundTransparency = 0.86
+                    BackgroundColor3 = activeBoxBg,
+                    BackgroundTransparency = 0.05
                 }):Play()
             end
             if newTab.IconStroke then
@@ -10279,7 +10280,10 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             TweenService:Create(MDicon, ease, {Position = iconTargetPos}):Play()
         end
         if ActiveTabGlow then
-            ActiveTabGlow.Visible = not Window.SidebarCollapsed
+            ActiveTabGlow.Visible = false
+        end
+        if Window.UpdateActiveTabIndicator then
+            Window.UpdateActiveTabIndicator(true)
         end
 
         task.delay(animTime, function()
@@ -10440,7 +10444,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             TabIconBox.Size = UDim2.new(0, 28, 0, 28)
             TabIconBox.Position = Window.SidebarCollapsed and UDim2.new(0.5, 0, 0.5, 0) or UDim2.new(0, 20, 0.5, 0)
             TabIconBox.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme)
-            TabIconBox.BackgroundTransparency = 0.25
+            TabIconBox.BackgroundTransparency = 0.05
             TabIconBox.BorderSizePixel = 0
             TabIconBox.ZIndex = 5
             TabIconBox.Parent = TabContainer
@@ -12577,11 +12581,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                                     end
                                     if tObj.IconBox then
                                         if isAct then
-                                            tObj.IconBox.BackgroundColor3 = accent
-                                            tObj.IconBox.BackgroundTransparency = 0.86
+                                            tObj.IconBox.BackgroundColor3 = GetThemedDarkColor(theme):Lerp(accent, 0.16)
+                                            tObj.IconBox.BackgroundTransparency = 0.05
                                         else
                                             tObj.IconBox.BackgroundColor3 = GetThemedDarkColor(theme)
-                                            tObj.IconBox.BackgroundTransparency = 0.25
+                                            tObj.IconBox.BackgroundTransparency = 0.05
                                         end
                                     end
                                     if tObj.IconStroke then
@@ -14072,11 +14076,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         TrackConn(TabButton.MouseEnter:Connect(function()
             PlayHoverSFX()
             if Window.ActiveTab ~= tabName then
-                if not Window.SidebarCollapsed then
-                    TweenService:Create(HoverGlow, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-                        BackgroundTransparency = 0
-                    }):Play()
-                end
+                ApplyTabGlowState(TabObj, "hover")
                 TweenService:Create(TabButton, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
                     TextColor3 = Window.CurrentTheme.Text
                 }):Play()
@@ -14103,9 +14103,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
         TrackConn(TabButton.MouseLeave:Connect(function()
             if Window.ActiveTab ~= tabName then
-                TweenService:Create(HoverGlow, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-                    BackgroundTransparency = 1
-                }):Play()
+                ApplyTabGlowState(TabObj, "none")
                 TweenService:Create(TabButton, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
                     TextColor3 = Window.CurrentTheme.SubText
                 }):Play()
@@ -14169,8 +14167,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             HoverGlow.BackgroundTransparency = 1
             if TabIcon then TabIcon.ImageColor3 = Window.CurrentTheme.Text end
             if TabIconBox then
-                TabIconBox.BackgroundColor3 = Window.CurrentTheme.ButtonBG or Window.CurrentTheme.TopBG or Color3.fromRGB(90, 120, 200)
-                TabIconBox.BackgroundTransparency = 0.86
+                local accent = Window.CurrentTheme.ButtonBG or Color3.fromRGB(110, 150, 255)
+                TabIconBox.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme):Lerp(accent, 0.16)
+                TabIconBox.BackgroundTransparency = 0.05
             end
             if TabIconStroke then
                 TabIconStroke.Color = Color3.new(1, 1, 1)
