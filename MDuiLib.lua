@@ -4817,29 +4817,68 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
         local TabsHolder = Instance.new("Frame")
         TabsHolder.Name = "TabsHolder"
-        TabsHolder.Size = UDim2.new(1, -12, 1, -8)
-        TabsHolder.Position = UDim2.new(0, 6, 0, 4)
+        TabsHolder.Size = UDim2.new(1, -20, 1, 0)
+        TabsHolder.Position = UDim2.new(0, 10, 0, 0)
         TabsHolder.BackgroundTransparency = 1
         TabsHolder.BorderSizePixel = 0
         TabsHolder.ZIndex = 6
         TabsHolder.Parent = SubTabBar
 
-        -- Moving indicator pill that glides behind the active subtab
-        local SUBTAB_FRAME_TRANSPARENCY = 0.4
+        -- Subtle bottom track line spanning the full sub-tab bar
+        local BottomLine = Instance.new("Frame")
+        BottomLine.Name = "BottomLine"
+        BottomLine.Size = UDim2.new(1, 0, 0, 1)
+        BottomLine.Position = UDim2.new(0, 0, 1, -1)
+        BottomLine.BackgroundColor3 = Window.CurrentTheme.Divider or Color3.fromRGB(65, 70, 88)
+        BottomLine.BackgroundTransparency = 0.55
+        BottomLine.BorderSizePixel = 0
+        BottomLine.ZIndex = 6
+        BottomLine.Parent = TabsHolder
 
+        -- Soft upward accent tint fade behind the active tab
+        local ActiveTint = Instance.new("Frame")
+        ActiveTint.Name = "ActiveTint"
+        ActiveTint.Size = UDim2.new(0, 0, 1, -2)
+        ActiveTint.Position = UDim2.new(0, 0, 0, 1)
+        ActiveTint.BackgroundColor3 = Window.CurrentTheme.ButtonBG
+        ActiveTint.BackgroundTransparency = 0
+        ActiveTint.BorderSizePixel = 0
+        ActiveTint.ZIndex = 6
+        ActiveTint.Parent = TabsHolder
+
+        local TintGrad = Instance.new("UIGradient")
+        TintGrad.Rotation = -90
+        TintGrad.Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0.0, 0.84),
+            NumberSequenceKeypoint.new(0.65, 0.94),
+            NumberSequenceKeypoint.new(1.0, 1.0)
+        })
+        TintGrad.Parent = ActiveTint
+
+        -- Sliding underline indicator with feathered left/right fade
         local ActiveIndicator = Instance.new("Frame")
         ActiveIndicator.Name = "ActiveIndicator"
-        ActiveIndicator.Size = UDim2.new(0, 0, 1, 0)
-        ActiveIndicator.Position = UDim2.new(0, 0, 0, 0)
+        ActiveIndicator.AnchorPoint = Vector2.new(0, 1)
+        ActiveIndicator.Size = UDim2.new(0, 0, 0, 2)
+        ActiveIndicator.Position = UDim2.new(0, 0, 1, 0)
         ActiveIndicator.BackgroundColor3 = Window.CurrentTheme.ButtonBG
-        ActiveIndicator.BackgroundTransparency = SUBTAB_FRAME_TRANSPARENCY
+        ActiveIndicator.BackgroundTransparency = 0
         ActiveIndicator.BorderSizePixel = 0
-        ActiveIndicator.ZIndex = 6
+        ActiveIndicator.ZIndex = 8
         ActiveIndicator.Parent = TabsHolder
 
         local IndicatorCorner = Instance.new("UICorner")
-        IndicatorCorner.CornerRadius = UDim.new(0, 6)
+        IndicatorCorner.CornerRadius = UDim.new(0, 2)
         IndicatorCorner.Parent = ActiveIndicator
+
+        local IndicatorGrad = Instance.new("UIGradient")
+        IndicatorGrad.Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0.0, 1.0),
+            NumberSequenceKeypoint.new(0.16, 0.0),
+            NumberSequenceKeypoint.new(0.84, 0.0),
+            NumberSequenceKeypoint.new(1.0, 1.0)
+        })
+        IndicatorGrad.Parent = ActiveIndicator
 
         -- Isolated container for buttons to avoid UIListLayout interfering with indicator
         local ButtonsContainer = Instance.new("Frame")
@@ -4872,22 +4911,35 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             local wScale = 1 / pillCount
             local wOffset = -math.floor(pillGap * (pillCount - 1) / pillCount)
 
-            local targetPos = UDim2.new((idx - 1) * wScale, (idx - 1) * (wOffset + pillGap), 0, 0)
-            local targetSize = UDim2.new(wScale, wOffset, 1, 0)
+            local targetXScale = (idx - 1) * wScale
+            local targetXOffset = (idx - 1) * (wOffset + pillGap)
+            local linePos = UDim2.new(targetXScale, targetXOffset, 1, 0)
+            local lineSize = UDim2.new(wScale, wOffset, 0, 2)
+            local tintPos = UDim2.new(targetXScale, targetXOffset, 0, 1)
+            local tintSize = UDim2.new(wScale, wOffset, 1, -2)
 
             local curTheme = Window.CurrentTheme or Library.CurrentTheme
             local targetBg = curTheme.ButtonBG
 
             if animated then
-                TweenService:Create(ActiveIndicator, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-                    Position = targetPos,
-                    Size = targetSize,
+                local tw = TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+                TweenService:Create(ActiveIndicator, tw, {
+                    Position = linePos,
+                    Size = lineSize,
+                    BackgroundColor3 = targetBg
+                }):Play()
+                TweenService:Create(ActiveTint, tw, {
+                    Position = tintPos,
+                    Size = tintSize,
                     BackgroundColor3 = targetBg
                 }):Play()
             else
-                ActiveIndicator.Position = targetPos
-                ActiveIndicator.Size = targetSize
+                ActiveIndicator.Position = linePos
+                ActiveIndicator.Size = lineSize
                 ActiveIndicator.BackgroundColor3 = targetBg
+                ActiveTint.Position = tintPos
+                ActiveTint.Size = tintSize
+                ActiveTint.BackgroundColor3 = targetBg
             end
         end
 
@@ -4897,12 +4949,12 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             if animated == nil then animated = true end
             activeTab = targetTab
             local curTheme = Window.CurrentTheme or Library.CurrentTheme
-            local onAccent = GetOnAccent(curTheme.ButtonBG)
+            local activeText = curTheme.Text
             local subText = curTheme.SubText
 
             for tName, btn in pairs(pillButtons) do
                 local isActive = (tName == activeTab)
-                local textCol = isActive and onAccent or subText
+                local textCol = isActive and activeText or subText
                 btn.BackgroundTransparency = 1
                 if animated then
                     TweenService:Create(btn, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
@@ -4997,7 +5049,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             PillBtn.BorderSizePixel = 0
             PillBtn.FontFace = FontBold
             PillBtn.Text = tName
-            PillBtn.TextColor3 = (tName == activeTab) and GetOnAccent(Window.CurrentTheme.ButtonBG) or Window.CurrentTheme.SubText
+            PillBtn.TextColor3 = (tName == activeTab) and Window.CurrentTheme.Text or Window.CurrentTheme.SubText
             PillBtn.TextSize = 12
             PillBtn.ZIndex = 14
             PillBtn.LayoutOrder = i
@@ -5018,6 +5070,24 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                     PillBtn.Text = tostring(newText or tName)
                 end)
             end
+
+            PillBtn.MouseEnter:Connect(function()
+                if activeTab ~= tName then
+                    local curTheme = Window.CurrentTheme or Library.CurrentTheme
+                    TweenService:Create(PillBtn, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                        TextColor3 = curTheme.Text
+                    }):Play()
+                end
+            end)
+
+            PillBtn.MouseLeave:Connect(function()
+                if activeTab ~= tName then
+                    local curTheme = Window.CurrentTheme or Library.CurrentTheme
+                    TweenService:Create(PillBtn, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                        TextColor3 = curTheme.SubText
+                    }):Play()
+                end
+            end)
 
             PillBtn.MouseButton1Click:Connect(function()
                 PlayClickSFX()
@@ -5057,15 +5127,21 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             end,
             RefreshTheme = function(theme, animated)
                 local barBg = theme.MainBG
+                local divCol = theme.Divider or Color3.fromRGB(65, 70, 88)
                 if animated then
                     local twInfo = TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
                     TweenService:Create(SubTabBar, twInfo, { BackgroundColor3 = barBg, BackgroundTransparency = 1 }):Play()
                     TweenService:Create(ActiveIndicator, twInfo, { BackgroundColor3 = theme.ButtonBG }):Play()
+                    TweenService:Create(ActiveTint, twInfo, { BackgroundColor3 = theme.ButtonBG }):Play()
+                    TweenService:Create(BottomLine, twInfo, { BackgroundColor3 = divCol }):Play()
                 else
                     SubTabBar.BackgroundColor3 = barBg
                     SubTabBar.BackgroundTransparency = 1
                     ActiveIndicator.BackgroundColor3 = theme.ButtonBG
-                    ActiveIndicator.BackgroundTransparency = SUBTAB_FRAME_TRANSPARENCY
+                    ActiveIndicator.BackgroundTransparency = 0
+                    ActiveTint.BackgroundColor3 = theme.ButtonBG
+                    ActiveTint.BackgroundTransparency = 0
+                    BottomLine.BackgroundColor3 = divCol
                 end
                 SwitchSubTab(activeTab, animated)
             end
@@ -9382,9 +9458,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     local ActiveGradient = Instance.new("UIGradient")
     ActiveGradient.Name = "ActiveGradient"
     ActiveGradient.Transparency = NumberSequence.new({
-        NumberSequenceKeypoint.new(0.0, 1.0),
-        NumberSequenceKeypoint.new(0.18, 0.78),
-        NumberSequenceKeypoint.new(0.82, 0.78),
+        NumberSequenceKeypoint.new(0.0, 0.78),
+        NumberSequenceKeypoint.new(0.70, 0.78),
         NumberSequenceKeypoint.new(1.0, 1.0)
     })
     ActiveGradient.Parent = ActiveTabGlow
@@ -9408,11 +9483,12 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         
         local targetCenterY = (container.AbsolutePosition.Y - SidebarIndicatorLayer.AbsolutePosition.Y + (container.AbsoluteSize.Y * 0.5)) / scale
         local targetX = (container.AbsolutePosition.X - SidebarIndicatorLayer.AbsolutePosition.X) / scale
-        local targetW = (container.AbsoluteSize.X / scale) - 10
-        local targetH = (container.AbsoluteSize.Y / scale) - 8
+        local insetL = curTab.IconBox and 20 or 6
+        local targetW = (container.AbsoluteSize.X / scale) - insetL - 6
+        local targetH = (container.AbsoluteSize.Y / scale) - 6
         if targetW <= 0 or targetH <= 0 then return end
 
-        local targetPos = UDim2.new(0, targetX + 5, 0, targetCenterY)
+        local targetPos = UDim2.new(0, targetX + insetL, 0, targetCenterY)
         local targetSize = UDim2.new(0, targetW, 0, targetH)
 
         ActiveTabGlow.BackgroundColor3 = Window.CurrentTheme.ButtonBG or Color3.fromRGB(110, 150, 255)
@@ -9426,7 +9502,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             TweenService:Create(ActiveTabGlow, TweenInfo.new(0.30, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
                 Position = targetPos,
                 Size = targetSize,
-                BackgroundTransparency = 0.88
+                BackgroundTransparency = 0
             }):Play()
         end
     end
@@ -9467,10 +9543,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 if scale <= 0 then scale = 1 end
                 local targetCenterY = (curTab.Container.AbsolutePosition.Y - SidebarIndicatorLayer.AbsolutePosition.Y + (curTab.Container.AbsoluteSize.Y * 0.5)) / scale
                 local targetX = (curTab.Container.AbsolutePosition.X - SidebarIndicatorLayer.AbsolutePosition.X) / scale
-                local targetW = (curTab.Container.AbsoluteSize.X / scale) - 10
-                local targetH = (curTab.Container.AbsoluteSize.Y / scale) - 8
+                local insetL = curTab.IconBox and 20 or 6
+                local targetW = (curTab.Container.AbsoluteSize.X / scale) - insetL - 6
+                local targetH = (curTab.Container.AbsoluteSize.Y / scale) - 6
                 if targetW > 0 and targetH > 0 then
-                    ActiveTabGlow.Position = UDim2.new(0, targetX + 5, 0, targetCenterY)
+                    ActiveTabGlow.Position = UDim2.new(0, targetX + insetL, 0, targetCenterY)
                     ActiveTabGlow.Size = UDim2.new(0, targetW, 0, targetH)
                 end
             end
@@ -10321,8 +10398,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         local HoverGlow = Instance.new("Frame")
         HoverGlow.Name = "HoverGlow"
         HoverGlow.AnchorPoint = Vector2.new(0, 0.5)
-        HoverGlow.Size = UDim2.new(1, -10, 1, -8)
-        HoverGlow.Position = UDim2.new(0, 5, 0.5, 0)
+        HoverGlow.Size = UDim2.new(1, -26, 1, -6)
+        HoverGlow.Position = UDim2.new(0, 20, 0.5, 0)
         HoverGlow.BackgroundColor3 = Window.CurrentTheme.ButtonBG or Color3.fromRGB(110, 150, 255)
         HoverGlow.BackgroundTransparency = 1
         HoverGlow.BorderSizePixel = 0
@@ -10336,9 +10413,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         local HoverGradient = Instance.new("UIGradient")
         HoverGradient.Name = "HoverGradient"
         HoverGradient.Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0.0, 1.0),
-            NumberSequenceKeypoint.new(0.2, 0.90),
-            NumberSequenceKeypoint.new(0.8, 0.90),
+            NumberSequenceKeypoint.new(0.0, 0.88),
+            NumberSequenceKeypoint.new(0.70, 0.88),
             NumberSequenceKeypoint.new(1.0, 1.0)
         })
         HoverGradient.Parent = HoverGlow
@@ -10414,6 +10490,10 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
         local TabButton = Instance.new("TextButton")
         TabButton.Name = "TextButton"
+        if not TabIconBox then
+            HoverGlow.Size = UDim2.new(1, -12, 1, -6)
+            HoverGlow.Position = UDim2.new(0, 6, 0.5, 0)
+        end
         if Window.SidebarCollapsed then
             TabButton.Size = UDim2.new(1, 0, 1, 0)
             TabButton.Position = UDim2.new(0, 0, 0, 0)
