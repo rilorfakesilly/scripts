@@ -9452,14 +9452,14 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     ActiveTabGlow.Parent = SidebarIndicatorLayer
 
     local ActiveCorner = Instance.new("UICorner")
-    ActiveCorner.CornerRadius = UDim.new(0, 6)
+    ActiveCorner.CornerRadius = UDim.new(0, 7)
     ActiveCorner.Parent = ActiveTabGlow
 
     local ActiveGradient = Instance.new("UIGradient")
     ActiveGradient.Name = "ActiveGradient"
     ActiveGradient.Transparency = NumberSequence.new({
-        NumberSequenceKeypoint.new(0.0, 0.78),
-        NumberSequenceKeypoint.new(0.70, 0.78),
+        NumberSequenceKeypoint.new(0.0, 0.80),
+        NumberSequenceKeypoint.new(0.65, 0.80),
         NumberSequenceKeypoint.new(1.0, 1.0)
     })
     ActiveGradient.Parent = ActiveTabGlow
@@ -9483,12 +9483,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         
         local targetCenterY = (container.AbsolutePosition.Y - SidebarIndicatorLayer.AbsolutePosition.Y + (container.AbsoluteSize.Y * 0.5)) / scale
         local targetX = (container.AbsolutePosition.X - SidebarIndicatorLayer.AbsolutePosition.X) / scale
-        local insetL = curTab.IconBox and 20 or 6
-        local targetW = (container.AbsoluteSize.X / scale) - insetL - 6
-        local targetH = (container.AbsoluteSize.Y / scale) - 6
+        local targetW = (container.AbsoluteSize.X / scale) - 12
+        local targetH = 28
         if targetW <= 0 or targetH <= 0 then return end
 
-        local targetPos = UDim2.new(0, targetX + insetL, 0, targetCenterY)
+        local targetPos = UDim2.new(0, targetX + 6, 0, targetCenterY)
         local targetSize = UDim2.new(0, targetW, 0, targetH)
 
         ActiveTabGlow.BackgroundColor3 = Window.CurrentTheme.ButtonBG or Color3.fromRGB(110, 150, 255)
@@ -9543,11 +9542,10 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 if scale <= 0 then scale = 1 end
                 local targetCenterY = (curTab.Container.AbsolutePosition.Y - SidebarIndicatorLayer.AbsolutePosition.Y + (curTab.Container.AbsoluteSize.Y * 0.5)) / scale
                 local targetX = (curTab.Container.AbsolutePosition.X - SidebarIndicatorLayer.AbsolutePosition.X) / scale
-                local insetL = curTab.IconBox and 20 or 6
-                local targetW = (curTab.Container.AbsoluteSize.X / scale) - insetL - 6
-                local targetH = (curTab.Container.AbsoluteSize.Y / scale) - 6
+                local targetW = (curTab.Container.AbsoluteSize.X / scale) - 12
+                local targetH = 28
                 if targetW > 0 and targetH > 0 then
-                    ActiveTabGlow.Position = UDim2.new(0, targetX + insetL, 0, targetCenterY)
+                    ActiveTabGlow.Position = UDim2.new(0, targetX + 6, 0, targetCenterY)
                     ActiveTabGlow.Size = UDim2.new(0, targetW, 0, targetH)
                 end
             end
@@ -10398,8 +10396,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         local HoverGlow = Instance.new("Frame")
         HoverGlow.Name = "HoverGlow"
         HoverGlow.AnchorPoint = Vector2.new(0, 0.5)
-        HoverGlow.Size = UDim2.new(1, -26, 1, -6)
-        HoverGlow.Position = UDim2.new(0, 20, 0.5, 0)
+        HoverGlow.Size = UDim2.new(1, -12, 0, 28)
+        HoverGlow.Position = UDim2.new(0, 6, 0.5, 0)
         HoverGlow.BackgroundColor3 = Window.CurrentTheme.ButtonBG or Color3.fromRGB(110, 150, 255)
         HoverGlow.BackgroundTransparency = 1
         HoverGlow.BorderSizePixel = 0
@@ -10407,14 +10405,14 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         HoverGlow.Parent = TabContainer
 
         local HoverCorner = Instance.new("UICorner")
-        HoverCorner.CornerRadius = UDim.new(0, 6)
+        HoverCorner.CornerRadius = UDim.new(0, 7)
         HoverCorner.Parent = HoverGlow
 
         local HoverGradient = Instance.new("UIGradient")
         HoverGradient.Name = "HoverGradient"
         HoverGradient.Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0.0, 0.88),
-            NumberSequenceKeypoint.new(0.70, 0.88),
+            NumberSequenceKeypoint.new(0.0, 0.90),
+            NumberSequenceKeypoint.new(0.65, 0.90),
             NumberSequenceKeypoint.new(1.0, 1.0)
         })
         HoverGradient.Parent = HoverGlow
@@ -10490,10 +10488,6 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
         local TabButton = Instance.new("TextButton")
         TabButton.Name = "TextButton"
-        if not TabIconBox then
-            HoverGlow.Size = UDim2.new(1, -12, 1, -6)
-            HoverGlow.Position = UDim2.new(0, 6, 0.5, 0)
-        end
         if Window.SidebarCollapsed then
             TabButton.Size = UDim2.new(1, 0, 1, 0)
             TabButton.Position = UDim2.new(0, 0, 0, 0)
