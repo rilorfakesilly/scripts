@@ -189,7 +189,8 @@ return function(Library, Window)
             MultiDropdowns = {},
             NumberInputs = {},
             ColorPickers = {},
-            MobileButtons = {}
+            MobileButtons = {},
+            CustomImages = (Window.GetCustomImages and Window:GetCustomImages()) or {}
         }
         if Window.RegisteredMDToggles then
             for _, toggle in ipairs(Window.RegisteredMDToggles) do
@@ -330,6 +331,10 @@ return function(Library, Window)
                 local col = Color3.fromHex(data.Settings.CustomThemeColor)
                 Window:ApplyCustomTheme(col, false)
             end)
+        end
+
+        if type(data.CustomImages) == "table" and Window.SetCustomImages then
+            pcall(function() Window:SetCustomImages(data.CustomImages) end)
         end
 
         if data.Settings then
