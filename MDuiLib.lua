@@ -6030,7 +6030,10 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         local trackH = (size and size.Y and size.Y.Offset > 0) and size.Y.Offset or 14
         local knobSize = (type(sliderOptions) == "table" and sliderOptions.KnobSize) or math.max(10, trackH)
         local function KnobPosForPct(p)
-            return UDim2.new(p, math.floor(knobSize * (0.5 - p)), 0.5, 0)
+            return UDim2.new(p, (knobSize * 0.5) - (p * knobSize), 0.5, 0)
+        end
+        local function FilledSizeForPct(p)
+            return UDim2.new(p, knobSize - (p * knobSize), 1, 0)
         end
 
         local function GetFormattedValue(val, pct)
@@ -6063,7 +6066,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
         local FilledPart = Instance.new("Frame")
         FilledPart.Name = "Filledpart"
-        FilledPart.Size = UDim2.new(initialPct, 0, 1, 0)
+        FilledPart.Size = FilledSizeForPct(initialPct)
         FilledPart.BackgroundColor3 = Window.CurrentTheme.ButtonBG
         FilledPart.BorderSizePixel = 0
         FilledPart.ZIndex = 11
@@ -6167,7 +6170,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             local snappedVal = SnapToIncrement(rawVal)
             local pct = (maxVal > minVal) and math.clamp((snappedVal - minVal) / (maxVal - minVal), 0, 1) or 0
 
-            FilledPart.Size = UDim2.new(pct, 0, 1, 0)
+            FilledPart.Size = FilledSizeForPct(pct)
             HandleFrame.Position = KnobPosForPct(pct)
 
             if snappedVal ~= currentVal or isFirstClick then
@@ -6294,7 +6297,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 val = SnapToIncrement(math.clamp(val, minVal, maxVal))
                 currentVal = val
                 local pct = (maxVal > minVal) and math.clamp((val - minVal) / (maxVal - minVal), 0, 1) or 0
-                FilledPart.Size = UDim2.new(pct, 0, 1, 0)
+                FilledPart.Size = FilledSizeForPct(pct)
                 HandleFrame.Position = KnobPosForPct(pct)
                 AnimateValueLabel(currentVal, pct)
                 if triggerCallback then
@@ -10065,7 +10068,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
         for name, tab in pairs(Window.Tabs) do
             if tab.Container then
-                TweenService:Create(tab.Container, ease, {Size = UDim2.new(0, targetW - 8, 0, 34)}):Play()
+                local tabH = Window.SidebarCollapsed and 38 or 34
+                TweenService:Create(tab.Container, ease, {Size = UDim2.new(0, targetW - 8, 0, tabH)}):Play()
             end
             if tab.Button then
                 local fullTabName = tostring(tab.Name or name)
