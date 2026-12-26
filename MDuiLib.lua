@@ -869,81 +869,185 @@ Library.ThemePresets = {
     },
     Amethyst = {
         Name = "Amethyst",
-        MainBG = Color3.fromRGB(45, 18, 75),
+        MainBG = Color3.fromRGB(24, 18, 34),
         MainTrans = 0.12,
-        AccentBG = Color3.fromRGB(68, 22, 105),
+        AccentBG = Color3.fromRGB(34, 24, 48),
         AccentTrans = 0.12,
-        TopBG = Color3.fromRGB(68, 22, 105),
+        TopBG = Color3.fromRGB(34, 24, 48),
         TopTrans = 0.12,
-        BottomBG = Color3.fromRGB(68, 22, 105),
+        BottomBG = Color3.fromRGB(34, 24, 48),
         BottomTrans = 0.12,
         BottomGradient = {
-            Color3.fromRGB(68, 22, 105),
-            Color3.fromRGB(100, 30, 160),
-            Color3.fromRGB(50, 15, 80)
+            Color3.fromRGB(34, 24, 48),
+            Color3.fromRGB(52, 34, 76),
+            Color3.fromRGB(22, 16, 32)
         },
         MinGradient = {
-            Color3.fromRGB(168, 85, 247),
-            Color3.fromRGB(216, 180, 254),
-            Color3.fromRGB(147, 51, 234)
+            Color3.fromRGB(167, 114, 250),
+            Color3.fromRGB(216, 188, 255),
+            Color3.fromRGB(132, 82, 224)
         },
-        Divider = Color3.fromRGB(126, 34, 206),
-        Text = Color3.fromRGB(255, 255, 255),
-        SubText = Color3.fromRGB(225, 200, 245),
-        CardBG = Color3.fromRGB(32, 12, 55),
-        ButtonBG = Color3.fromRGB(168, 85, 247),
+        Divider = Color3.fromRGB(82, 56, 118),
+        Text = Color3.fromRGB(244, 240, 252),
+        SubText = Color3.fromRGB(178, 162, 206),
+        CardBG = Color3.fromRGB(18, 13, 26),
+        ButtonBG = Color3.fromRGB(167, 114, 250),
     },
     Original = {
         Name = "Blue",
-        MainBG = Color3.fromRGB(10, 55, 110),
+        MainBG = Color3.fromRGB(15, 23, 38),
         MainTrans = 0.12,
-        AccentBG = Color3.fromRGB(18, 85, 165),
+        AccentBG = Color3.fromRGB(22, 34, 56),
         AccentTrans = 0.12,
-        TopBG = Color3.fromRGB(18, 85, 165),
+        TopBG = Color3.fromRGB(22, 34, 56),
         TopTrans = 0.12,
-        BottomBG = Color3.fromRGB(18, 85, 165),
+        BottomBG = Color3.fromRGB(22, 34, 56),
         BottomTrans = 0.12,
         BottomGradient = {
-            Color3.fromRGB(15, 90, 180),
-            Color3.fromRGB(40, 140, 230),
-            Color3.fromRGB(20, 110, 200)
+            Color3.fromRGB(22, 34, 56),
+            Color3.fromRGB(32, 52, 84),
+            Color3.fromRGB(14, 22, 36)
         },
         MinGradient = {
-            Color3.fromRGB(30, 140, 255),
-            Color3.fromRGB(100, 190, 255),
-            Color3.fromRGB(40, 155, 255)
+            Color3.fromRGB(74, 158, 255),
+            Color3.fromRGB(148, 206, 255),
+            Color3.fromRGB(48, 126, 235)
         },
-        Divider = Color3.fromRGB(45, 130, 220),
-        Text = Color3.fromRGB(255, 255, 255),
-        SubText = Color3.fromRGB(200, 225, 255),
-        CardBG = Color3.fromRGB(8, 45, 95),
-        ButtonBG = Color3.fromRGB(40, 140, 240),
+        Divider = Color3.fromRGB(52, 82, 128),
+        Text = Color3.fromRGB(238, 245, 255),
+        SubText = Color3.fromRGB(162, 186, 218),
+        CardBG = Color3.fromRGB(11, 17, 29),
+        ButtonBG = Color3.fromRGB(74, 158, 255),
     },
     Nature = {
         Name = "Green",
-        MainBG = Color3.fromRGB(15, 60, 32),
+        MainBG = Color3.fromRGB(16, 28, 21),
         MainTrans = 0.12,
-        AccentBG = Color3.fromRGB(20, 83, 45),
+        AccentBG = Color3.fromRGB(24, 42, 31),
         AccentTrans = 0.12,
-        TopBG = Color3.fromRGB(20, 83, 45),
+        TopBG = Color3.fromRGB(24, 42, 31),
         TopTrans = 0.12,
-        BottomBG = Color3.fromRGB(20, 83, 45),
+        BottomBG = Color3.fromRGB(24, 42, 31),
         BottomTrans = 0.12,
         BottomGradient = {
-            Color3.fromRGB(20, 83, 45),
-            Color3.fromRGB(34, 139, 74),
-            Color3.fromRGB(15, 60, 32)
+            Color3.fromRGB(24, 42, 31),
+            Color3.fromRGB(34, 62, 46),
+            Color3.fromRGB(14, 24, 18)
         },
         MinGradient = {
-            Color3.fromRGB(34, 197, 94),
-            Color3.fromRGB(134, 239, 172),
-            Color3.fromRGB(22, 163, 74)
+            Color3.fromRGB(68, 206, 128),
+            Color3.fromRGB(142, 238, 184),
+            Color3.fromRGB(42, 172, 98)
         },
-        Divider = Color3.fromRGB(34, 139, 74),
-        Text = Color3.fromRGB(255, 255, 255),
-        SubText = Color3.fromRGB(200, 240, 215),
-        CardBG = Color3.fromRGB(10, 45, 24),
-        ButtonBG = Color3.fromRGB(46, 204, 113),
+        Divider = Color3.fromRGB(50, 92, 68),
+        Text = Color3.fromRGB(238, 252, 244),
+        SubText = Color3.fromRGB(162, 204, 178),
+        CardBG = Color3.fromRGB(12, 21, 16),
+        ButtonBG = Color3.fromRGB(68, 206, 128),
+    },
+    Crimson = {
+        Name = "Crimson",
+        MainBG = Color3.fromRGB(28, 16, 20),
+        MainTrans = 0.12,
+        AccentBG = Color3.fromRGB(42, 22, 28),
+        AccentTrans = 0.12,
+        TopBG = Color3.fromRGB(42, 22, 28),
+        TopTrans = 0.12,
+        BottomBG = Color3.fromRGB(42, 22, 28),
+        BottomTrans = 0.12,
+        BottomGradient = {
+            Color3.fromRGB(42, 22, 28),
+            Color3.fromRGB(66, 30, 40),
+            Color3.fromRGB(24, 14, 18)
+        },
+        MinGradient = {
+            Color3.fromRGB(244, 72, 96),
+            Color3.fromRGB(255, 138, 152),
+            Color3.fromRGB(206, 46, 72)
+        },
+        Divider = Color3.fromRGB(102, 46, 60),
+        Text = Color3.fromRGB(252, 240, 242),
+        SubText = Color3.fromRGB(206, 166, 174),
+        CardBG = Color3.fromRGB(20, 12, 15),
+        ButtonBG = Color3.fromRGB(244, 72, 96),
+    },
+    Ocean = {
+        Name = "Ocean",
+        MainBG = Color3.fromRGB(13, 27, 34),
+        MainTrans = 0.12,
+        AccentBG = Color3.fromRGB(19, 39, 49),
+        AccentTrans = 0.12,
+        TopBG = Color3.fromRGB(19, 39, 49),
+        TopTrans = 0.12,
+        BottomBG = Color3.fromRGB(19, 39, 49),
+        BottomTrans = 0.12,
+        BottomGradient = {
+            Color3.fromRGB(19, 39, 49),
+            Color3.fromRGB(28, 60, 74),
+            Color3.fromRGB(12, 24, 30)
+        },
+        MinGradient = {
+            Color3.fromRGB(56, 206, 228),
+            Color3.fromRGB(142, 236, 248),
+            Color3.fromRGB(32, 168, 198)
+        },
+        Divider = Color3.fromRGB(44, 96, 114),
+        Text = Color3.fromRGB(236, 250, 253),
+        SubText = Color3.fromRGB(156, 202, 212),
+        CardBG = Color3.fromRGB(9, 20, 26),
+        ButtonBG = Color3.fromRGB(56, 206, 228),
+    },
+    Sunset = {
+        Name = "Sunset",
+        MainBG = Color3.fromRGB(30, 21, 20),
+        MainTrans = 0.12,
+        AccentBG = Color3.fromRGB(44, 30, 26),
+        AccentTrans = 0.12,
+        TopBG = Color3.fromRGB(44, 30, 26),
+        TopTrans = 0.12,
+        BottomBG = Color3.fromRGB(44, 30, 26),
+        BottomTrans = 0.12,
+        BottomGradient = {
+            Color3.fromRGB(44, 30, 26),
+            Color3.fromRGB(72, 42, 34),
+            Color3.fromRGB(26, 18, 17)
+        },
+        MinGradient = {
+            Color3.fromRGB(255, 146, 78),
+            Color3.fromRGB(255, 204, 132),
+            Color3.fromRGB(238, 102, 74)
+        },
+        Divider = Color3.fromRGB(112, 68, 52),
+        Text = Color3.fromRGB(254, 245, 238),
+        SubText = Color3.fromRGB(214, 182, 164),
+        CardBG = Color3.fromRGB(22, 15, 14),
+        ButtonBG = Color3.fromRGB(255, 146, 78),
+    },
+    Sakura = {
+        Name = "Sakura",
+        MainBG = Color3.fromRGB(30, 20, 28),
+        MainTrans = 0.12,
+        AccentBG = Color3.fromRGB(44, 28, 40),
+        AccentTrans = 0.12,
+        TopBG = Color3.fromRGB(44, 28, 40),
+        TopTrans = 0.12,
+        BottomBG = Color3.fromRGB(44, 28, 40),
+        BottomTrans = 0.12,
+        BottomGradient = {
+            Color3.fromRGB(44, 28, 40),
+            Color3.fromRGB(68, 42, 60),
+            Color3.fromRGB(26, 18, 24)
+        },
+        MinGradient = {
+            Color3.fromRGB(250, 142, 186),
+            Color3.fromRGB(255, 200, 224),
+            Color3.fromRGB(226, 102, 156)
+        },
+        Divider = Color3.fromRGB(108, 66, 94),
+        Text = Color3.fromRGB(254, 242, 248),
+        SubText = Color3.fromRGB(214, 178, 198),
+        CardBG = Color3.fromRGB(22, 14, 20),
+        ButtonBG = Color3.fromRGB(250, 142, 186),
     }
 }
 Library.ThemePresets.Blue = Library.ThemePresets.Original
@@ -14276,6 +14380,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             "Dark", "VeryDark", "Midnight", "Nord", "AMOLED",
             "White", "Coffee",
             "Dracula", "Rose", "Mint", "Amethyst", "Blue", "Nature",
+            "Crimson", "Ocean", "Sunset", "Sakura",
             "Custom"
         }
 
