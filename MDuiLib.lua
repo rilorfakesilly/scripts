@@ -6132,7 +6132,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
         local initialPct = (maxVal > minVal) and math.clamp((defaultVal - minVal) / (maxVal - minVal), 0, 1) or 0
         local trackH = (size and size.Y and size.Y.Offset > 0) and size.Y.Offset or 14
-        local knobSize = (type(sliderOptions) == "table" and sliderOptions.KnobSize) or math.max(10, trackH)
+        local requestedKnob = (type(sliderOptions) == "table" and tonumber(sliderOptions.KnobSize)) or trackH
+        local knobSize = math.clamp(requestedKnob, 8, trackH)
         local function KnobPosForPct(p)
             return UDim2.new(p, (knobSize * 0.5) - (p * knobSize), 0.5, 0)
         end
@@ -6334,7 +6335,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 isDragging = true
                 LockParentScroll()
                 TweenService:Create(HandleFrame, TweenInfo.new(0.15, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-                    Size = UDim2.new(0, knobSize + 4, 0, knobSize + 4)
+                    Size = UDim2.new(0, knobSize + 2, 0, knobSize + 2)
                 }):Play()
                 UpdateSlider(input.Position.X, true)
             end
@@ -8805,11 +8806,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         end
     end
 
-    -- Topbar Search Bar
+    -- Topbar Search Bar (top-left)
     local SearchBarContainer = Instance.new("Frame")
     SearchBarContainer.Name = "SearchBarContainer"
     SearchBarContainer.Size = UDim2.new(0, 230, 0, 26)
-    SearchBarContainer.Position = UDim2.new(0.5, -115, 0.5, -13)
+    SearchBarContainer.Position = UDim2.new(0, 12, 0.5, -13)
     SearchBarContainer.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme)
     SearchBarContainer.BackgroundTransparency = 0.1
     SearchBarContainer.BorderSizePixel = 0
@@ -8823,14 +8824,14 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         if topW <= 0 then return end
         local barW = math.clamp(math.floor(topW * 0.42), 160, 320)
         SearchBarContainer.Size = UDim2.new(0, barW, 0, 26)
-        SearchBarContainer.Position = UDim2.new(0.5, -math.floor(barW / 2), 0.5, -13)
+        SearchBarContainer.Position = UDim2.new(0, 12, 0.5, -13)
         if SearchResultsOverlay then
             SearchResultsOverlay.Size = UDim2.new(0, barW, 0, SearchResultsOverlay.Size.Y.Offset)
-            SearchResultsOverlay.Position = UDim2.new(0.5, -math.floor(barW / 2), 0, 34)
+            SearchResultsOverlay.Position = UDim2.new(0, 12, 0, 34)
         end
         if SearchConnector then
             SearchConnector.Size = UDim2.new(0, barW, 0, 8)
-            SearchConnector.Position = UDim2.new(0.5, -math.floor(barW / 2), 0, 30)
+            SearchConnector.Position = UDim2.new(0, 12, 0, 30)
         end
     end
     TrackConn(TopFrame:GetPropertyChangedSignal("AbsoluteSize"):Connect(UpdateSearchBarWidth))
@@ -8855,7 +8856,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     SearchInput.Position = UDim2.new(0, 26, 0, 0)
     SearchInput.BackgroundTransparency = 1
     SearchInput.FontFace = FontFingerPaintRegular
-    SearchInput.PlaceholderText = "Search in script..."
+    SearchInput.PlaceholderText = "Search..."
     SearchInput.PlaceholderColor3 = Window.CurrentTheme.SubText
     SearchInput.Text = ""
     SearchInput.TextColor3 = Window.CurrentTheme.Text
@@ -8886,7 +8887,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     local SearchResultsOverlay = Instance.new("Frame")
     SearchResultsOverlay.Name = "SearchResultsOverlay"
     SearchResultsOverlay.Size = UDim2.new(0, 230, 0, 0)
-    SearchResultsOverlay.Position = UDim2.new(0.5, -115, 0, 36)
+    SearchResultsOverlay.Position = UDim2.new(0, 12, 0, 34)
     SearchResultsOverlay.BackgroundColor3 = Window.CurrentTheme.CardBG
     SearchResultsOverlay.BackgroundTransparency = 1
     SearchResultsOverlay.BorderSizePixel = 0
@@ -8903,7 +8904,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     SearchConnector = Instance.new("Frame")
     SearchConnector.Name = "SearchConnector"
     SearchConnector.Size = UDim2.new(0, 230, 0, 8)
-    SearchConnector.Position = UDim2.new(0.5, -115, 0, 30)
+    SearchConnector.Position = UDim2.new(0, 12, 0, 30)
     SearchConnector.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme)
     SearchConnector.BackgroundTransparency = 0
     SearchConnector.BorderSizePixel = 0
@@ -8949,6 +8950,19 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     ResultsLayout.Padding = UDim.new(0, 0)
     ResultsLayout.Parent = ResultsScroll
 
+    -- Animated "Search." -> "Search.." -> "Search..." placeholder
+    task.spawn(function()
+        local frames = { "Search.", "Search..", "Search..." }
+        local idx = 1
+        while not Window._Destroyed and SearchInput and SearchInput.Parent do
+            if ScriptUi and ScriptUi.Enabled and SearchInput.Text == "" then
+                SearchInput.PlaceholderText = frames[idx]
+                idx = (idx % #frames) + 1
+            end
+            task.wait(0.45)
+        end
+    end)
+
     -- Sync width once layout is ready
     task.defer(UpdateSearchBarWidth)
 
@@ -8960,7 +8974,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             SearchResultsOverlay.Visible = false
             if SearchConnector then SearchConnector.Visible = false end
             SearchResultsOverlay.Size = UDim2.new(0, barW, 0, 0)
-            SearchResultsOverlay.Position = UDim2.new(0.5, -math.floor(barW / 2), 0, 34)
+            SearchResultsOverlay.Position = UDim2.new(0, 12, 0, 34)
             ApplyCornerRadii(SearchCorner, 13, 13, 13, 13)
             for _, item in ipairs(Window.SearchableItems) do
                 if item.Instance and item.Instance.Parent then
@@ -8975,7 +8989,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         ApplyCornerRadii(ResultsCorner, 0, 0, 12, 12)
         if SearchConnector then
             SearchConnector.Size = UDim2.new(0, barW, 0, 8)
-            SearchConnector.Position = UDim2.new(0.5, -math.floor(barW / 2), 0, 30)
+            SearchConnector.Position = UDim2.new(0, 12, 0, 30)
             SearchConnector.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme)
             if SearchDividerLine then
                 SearchDividerLine.ImageColor3 = Window.CurrentTheme.Divider or Color3.fromRGB(65, 70, 88)
@@ -9019,7 +9033,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             emptyLabel.Parent = ResultsScroll
 
             SearchResultsOverlay.Visible = true
-            SearchResultsOverlay.Position = UDim2.new(0.5, -math.floor(barW / 2), 0, 34)
+            SearchResultsOverlay.Position = UDim2.new(0, 12, 0, 34)
             TweenService:Create(SearchResultsOverlay, TweenInfo.new(0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
                 Size = UDim2.new(0, barW, 0, 32)
             }):Play()
@@ -9223,10 +9237,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             end)
         end
 
-        -- Exact snug fit: each row 30px + 3px layout spacing + 10px vertical padding (5 top + 5 bottom)
-        local targetHeight = (maxToShow * 30) + math.max(0, (maxToShow - 1) * 3) + 10
+        local targetHeight = (maxToShow * 30) + 4
         SearchResultsOverlay.Visible = true
-        SearchResultsOverlay.Position = UDim2.new(0.5, -math.floor(barW / 2), 0, 36)
+        SearchResultsOverlay.Position = UDim2.new(0, 12, 0, 34)
         TweenService:Create(SearchResultsOverlay, TweenInfo.new(0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
             Size = UDim2.new(0, barW, 0, targetHeight)
         }):Play()
@@ -9998,6 +10011,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             if oldTab.IconStrokeGrad then
                 oldTab.IconStrokeGrad.Enabled = false
             end
+            UpdateCollapsedIconSize(oldTab, false, true)
         end
 
         if newTab and newTab.Button then
@@ -10046,6 +10060,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 })
                 newTab.IconStrokeGrad.Enabled = true
             end
+            UpdateCollapsedIconSize(newTab, false, true)
         end
 
         -- Hide inactive tab containers
@@ -10136,6 +10151,33 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         end
     end
 
+    local COLLAPSED_BOX_BASE = 35
+    local COLLAPSED_ICON_BASE = 21
+    local function GetCollapsedBoxSize(mult)
+        local b = math.floor(COLLAPSED_BOX_BASE * mult + 0.5)
+        local ic = math.floor(COLLAPSED_ICON_BASE * mult + 0.5)
+        return UDim2.new(0, b, 0, b), UDim2.new(0, ic, 0, ic)
+    end
+    local function UpdateCollapsedIconSize(tab, isHovered, animated)
+        if not Window.SidebarCollapsed or not tab or not tab.IconBox then return end
+        local isAct = (Window.ActiveTab == tab.Name)
+        -- Non-stacking: active always wins (1.0x), else hover (0.93x), else idle (0.85x)
+        local mult = isAct and 1.0 or (isHovered and 0.93 or 0.85)
+        local boxSz, iconSz = GetCollapsedBoxSize(mult)
+        local boxPos = UDim2.new(0.5, 0, 0.5, 0)
+        if animated then
+            local tw = TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+            TweenService:Create(tab.IconBox, tw, { Size = boxSz, Position = boxPos }):Play()
+            if tab.Icon then
+                TweenService:Create(tab.Icon, tw, { Size = iconSz }):Play()
+            end
+        else
+            tab.IconBox.Size = boxSz
+            tab.IconBox.Position = boxPos
+            if tab.Icon then tab.Icon.Size = iconSz end
+        end
+    end
+
     function Window:SetSidebarCollapsed(collapsed)
         Window.SidebarCollapsed = (collapsed == true)
         local targetW = Window.SidebarCollapsed and (Window.CollapsedSidebarWidth or 56) or (Window.SidebarWidth or 196)
@@ -10185,13 +10227,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                     if tab.IconBox then
                         tab.IconBox.Visible = true
                         tab.Button.Text = ""
-                        TweenService:Create(tab.IconBox, ease, {
-                            Size = UDim2.new(0, 35, 0, 35),
-                            Position = UDim2.new(0.5, -17, 0.5, -17)
-                        }):Play()
-                        if tab.Icon then
-                            TweenService:Create(tab.Icon, ease, {Size = UDim2.new(0, 21, 0, 21)}):Play()
-                        end
+                        UpdateCollapsedIconSize(tab, false, true)
                     elseif tab.Icon then
                         tab.Icon.Visible = true
                         tab.Button.Text = ""
@@ -10207,7 +10243,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                         tab.IconBox.Visible = true
                         TweenService:Create(tab.IconBox, ease, {
                             Size = UDim2.new(0, 28, 0, 28),
-                            Position = UDim2.new(0, 6, 0.5, -14)
+                            Position = UDim2.new(0, 20, 0.5, 0)
                         }):Play()
                         if tab.Icon then
                             TweenService:Create(tab.Icon, ease, {Size = UDim2.new(0, 17, 0, 17)}):Play()
@@ -10325,8 +10361,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
             TabIconBox = Instance.new("Frame")
             TabIconBox.Name = "TabIconBox"
+            TabIconBox.AnchorPoint = Vector2.new(0.5, 0.5)
             TabIconBox.Size = UDim2.new(0, 28, 0, 28)
-            TabIconBox.Position = Window.SidebarCollapsed and UDim2.new(0.5, -14, 0.5, -14) or UDim2.new(0, 6, 0.5, -14)
+            TabIconBox.Position = Window.SidebarCollapsed and UDim2.new(0.5, 0, 0.5, 0) or UDim2.new(0, 20, 0.5, 0)
             TabIconBox.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme)
             TabIconBox.BackgroundTransparency = 0.25
             TabIconBox.BorderSizePixel = 0
@@ -13786,9 +13823,6 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                     effectiveOpts.Increment = sliderOptions
                 end
                 effectiveOpts.ShowValue = false
-                if isInSection then
-                    effectiveOpts.KnobSize = 18
-                end
 
                 local userCallback = onValueChange
                 local userOnRelease = type(sliderOptions) == "table" and (sliderOptions.OnRelease or sliderOptions.onRelease or sliderOptions.ReleaseCallback or sliderOptions.releaseCallback)
@@ -13988,6 +14022,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                         Transparency = 0.35
                     }):Play()
                 end
+                UpdateCollapsedIconSize(TabObj, true, true)
             end
         end))
 
@@ -14016,6 +14051,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                         Transparency = 0.45
                     }):Play()
                 end
+                UpdateCollapsedIconSize(TabObj, false, true)
             end
         end))
 
@@ -14854,7 +14890,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         CustomImagesLayer.Position = UDim2.new(0, 0, 0, 0)
         CustomImagesLayer.BackgroundTransparency = 1
         CustomImagesLayer.BorderSizePixel = 0
-        CustomImagesLayer.ClipsDescendants = true
+        CustomImagesLayer.ClipsDescendants = false
         CustomImagesLayer.ZIndex = 25
         CustomImagesLayer.Parent = MainContainer
         Window.CustomImagesLayer = CustomImagesLayer
@@ -14920,10 +14956,10 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             if not img or not img.Parent or type(entry) ~= "table" then return end
             img.Name = "CustomImg_" .. tostring(entry.Name or "Image")
             img.Image = NormalizeImageAsset(entry.ImageId)
-            img.Position = UDim2.new(math.clamp((tonumber(entry.PosX) or 50) / 100, 0, 1), 0, math.clamp((tonumber(entry.PosY) or 50) / 100, 0, 1), 0)
+            img.Position = UDim2.new((tonumber(entry.PosX) or 50) / 100, 0, (tonumber(entry.PosY) or 50) / 100, 0)
             img.Size = UDim2.new(0, math.max(8, tonumber(entry.SizeW) or 160), 0, math.max(8, tonumber(entry.SizeH) or 160))
             img.Rotation = tonumber(entry.Rotation) or 0
-            img.ZIndex = math.clamp(math.floor(tonumber(entry.ZIndex) or 2), 1, 60)
+            img.ZIndex = math.clamp(math.floor(tonumber(entry.ZIndex) or 2), 1, 100)
             img.ImageTransparency = math.clamp((tonumber(entry.Transparency) or 0) / 100, 0, 1)
 
             if typeof(entry.Color) == "Color3" then
@@ -15219,8 +15255,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         end, imgRow2, nil, 0.5)
 
         local imgRow3 = SettingsTab:AddRow(54, 6)
-        local imgPosXSlider = SettingsTab:AddSlider("Pos X", 0, 100, 50, function(v) imgDraft.PosX = v; ApplyLiveDraft() end, { Suffix = "%" }, imgRow3, nil, 0.5)
-        local imgPosYSlider = SettingsTab:AddSlider("Pos Y", 0, 100, 50, function(v) imgDraft.PosY = v; ApplyLiveDraft() end, { Suffix = "%" }, imgRow3, nil, 0.5)
+        local imgPosXSlider = SettingsTab:AddSlider("Pos X", -50, 150, 50, function(v) imgDraft.PosX = v; ApplyLiveDraft() end, { Suffix = "%" }, imgRow3, nil, 0.5)
+        local imgPosYSlider = SettingsTab:AddSlider("Pos Y", -50, 150, 50, function(v) imgDraft.PosY = v; ApplyLiveDraft() end, { Suffix = "%" }, imgRow3, nil, 0.5)
 
         local imgRow4 = SettingsTab:AddRow(54, 6)
         local imgSizeWSlider = SettingsTab:AddSlider("Width", 16, 800, 160, function(v) imgDraft.SizeW = v; ApplyLiveDraft() end, { Suffix = " px" }, imgRow4, nil, 0.5)
@@ -15228,7 +15264,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
         local imgRow5 = SettingsTab:AddRow(54, 6)
         local imgRotSlider = SettingsTab:AddSlider("Rotation", 0, 360, 0, function(v) imgDraft.Rotation = v; ApplyLiveDraft() end, { Suffix = "°" }, imgRow5, nil, 0.5)
-        local imgZSlider = SettingsTab:AddSlider("Z-Index", 1, 60, 2, function(v) imgDraft.ZIndex = v; ApplyLiveDraft() end, { Increment = 1 }, imgRow5, nil, 0.5)
+        local imgZSlider = SettingsTab:AddSlider("Z-Index", 1, 100, 2, function(v) imgDraft.ZIndex = v; ApplyLiveDraft() end, { Increment = 1 }, imgRow5, nil, 0.5)
 
         local RefreshFlipbookVisibility
         local imgRow6 = SettingsTab:AddRow(54, 6)
@@ -15481,13 +15517,14 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
     CreateDefaultSettingsTab()
 
-    -- Window resize handler
-    local IsResizing, ResizeStartPos, StartWindowSize = false, nil, nil
+    -- Window resize handler (pins top-left corner so bottom-right follows cursor 1-to-1)
+    local IsResizing, ResizeStartPos, StartWindowSize, StartWindowPos = false, nil, nil, nil
     TrackConn(ResizeBtn.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
             IsResizing = true
             ResizeStartPos = input.Position
             StartWindowSize = MainContainer.Size
+            StartWindowPos = MainContainer.Position
         end
     end))
 
@@ -15499,8 +15536,16 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             local deltaY = (input.Position.Y - ResizeStartPos.Y) / scale
             local newWidth = math.clamp(StartWindowSize.X.Offset + deltaX, 500, 1000)
             local newHeight = math.clamp(StartWindowSize.Y.Offset + deltaY, 340, 700)
+            local actualDX = (newWidth - StartWindowSize.X.Offset) * scale
+            local actualDY = (newHeight - StartWindowSize.Y.Offset) * scale
             MainContainer.Size = UDim2.new(0, newWidth, 0, newHeight)
+            -- Shift centered AnchorPoint(0.5, 0.5) by half the size change so top-left stays fixed
+            MainContainer.Position = UDim2.new(
+                StartWindowPos.X.Scale, StartWindowPos.X.Offset + actualDX * 0.5,
+                StartWindowPos.Y.Scale, StartWindowPos.Y.Offset + actualDY * 0.5
+            )
             LastWindowSize = MainContainer.Size
+            LastWindowPos = MainContainer.Position
         end
     end))
 
