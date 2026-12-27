@@ -4179,24 +4179,24 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 scaleObj.Scale = 1
                 scaleObj.Parent = Tile
                 Tile.MouseEnter:Connect(function()
-                    TweenService:Create(scaleObj, TweenInfo.new(0.14, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Scale = 1.02}):Play()
+                    TweenService:Create(scaleObj, TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Scale = 1.02}):Play()
                     if not selectedMap[itName] then
-                        TweenService:Create(tStroke, TweenInfo.new(0.14), {Transparency = 0.35}):Play()
-                        TweenService:Create(Img, TweenInfo.new(0.14), {ImageTransparency = 0.08}):Play()
+                        TweenService:Create(tStroke, TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Transparency = 0.35}):Play()
+                        TweenService:Create(Img, TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {ImageTransparency = 0.08}):Play()
                     end
                 end)
                 Tile.MouseLeave:Connect(function()
-                    TweenService:Create(scaleObj, TweenInfo.new(0.14, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Scale = 1}):Play()
+                    TweenService:Create(scaleObj, TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Scale = 1}):Play()
                     if not selectedMap[itName] then
-                        TweenService:Create(tStroke, TweenInfo.new(0.14), {Transparency = 0.72}):Play()
-                        TweenService:Create(Img, TweenInfo.new(0.14), {ImageTransparency = 0.22}):Play()
+                        TweenService:Create(tStroke, TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Transparency = 0.72}):Play()
+                        TweenService:Create(Img, TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {ImageTransparency = 0.22}):Play()
                     end
                 end)
                 Tile.MouseButton1Down:Connect(function()
-                    TweenService:Create(scaleObj, TweenInfo.new(0.08, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Scale = 0.97}):Play()
+                    TweenService:Create(scaleObj, TweenInfo.new(0.10, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Scale = 0.97}):Play()
                 end)
                 Tile.MouseButton1Up:Connect(function()
-                    TweenService:Create(scaleObj, TweenInfo.new(0.12, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Scale = 1.02}):Play()
+                    TweenService:Create(scaleObj, TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Scale = 1.02}):Play()
                 end)
 
                 itemTiles[itName] = {
@@ -4968,6 +4968,21 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         end
 
         parentTab.UpdateSubTabIndicator = UpdateIndicator
+
+        parentTab.EnsureSubTabVisible = function()
+            for tName, cFrame in pairs(subContainers) do
+                if tName == activeTab then
+                    cFrame.Visible = false
+                    cFrame.Visible = true
+                else
+                    cFrame.Visible = false
+                end
+            end
+            if parentTab.UpdateCanvasSize then
+                parentTab:UpdateCanvasSize()
+            end
+            UpdateIndicator(false)
+        end
 
         local function SwitchSubTab(targetTab, animated)
             if animated == nil then animated = true end
@@ -5833,6 +5848,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         if not (frame and frame.Parent) then return end
         local brightAccent = GetBrightAccent(theme)
         frame.BackgroundColor3 = GetThemedDarkColor(theme)
+        frame.BackgroundTransparency = 0.05
         parts.Text.TextColor3 = brightAccent
         if parts.Icon then parts.Icon.ImageColor3 = brightAccent end
         if parts.IconBox then
@@ -5841,7 +5857,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         end
         if parts.IconStroke then
             parts.IconStroke.Color = brightAccent
-            parts.IconStroke.Transparency = 0.30
+            parts.IconStroke.Transparency = 0.25
         end
         if parts.Arrow then parts.Arrow.ImageColor3 = GetButtonArrowColor(theme, false) end
         parts.Stroke.Color = brightAccent
@@ -5852,7 +5868,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         if not btn or not btn.Parent or not btn:IsA("TextButton") then return end
         if btn.BackgroundTransparency >= 0.95 then return end
         local n = btn.Name or ""
-        if n:find("Blocker") or n:find("Handle_") or n == "rot" or n:find("Tab") or n:find("Swatch") or n:find("Color") then return end
+        if n == "SearchResult" or n:find("Blocker") or n:find("Handle_") or n == "rot" or n:find("Tab") or n:find("Swatch") or n:find("Color") then return end
         if btn.Parent and btn.Parent.Name:find("TabContainer") then return end
         -- Skip tiny toggle pills / pure color swatches (no text, tiny width or square)
         if btn.Text == "" and (btn.Size.X.Offset > 0 and btn.Size.X.Offset <= 20) then return end
@@ -9705,6 +9721,20 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     })
     ssFade.Parent = SearchStroke
 
+    table.insert(Window.RegisteredCustom, {
+        RefreshTheme = function(theme)
+            if SearchStroke and SearchStroke.Parent then
+                SearchStroke.Color = GetBrightAccent(theme)
+            end
+            if SearchConnector and SearchConnector.Parent then
+                SearchConnector.BackgroundColor3 = GetThemedDarkColor(theme)
+            end
+            if SearchDividerLine and SearchDividerLine.Parent then
+                SearchDividerLine.ImageColor3 = (theme and theme.Divider) or Color3.fromRGB(65, 70, 88)
+            end
+        end
+    })
+
     local SearchIcon = Instance.new("ImageLabel")
     SearchIcon.Name = "SearchIcon"
     SearchIcon.Size = UDim2.new(0, 14, 0, 14)
@@ -9760,7 +9790,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     local SearchResultsOverlay = Instance.new("Frame")
     SearchResultsOverlay.Name = "SearchResultsOverlay"
     SearchResultsOverlay.Size = UDim2.new(0, 175, 0, 0)
-    SearchResultsOverlay.Position = UDim2.new(0, 12, 0, 34)
+    SearchResultsOverlay.Position = UDim2.new(0, 12, 0, 28)
     SearchResultsOverlay.BackgroundColor3 = Window.CurrentTheme.CardBG
     SearchResultsOverlay.BackgroundTransparency = 1
     SearchResultsOverlay.BorderSizePixel = 0
@@ -9776,8 +9806,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     -- Solid bridge frame + section-style divider covering the seam between SearchBarContainer and SearchResultsOverlay
     SearchConnector = Instance.new("Frame")
     SearchConnector.Name = "SearchConnector"
-    SearchConnector.Size = UDim2.new(0, 175, 0, 8)
-    SearchConnector.Position = UDim2.new(0, 12, 0, 30)
+    SearchConnector.Size = UDim2.new(0, 175, 0, 6)
+    SearchConnector.Position = UDim2.new(0, 12, 0, 25)
     SearchConnector.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme)
     SearchConnector.BackgroundTransparency = 0
     SearchConnector.BorderSizePixel = 0
@@ -9847,8 +9877,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             SearchResultsOverlay.Visible = false
             if SearchConnector then SearchConnector.Visible = false end
             SearchResultsOverlay.Size = UDim2.new(0, barW, 0, 0)
-            SearchResultsOverlay.Position = UDim2.new(0, 12, 0, 34)
-            ApplyCornerRadii(SearchCorner, 13, 13, 13, 13)
+            SearchResultsOverlay.Position = UDim2.new(0, 12, 0, 28)
+            ApplyCornerRadii(SearchCorner, 11, 11, 11, 11)
             for _, item in ipairs(Window.SearchableItems) do
                 if item.Instance and item.Instance.Parent then
                     item.Instance.Visible = true
@@ -9858,11 +9888,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         end
 
         ClearSearchBtn.Visible = true
-        ApplyCornerRadii(SearchCorner, 13, 13, 0, 0)
+        ApplyCornerRadii(SearchCorner, 11, 11, 0, 0)
         ApplyCornerRadii(ResultsCorner, 0, 0, 12, 12)
         if SearchConnector then
-            SearchConnector.Size = UDim2.new(0, barW, 0, 8)
-            SearchConnector.Position = UDim2.new(0, 12, 0, 30)
+            SearchConnector.Size = UDim2.new(0, barW, 0, 6)
+            SearchConnector.Position = UDim2.new(0, 12, 0, 25)
             SearchConnector.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme)
             if SearchDividerLine then
                 SearchDividerLine.ImageColor3 = Window.CurrentTheme.Divider or Color3.fromRGB(65, 70, 88)
@@ -9895,20 +9925,37 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         end
 
         if #matches == 0 then
+            local emptyFrame = Instance.new("Frame")
+            emptyFrame.Name = "SearchEmptyFrame"
+            emptyFrame.Size = UDim2.new(1, 0, 0, 32)
+            emptyFrame.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme)
+            emptyFrame.BackgroundTransparency = 0
+            emptyFrame.BorderSizePixel = 0
+            emptyFrame.ZIndex = 52
+            emptyFrame.Parent = ResultsScroll
+            local efCorner = Instance.new("UICorner")
+            ApplyCornerRadii(efCorner, 0, 0, 12, 12)
+            efCorner.Parent = emptyFrame
+
             local emptyLabel = Instance.new("TextLabel")
-            emptyLabel.Size = UDim2.new(1, 0, 0, 28)
+            emptyLabel.Size = UDim2.new(1, 0, 1, 0)
             emptyLabel.BackgroundTransparency = 1
             emptyLabel.FontFace = FontFingerPaintRegular
             emptyLabel.Text = "No results found"
             emptyLabel.TextColor3 = Window.CurrentTheme.SubText
-            emptyLabel.TextSize = 13
-            emptyLabel.ZIndex = 52
-            emptyLabel.Parent = ResultsScroll
+            emptyLabel.TextSize = 11
+            emptyLabel.ZIndex = 53
+            emptyLabel.Parent = emptyFrame
 
+            local wasHidden = not SearchResultsOverlay.Visible
             SearchResultsOverlay.Visible = true
-            SearchResultsOverlay.Position = UDim2.new(0, 12, 0, 34)
-            TweenService:Create(SearchResultsOverlay, TweenInfo.new(0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-                Size = UDim2.new(0, barW, 0, 32)
+            if wasHidden then
+                SearchResultsOverlay.Position = UDim2.new(0, 12, 0, 22)
+                SearchResultsOverlay.Size = UDim2.new(0, barW, 0, 0)
+            end
+            TweenService:Create(SearchResultsOverlay, TweenInfo.new(0.26, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+                Size = UDim2.new(0, barW, 0, 32),
+                Position = UDim2.new(0, 12, 0, 28)
             }):Play()
             return
         end
@@ -9982,10 +10029,10 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             rowBtn.MouseEnter:Connect(function()
                 local t = Window.CurrentTheme
                 local acc = (t and t.ButtonBG) or Color3.fromRGB(110, 150, 255)
-                TweenService:Create(rowBtn, TweenInfo.new(0.14), {BackgroundColor3 = GetThemedDarkColor(t):Lerp(acc, 0.14)}):Play()
+                TweenService:Create(rowBtn, TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {BackgroundColor3 = GetThemedDarkColor(t):Lerp(acc, 0.14)}):Play()
             end)
             rowBtn.MouseLeave:Connect(function()
-                TweenService:Create(rowBtn, TweenInfo.new(0.14), {BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme)}):Play()
+                TweenService:Create(rowBtn, TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme)}):Play()
             end)
 
             rowBtn.MouseButton1Click:Connect(function()
@@ -10007,7 +10054,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 SearchResultsOverlay.Visible = false
                 if SearchConnector then SearchConnector.Visible = false end
                 SearchResultsOverlay.Size = UDim2.new(0, barW, 0, 0)
-                ApplyCornerRadii(SearchCorner, 13, 13, 13, 13)
+                ApplyCornerRadii(SearchCorner, 11, 11, 11, 11)
                 for _, it in ipairs(Window.SearchableItems) do
                     if it.Instance and it.Instance.Parent then
                         it.Instance.Visible = true
@@ -10116,11 +10163,16 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             end)
         end
 
-        local targetHeight = (maxToShow * 30) + 4
+        local targetHeight = (maxToShow * 26) + 4
+        local wasHidden = not SearchResultsOverlay.Visible
         SearchResultsOverlay.Visible = true
-        SearchResultsOverlay.Position = UDim2.new(0, 12, 0, 34)
-        TweenService:Create(SearchResultsOverlay, TweenInfo.new(0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-            Size = UDim2.new(0, barW, 0, targetHeight)
+        if wasHidden then
+            SearchResultsOverlay.Position = UDim2.new(0, 12, 0, 22)
+            SearchResultsOverlay.Size = UDim2.new(0, barW, 0, 0)
+        end
+        TweenService:Create(SearchResultsOverlay, TweenInfo.new(0.26, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+            Size = UDim2.new(0, barW, 0, targetHeight),
+            Position = UDim2.new(0, 12, 0, 28)
         }):Play()
     end
 
@@ -10179,7 +10231,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     CloseBtn.Parent = CloseBtnFrame
 
     local CloseIcon = Instance.new("ImageLabel")
-    CloseIcon.Size = UDim2.new(0, 17, 0, 17)
+    CloseIcon.Size = UDim2.new(0, 20, 0, 20)
     CloseIcon.AnchorPoint = Vector2.new(0.5, 0.5)
     CloseIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
     CloseIcon.BackgroundTransparency = 1
@@ -11044,6 +11096,19 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 local targetY = newTab.HasSubTabs and 34 or 0
                 newTab.ContentFrame.Position = UDim2.new(0, 0, 0, targetY + 10)
                 newTab.ContentFrame.Visible = true
+                if newTab.EnsureSubTabVisible then
+                    newTab.EnsureSubTabVisible()
+                end
+                task.defer(function()
+                    if newTab.ContentFrame and newTab.ContentFrame.Visible then
+                        if newTab.UpdateCanvasSize then
+                            newTab:UpdateCanvasSize()
+                        end
+                        if newTab.UpdateSubTabIndicator then
+                            newTab.UpdateSubTabIndicator(false)
+                        end
+                    end
+                end)
                 TweenService:Create(newTab.ContentFrame, TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
                     Position = UDim2.new(0, 0, 0, targetY)
                 }):Play()
@@ -11663,17 +11728,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
             local ActionBtn = Window:CreateMDButton(CardFrame, UDim2.new(0, btnW, 0, 26), UDim2.new(1, -(btnW + 10), 0.5, -13), (btnOpts and btnOpts.ButtonText) or "Execute", ExecuteAction, true, btnOpts and (btnOpts.Icon or btnOpts.icon))
             if ActionBtn and ActionBtn.Frame then
-                local ac = ActionBtn.Frame:FindFirstChildOfClass("UICorner")
-                if ac then ac.CornerRadius = UDim.new(0, 7) end
-                local accent = Window.CurrentTheme.ButtonBG or Color3.fromRGB(110, 150, 255)
                 ActionBtn.Frame.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme)
                 ActionBtn.Frame.BackgroundTransparency = 0.05
-                local as = Instance.new("UIStroke")
-                as.Thickness = 1
-                as.Color = GetBrightAccent(Window.CurrentTheme)
-                as.Transparency = 0.25
-                as.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-                as.Parent = ActionBtn.Frame
             end
 
             TrackConn(CardFrame.MouseEnter:Connect(function()
@@ -17528,8 +17584,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             addBtn.LayoutOrder = 0
             addBtn.ZIndex = 8
             addBtn.Parent = imgListHost
-            local abC = Instance.new("UICorner"); abC.CornerRadius = UDim.new(0, 7); abC.Parent = addBtn
-            local abS = Instance.new("UIStroke"); abS.Thickness = 1; abS.Color = brightAcc; abS.Transparency = 0.25; abS.Parent = addBtn
+            StyleStandaloneButton(addBtn, theme)
             addBtn.MouseButton1Click:Connect(function() PlayClickSFX(); OpenNewImageModal() end)
 
             if #Window.CustomImages == 0 then
