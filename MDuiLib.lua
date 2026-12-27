@@ -12081,10 +12081,31 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
             local CardStroke = Instance.new("UIStroke")
             CardStroke.Thickness = 1
-            CardStroke.Color = Window.CurrentTheme.Divider or Color3.fromRGB(65, 70, 88)
-            CardStroke.Transparency = (isInside and Window.SectionsTransparent) and 1 or 0.72
+            CardStroke.Color = Color3.new(1, 1, 1)
+            CardStroke.Transparency = (isInside and Window.SectionsTransparent) and 1 or 0.45
             CardStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
             CardStroke.Parent = CardFrame
+
+            local CardStrokeGrad = Instance.new("UIGradient")
+            CardStrokeGrad.Name = "MDCardAccentGrad"
+            CardStrokeGrad.Rotation = 135
+            local function ApplyCardStrokeTheme(t)
+                local acc = (t and t.ButtonBG) or Color3.fromRGB(110, 150, 255)
+                local bright = GetBrightAccent(t)
+                local div = (t and t.Divider) or Color3.fromRGB(65, 70, 88)
+                CardStrokeGrad.Color = ColorSequence.new({
+                    ColorSequenceKeypoint.new(0.0, bright),
+                    ColorSequenceKeypoint.new(0.5, acc),
+                    ColorSequenceKeypoint.new(1.0, div),
+                })
+                CardStrokeGrad.Transparency = NumberSequence.new({
+                    NumberSequenceKeypoint.new(0.0, 0.05),
+                    NumberSequenceKeypoint.new(0.55, 0.35),
+                    NumberSequenceKeypoint.new(1.0, 0.72),
+                })
+            end
+            ApplyCardStrokeTheme(Window.CurrentTheme)
+            CardStrokeGrad.Parent = CardStroke
 
             local btnW = (btnOpts and btnOpts.ButtonWidth) or 88
             local textRightPad = btnW + 26
@@ -12147,7 +12168,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                     TweenService:Create(CardFrame, TweenInfo.new(0.18), {
                         BackgroundTransparency = math.max(0, (Window.ElementsTransparency or 0.33) - 0.10)
                     }):Play()
-                    TweenService:Create(CardStroke, TweenInfo.new(0.18), { Transparency = 0.45 }):Play()
+                    TweenService:Create(CardStroke, TweenInfo.new(0.18), { Transparency = 0.15 }):Play()
                 end
             end))
             TrackConn(CardFrame.MouseLeave:Connect(function()
@@ -12155,7 +12176,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                     TweenService:Create(CardFrame, TweenInfo.new(0.18), {
                         BackgroundTransparency = Window.ElementsTransparency or 0.33
                     }):Play()
-                    TweenService:Create(CardStroke, TweenInfo.new(0.18), { Transparency = 0.72 }):Play()
+                    TweenService:Create(CardStroke, TweenInfo.new(0.18), { Transparency = 0.45 }):Play()
                 end
             end))
 
@@ -12196,6 +12217,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                     CardFrame.BackgroundTransparency = (isInside and Window.SectionsTransparent) and 1 or (Window.ElementsTransparency or 0.33)
                     TitleLabel.TextColor3 = theme.Text
                     DescLabel.TextColor3 = theme.SubText
+                    ApplyCardStrokeTheme(theme)
                 end
             }
 
