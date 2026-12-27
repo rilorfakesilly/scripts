@@ -8878,6 +8878,14 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 toggleData.PreviewButton.Position = eyePos
                 rightPadding = rightPadding + 28
             end
+            if toggleData.InfoButton then
+                local xOff = 60
+                if toggleData.Keybind then xOff = xOff + 39 end
+                if toggleData.PreviewButton then xOff = xOff + 28 end
+                local infoPos = isConnectedSlider and UDim2.new(1, -(xOff + 20), 0, 12) or UDim2.new(1, -(xOff + 20), 0.5, -10)
+                toggleData.InfoButton.Position = infoPos
+                rightPadding = rightPadding + 26
+            end
             TitleText.Size = UDim2.new(1, -rightPadding, 1, 0)
         end
 
@@ -9104,6 +9112,192 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             end))
             return self
         end
+        toggleData.WithInfo = function(self, infoText)
+            if not CardFrame or not infoText or infoText == "" then return self end
+            local infoStr = tostring(infoText)
+
+            if self.InfoButton then
+                self._InfoText = infoStr
+                return self
+            end
+
+            local theme = Window.CurrentTheme or Library.ThemePresets.Dark
+            local bright = GetBrightAccent(theme)
+
+            local infoBtn = Instance.new("TextButton")
+            infoBtn.Name = "InfoBtn"
+            infoBtn.Size = UDim2.new(0, 20, 0, 20)
+            infoBtn.BackgroundColor3 = GetThemedDarkColor(theme)
+            infoBtn.BackgroundTransparency = 0.08
+            infoBtn.BorderSizePixel = 0
+            infoBtn.FontFace = FontFingerPaintBold
+            infoBtn.Text = "i"
+            infoBtn.TextColor3 = bright
+            infoBtn.TextSize = 11
+            infoBtn.AutoButtonColor = false
+            infoBtn.ZIndex = 16
+            infoBtn.Parent = CardFrame
+
+            local ibCorner = Instance.new("UICorner")
+            ibCorner.CornerRadius = UDim.new(1, 0)
+            ibCorner.Parent = infoBtn
+
+            local ibStroke = Instance.new("UIStroke")
+            ibStroke.Thickness = 1
+            ibStroke.Color = bright
+            ibStroke.Transparency = 0.4
+            ibStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            ibStroke.Parent = infoBtn
+
+            self.InfoButton = infoBtn
+            self._InfoText = infoStr
+            self._InfoStroke = ibStroke
+            UpdateLayoutBadges()
+
+            local function getPopover()
+                if Window._InfoPopover and Window._InfoPopover.Parent then
+                    return Window._InfoPopover, Window._InfoPopoverText, Window._InfoPopoverStroke
+                end
+                local pop = Instance.new("Frame")
+                pop.Name = "MDInfoPopover"
+                pop.Size = UDim2.new(0, 220, 0, 32)
+                pop.BackgroundColor3 = (Window.CurrentTheme and Window.CurrentTheme.MainBG) or Color3.fromRGB(24, 26, 34)
+                pop.BackgroundTransparency = 0.04
+                pop.BorderSizePixel = 0
+                pop.Visible = false
+                pop.ZIndex = 10050
+                pop.Parent = ScriptUi
+
+                local pCor = Instance.new("UICorner")
+                pCor.CornerRadius = UDim.new(0, 9)
+                pCor.Parent = pop
+
+                local pStr = Instance.new("UIStroke")
+                pStr.Thickness = 1
+                pStr.Color = GetBrightAccent(Window.CurrentTheme)
+                pStr.Transparency = 0.28
+                pStr.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+                pStr.Parent = pop
+
+                local pPad = Instance.new("UIPadding")
+                pPad.PaddingLeft = UDim.new(0, 10)
+                pPad.PaddingRight = UDim.new(0, 10)
+                pPad.PaddingTop = UDim.new(0, 6)
+                pPad.PaddingBottom = UDim.new(0, 6)
+                pPad.Parent = pop
+
+                local pTxt = Instance.new("TextLabel")
+                pTxt.Name = "InfoText"
+                pTxt.Size = UDim2.new(1, 0, 1, 0)
+                pTxt.BackgroundTransparency = 1
+                pTxt.FontFace = FontRegular
+                pTxt.Text = ""
+                pTxt.TextColor3 = (Window.CurrentTheme and Window.CurrentTheme.Text) or Color3.fromRGB(240, 240, 245)
+                pTxt.TextSize = 11
+                pTxt.TextWrapped = true
+                pTxt.TextXAlignment = Enum.TextXAlignment.Left
+                pTxt.TextYAlignment = Enum.TextYAlignment.Center
+                pTxt.ZIndex = 10051
+                pTxt.Parent = pop
+
+                AddUIShadow(pop, 16, 0.5)
+
+                Window._InfoPopover = pop
+                Window._InfoPopoverText = pTxt
+                Window._InfoPopoverStroke = pStr
+
+                TrackConn(UserInputService.InputBegan:Connect(function(input)
+                    if not pop.Visible then return end
+                    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                        local m = UserInputService:GetMouseLocation()
+                        local inset = GuiService:GetGuiInset()
+                        local mx, my = m.X, m.Y - inset.Y
+                        local pp, ps = pop.AbsolutePosition, pop.AbsoluteSize
+                        local inPop = mx >= pp.X and mx <= pp.X + ps.X and my >= pp.Y and my <= pp.Y + ps.Y
+                        local act = Window._ActiveInfoBtn
+                        local inBtn = false
+                        if act and act.Parent then
+                            local bp, bs = act.AbsolutePosition, act.AbsoluteSize
+                            inBtn = mx >= bp.X and mx <= bp.X + bs.X and my >= bp.Y and my <= bp.Y + bs.Y
+                        end
+                        if not inPop and not inBtn then
+                            pop.Visible = false
+                            Window._ActiveInfoBtn = nil
+                        end
+                    elseif input.KeyCode == Enum.KeyCode.Escape then
+                        pop.Visible = false
+                        Window._ActiveInfoBtn = nil
+                    end
+                end))
+
+                return pop, pTxt, pStr
+            end
+
+            TrackConn(infoBtn.MouseEnter:Connect(function()
+                PlayHoverSFX()
+                local t = Window.CurrentTheme or theme
+                TweenService:Create(ibStroke, TweenInfo.new(0.14), { Transparency = 0.05 }):Play()
+                TweenService:Create(infoBtn, TweenInfo.new(0.14), { BackgroundColor3 = GetThemedDarkColor(t):Lerp(t.ButtonBG or bright, 0.16) }):Play()
+            end))
+            TrackConn(infoBtn.MouseLeave:Connect(function()
+                local t = Window.CurrentTheme or theme
+                TweenService:Create(ibStroke, TweenInfo.new(0.14), { Transparency = 0.4 }):Play()
+                TweenService:Create(infoBtn, TweenInfo.new(0.14), { BackgroundColor3 = GetThemedDarkColor(t) }):Play()
+            end))
+
+            TrackConn(infoBtn.MouseButton1Click:Connect(function()
+                PlayClickSFX()
+                local pop, pTxt, pStr = getPopover()
+                if Window._ActiveInfoBtn == infoBtn and pop.Visible then
+                    pop.Visible = false
+                    Window._ActiveInfoBtn = nil
+                    return
+                end
+                local t = Window.CurrentTheme or theme
+                local br = GetBrightAccent(t)
+                local txt = self._InfoText or infoStr
+                pTxt.Text = txt
+                pTxt.TextColor3 = (t and t.Text) or Color3.fromRGB(240, 240, 245)
+                pop.BackgroundColor3 = (t and t.MainBG) or Color3.fromRGB(24, 26, 34)
+                pStr.Color = br
+
+                local TextService = game:GetService("TextService")
+                local bounds = TextService:GetTextSize(txt, 11, Enum.Font.Montserrat, Vector2.new(230, 200))
+                local pw = math.clamp(bounds.X + 24, 96, 250)
+                local ph = math.clamp(bounds.Y + 14, 28, 180)
+                pop.Size = UDim2.new(0, pw, 0, ph)
+
+                local vp = (workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize) or Vector2.new(1920, 1080)
+                local bp, bs = infoBtn.AbsolutePosition, infoBtn.AbsoluteSize
+                local px = math.clamp(bp.X + bs.X - pw, 8, math.max(8, vp.X - pw - 8))
+                local py = bp.Y + bs.Y + 6
+                if py + ph > vp.Y - 8 then
+                    py = math.max(8, bp.Y - ph - 6)
+                end
+                pop.Position = UDim2.new(0, px, 0, py)
+                pop.Visible = true
+                Window._ActiveInfoBtn = infoBtn
+            end))
+
+            Window.RegisteredCustom = Window.RegisteredCustom or {}
+            table.insert(Window.RegisteredCustom, {
+                RefreshTheme = function(t)
+                    if infoBtn and infoBtn.Parent then
+                        local br = GetBrightAccent(t)
+                        infoBtn.BackgroundColor3 = GetThemedDarkColor(t)
+                        infoBtn.TextColor3 = br
+                        ibStroke.Color = br
+                    end
+                    if Window._InfoPopover and Window._InfoPopover.Parent then
+                        Window._InfoPopover.BackgroundColor3 = (t and t.MainBG) or Color3.fromRGB(24, 26, 34)
+                        if Window._InfoPopoverText then Window._InfoPopoverText.TextColor3 = (t and t.Text) or Color3.fromRGB(240, 240, 245) end
+                        if Window._InfoPopoverStroke then Window._InfoPopoverStroke.Color = GetBrightAccent(t) end
+                    end
+                end
+            })
+
+            return self
+        end
         toggleData.WithSaveKey = function(self, key)
             if key and key ~= "" then
                 Window.RegisteredToggles[key] = self
@@ -9134,6 +9328,10 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         end
 
         if type(keybindConfig) == "table" then
+            local infoProp = keybindConfig.Info or keybindConfig.info
+            if infoProp and infoProp ~= "" then
+                toggleData:WithInfo(infoProp)
+            end
             local ttProp = keybindConfig.Tooltip or keybindConfig.tooltip
             if ttProp and ttProp ~= "" then
                 toggleData:WithTooltip(ttProp)
