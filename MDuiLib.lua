@@ -4032,12 +4032,22 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         end
 
         local function UpdateVisuals()
+            local acc = Window.CurrentTheme.ButtonBG or Color3.fromRGB(110, 150, 255)
+            local ah, as, av = acc:ToHSV()
+            local brightAcc = Color3.fromHSV(ah, math.clamp(as * 1.35 + 0.15, 0, 1), math.clamp(av * 1.15 + 0.20, 0, 1))
+            local onAcc = GetOnAccent(brightAcc)
             for name, tile in pairs(itemTiles) do
                 local isSel = selectedMap[name] == true
-                tile.Stroke.Color = isSel and Window.CurrentTheme.ButtonBG or (Window.CurrentTheme.Divider or Color3.fromRGB(60, 65, 80))
-                tile.Stroke.Transparency = isSel and 0.1 or 0.7
-                tile.Stroke.Thickness = isSel and 2 or 1
+                tile.Stroke.Color = isSel and brightAcc or (Window.CurrentTheme.Divider or Color3.fromRGB(60, 65, 80))
+                tile.Stroke.Transparency = isSel and 0.05 or 0.72
+                tile.Stroke.Thickness = isSel and 1.5 or 1
+                if tile.Img then
+                    tile.Img.ImageTransparency = isSel and 0 or 0.22
+                end
                 tile.CheckBadge.Visible = isSel
+                tile.CheckBadge.BackgroundColor3 = brightAcc
+                local ci = tile.CheckBadge:FindFirstChildOfClass("ImageLabel")
+                if ci then ci.ImageColor3 = onAcc end
                 tile.NameLabel.TextColor3 = isSel and Color3.fromRGB(255, 255, 255) or Window.CurrentTheme.SubText
                 tile.NameLabel.FontFace = isSel and Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal) or FontFingerPaintRegular
             end
@@ -4098,11 +4108,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 imgCorner.CornerRadius = UDim.new(0, 8)
                 imgCorner.Parent = Img
 
-                -- Separate overlay frame for bottom gradient fade
+                -- Separate overlay frame for softer bottom gradient scrim
                 local GradOverlay = Instance.new("Frame")
                 GradOverlay.Name = "GradientOverlay"
-                GradOverlay.Size = UDim2.new(1, 0, 0, 36)
-                GradOverlay.Position = UDim2.new(0, 0, 1, -36)
+                GradOverlay.Size = UDim2.new(1, 0, 0, 44)
+                GradOverlay.Position = UDim2.new(0, 0, 1, -44)
                 GradOverlay.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
                 GradOverlay.BackgroundTransparency = 0
                 GradOverlay.BorderSizePixel = 0
@@ -4120,8 +4130,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 })
                 Grad.Transparency = NumberSequence.new({
                     NumberSequenceKeypoint.new(0, 1),
-                    NumberSequenceKeypoint.new(0.3, 0.7),
-                    NumberSequenceKeypoint.new(1, 0.2)
+                    NumberSequenceKeypoint.new(0.45, 0.55),
+                    NumberSequenceKeypoint.new(1, 0.15)
                 })
                 Grad.Rotation = 90
                 Grad.Parent = GradOverlay
@@ -4164,15 +4174,29 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 checkIcon.ZIndex = 17
                 checkIcon.Parent = CheckBadge
 
-                -- Hover scale effect
+                -- Hover lift & non-spring press effect
                 local scaleObj = Instance.new("UIScale")
                 scaleObj.Scale = 1
                 scaleObj.Parent = Tile
                 Tile.MouseEnter:Connect(function()
-                    TweenService:Create(scaleObj, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Scale = 1.03}):Play()
+                    TweenService:Create(scaleObj, TweenInfo.new(0.14, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Scale = 1.02}):Play()
+                    if not selectedMap[itName] then
+                        TweenService:Create(tStroke, TweenInfo.new(0.14), {Transparency = 0.35}):Play()
+                        TweenService:Create(Img, TweenInfo.new(0.14), {ImageTransparency = 0.08}):Play()
+                    end
                 end)
                 Tile.MouseLeave:Connect(function()
-                    TweenService:Create(scaleObj, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Scale = 1}):Play()
+                    TweenService:Create(scaleObj, TweenInfo.new(0.14, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Scale = 1}):Play()
+                    if not selectedMap[itName] then
+                        TweenService:Create(tStroke, TweenInfo.new(0.14), {Transparency = 0.72}):Play()
+                        TweenService:Create(Img, TweenInfo.new(0.14), {ImageTransparency = 0.22}):Play()
+                    end
+                end)
+                Tile.MouseButton1Down:Connect(function()
+                    TweenService:Create(scaleObj, TweenInfo.new(0.08, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Scale = 0.97}):Play()
+                end)
+                Tile.MouseButton1Up:Connect(function()
+                    TweenService:Create(scaleObj, TweenInfo.new(0.12, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Scale = 1.02}):Play()
                 end)
 
                 itemTiles[itName] = {
@@ -5841,6 +5865,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         local bright = GetBrightAccent(theme)
         local accent = (theme and theme.ButtonBG) or Color3.fromRGB(110, 150, 255)
         local dark = GetThemedDarkColor(theme)
+        btn.BackgroundColor3 = dark
+        btn.BackgroundTransparency = 0.05
         if btn.Text ~= "" then
             btn.TextColor3 = bright
         end
@@ -5915,10 +5941,12 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 end
             end))
             TrackConn(btn.MouseLeave:Connect(function()
+                local t = Window.CurrentTheme or theme
+                local d = GetThemedDarkColor(t)
                 TweenService:Create(btnScale, TweenInfo.new(0.14, qt, Enum.EasingDirection.Out), { Scale = 1 }):Play()
                 TweenService:Create(btn, TweenInfo.new(0.16, qt, Enum.EasingDirection.Out), {
-                    BackgroundColor3 = baseBg,
-                    BackgroundTransparency = baseTrans
+                    BackgroundColor3 = d,
+                    BackgroundTransparency = 0.05
                 }):Play()
                 if st and st.Parent then
                     TweenService:Create(st, TweenInfo.new(0.16, qt, Enum.EasingDirection.Out), { Transparency = 0.25 }):Play()
@@ -9634,22 +9662,48 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         local topW = TopFrame.AbsoluteSize.X
         if topW <= 0 then return end
         local barW = math.clamp(math.floor(topW * 0.25), 140, 210)
-        SearchBarContainer.Size = UDim2.new(0, barW, 0, 26)
-        SearchBarContainer.Position = UDim2.new(0, 12, 0.5, -13)
+        SearchBarContainer.Size = UDim2.new(0, barW, 0, 22)
+        SearchBarContainer.Position = UDim2.new(0, 12, 0.5, -11)
         if SearchResultsOverlay then
             SearchResultsOverlay.Size = UDim2.new(0, barW, 0, SearchResultsOverlay.Size.Y.Offset)
-            SearchResultsOverlay.Position = UDim2.new(0, 12, 0, 34)
+            SearchResultsOverlay.Position = UDim2.new(0, 12, 0, 28)
         end
         if SearchConnector then
-            SearchConnector.Size = UDim2.new(0, barW, 0, 8)
-            SearchConnector.Position = UDim2.new(0, 12, 0, 30)
+            SearchConnector.Size = UDim2.new(0, barW, 0, 6)
+            SearchConnector.Position = UDim2.new(0, 12, 0, 25)
         end
     end
     TrackConn(TopFrame:GetPropertyChangedSignal("AbsoluteSize"):Connect(UpdateSearchBarWidth))
 
     local SearchCorner = Instance.new("UICorner")
-    ApplyCornerRadii(SearchCorner, 13, 13, 13, 13)
+    ApplyCornerRadii(SearchCorner, 11, 11, 11, 11)
     SearchCorner.Parent = SearchBarContainer
+
+    -- Subtle glass sheen + top-edge accent fade stroke on search bar
+    local searchGrad = Instance.new("UIGradient")
+    searchGrad.Name = "MDGlassGrad"
+    searchGrad.Rotation = 90
+    searchGrad.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0.0, Color3.fromRGB(255, 255, 255)),
+        ColorSequenceKeypoint.new(1.0, Color3.fromRGB(190, 195, 208)),
+    })
+    searchGrad.Parent = SearchBarContainer
+
+    local SearchStroke = Instance.new("UIStroke")
+    SearchStroke.Thickness = 1
+    SearchStroke.Color = GetBrightAccent(Window.CurrentTheme)
+    SearchStroke.Transparency = 0.58
+    SearchStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    SearchStroke.Parent = SearchBarContainer
+    local ssFade = Instance.new("UIGradient")
+    ssFade.Name = "MDStrokeFade"
+    ssFade.Rotation = 90
+    ssFade.Transparency = NumberSequence.new({
+        NumberSequenceKeypoint.new(0.0, 0.0),
+        NumberSequenceKeypoint.new(0.6, 0.35),
+        NumberSequenceKeypoint.new(1.0, 0.65),
+    })
+    ssFade.Parent = SearchStroke
 
     local SearchIcon = Instance.new("ImageLabel")
     SearchIcon.Name = "SearchIcon"
@@ -9676,6 +9730,14 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     SearchInput.ClearTextOnFocus = false
     SearchInput.ZIndex = 7
     SearchInput.Parent = SearchBarContainer
+
+    TrackConn(SearchInput.Focused:Connect(function()
+        SearchStroke.Color = GetBrightAccent(Window.CurrentTheme)
+        TweenService:Create(SearchStroke, TweenInfo.new(0.14), {Transparency = 0.15}):Play()
+    end))
+    TrackConn(SearchInput.FocusLost:Connect(function()
+        TweenService:Create(SearchStroke, TweenInfo.new(0.14), {Transparency = (SearchInput.Text ~= "") and 0.25 or 0.58}):Play()
+    end))
 
     local _xIconId = Library:GetIcon("x") or "116396312853810"
     local ClearSearchBtn = Instance.new("ImageButton")
@@ -9856,7 +9918,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             local item = matches[i]
             local rowBtn = Instance.new("TextButton")
             rowBtn.Name = "SearchResult"
-            rowBtn.Size = UDim2.new(1, 0, 0, 30)
+            rowBtn.Size = UDim2.new(1, 0, 0, 26)
             rowBtn.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme)
             rowBtn.BackgroundTransparency = 0
             rowBtn.Text = ""
@@ -9875,19 +9937,6 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             end
             rowCorner.Parent = rowBtn
 
-            local titleLbl = Instance.new("TextLabel")
-            titleLbl.Size = UDim2.new(1, -12, 0, 15)
-            titleLbl.Position = UDim2.new(0, 8, 0, 1)
-            titleLbl.BackgroundTransparency = 1
-            titleLbl.FontFace = FontFingerPaintBold
-            titleLbl.Text = item.Name
-            titleLbl.TextColor3 = Window.CurrentTheme.Text
-            titleLbl.TextSize = 13
-            titleLbl.TextXAlignment = Enum.TextXAlignment.Left
-            titleLbl.TextTruncate = Enum.TextTruncate.AtEnd
-            titleLbl.ZIndex = 53
-            titleLbl.Parent = rowBtn
-
             local subTabName = nil
             if item.Instance and item.Instance.Parent then
                 local current = item.Instance.Parent
@@ -9900,24 +9949,43 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 end
             end
 
-            local subLbl = Instance.new("TextLabel")
-            subLbl.Size = UDim2.new(1, -12, 0, 12)
-            subLbl.Position = UDim2.new(0, 8, 0, 15)
-            subLbl.BackgroundTransparency = 1
-            subLbl.FontFace = FontFingerPaintRegular
-            subLbl.Text = subTabName and (item.TabName .. " > " .. subTabName) or item.TabName
-            subLbl.TextColor3 = Window.CurrentTheme.SubText
-            subLbl.TextSize = 10
-            subLbl.TextXAlignment = Enum.TextXAlignment.Left
-            subLbl.TextTruncate = Enum.TextTruncate.AtEnd
-            subLbl.ZIndex = 53
-            subLbl.Parent = rowBtn
+            local badgeText = subTabName and subTabName or item.TabName
+            local tabBadge = Instance.new("TextLabel")
+            tabBadge.Size = UDim2.new(0, 62, 0, 16)
+            tabBadge.AnchorPoint = Vector2.new(1, 0.5)
+            tabBadge.Position = UDim2.new(1, -6, 0.5, 0)
+            tabBadge.BackgroundColor3 = Window.CurrentTheme.Divider or Color3.fromRGB(60, 65, 80)
+            tabBadge.BackgroundTransparency = 0.65
+            tabBadge.FontFace = FontFingerPaintRegular
+            tabBadge.Text = badgeText
+            tabBadge.TextColor3 = Window.CurrentTheme.SubText
+            tabBadge.TextSize = 9
+            tabBadge.TextTruncate = Enum.TextTruncate.AtEnd
+            tabBadge.ZIndex = 53
+            tabBadge.Parent = rowBtn
+            local tbCor = Instance.new("UICorner"); tbCor.CornerRadius = UDim.new(0, 5); tbCor.Parent = tabBadge
+
+            local titleLbl = Instance.new("TextLabel")
+            titleLbl.Size = UDim2.new(1, -78, 1, 0)
+            titleLbl.Position = UDim2.new(0, 9, 0, 0)
+            titleLbl.BackgroundTransparency = 1
+            titleLbl.FontFace = FontFingerPaintBold
+            titleLbl.Text = item.Name
+            titleLbl.TextColor3 = Window.CurrentTheme.Text
+            titleLbl.TextSize = 11
+            titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+            titleLbl.TextYAlignment = Enum.TextYAlignment.Center
+            titleLbl.TextTruncate = Enum.TextTruncate.AtEnd
+            titleLbl.ZIndex = 53
+            titleLbl.Parent = rowBtn
 
             rowBtn.MouseEnter:Connect(function()
-                TweenService:Create(rowBtn, TweenInfo.new(0.15), {BackgroundTransparency = 0.2}):Play()
+                local t = Window.CurrentTheme
+                local acc = (t and t.ButtonBG) or Color3.fromRGB(110, 150, 255)
+                TweenService:Create(rowBtn, TweenInfo.new(0.14), {BackgroundColor3 = GetThemedDarkColor(t):Lerp(acc, 0.14)}):Play()
             end)
             rowBtn.MouseLeave:Connect(function()
-                TweenService:Create(rowBtn, TweenInfo.new(0.15), {BackgroundTransparency = 0}):Play()
+                TweenService:Create(rowBtn, TweenInfo.new(0.14), {BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme)}):Play()
             end)
 
             rowBtn.MouseButton1Click:Connect(function()
@@ -10384,6 +10452,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     BottomScrollFade.BorderSizePixel = 0
     BottomScrollFade.ZIndex = 30
     BottomScrollFade.Parent = MainContentFrame
+    local bsfCorner = Instance.new("UICorner")
+    ApplyCornerRadii(bsfCorner, 0, 0, 0, 13)
+    bsfCorner.Parent = BottomScrollFade
     local bsfGrad = Instance.new("UIGradient")
     bsfGrad.Rotation = 90
     bsfGrad.Transparency = NumberSequence.new({
