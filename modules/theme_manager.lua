@@ -294,7 +294,8 @@ return function(Library, Window)
         end
 
         -- Buttons
-        local brightAccent = (theme.ButtonBG or Color3.fromRGB(110, 150, 255)):Lerp(WHITE, 0.30)
+        local _abH, _abS, _abV = (theme.ButtonBG or Color3.fromRGB(110, 150, 255)):ToHSV()
+        local brightAccent = Color3.fromHSV(_abH, math.clamp(_abS * 1.35 + 0.15, 0, 1), math.clamp(_abV * 1.15 + 0.20, 0, 1))
         local mutedAccent = (theme.ButtonBG or Color3.fromRGB(110, 150, 255)):Lerp(theme.SubText or WHITE, 0.35)
         for _, btn in ipairs(Window.RegisteredMDButtons or {}) do
             if btn and btn.RefreshTheme then
