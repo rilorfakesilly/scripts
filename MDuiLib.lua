@@ -5798,7 +5798,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         BtnFrame.Parent = parent
 
         local Corner = Instance.new("UICorner")
-        Corner.CornerRadius = UDim.new(0, 8)
+        Corner.CornerRadius = UDim.new(0, 12)
         Corner.Parent = BtnFrame
 
         AddUIShadow(BtnFrame, 20, 0.5)
@@ -5853,13 +5853,13 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         TrackConn(ClickBtn.MouseButton1Down:Connect(function()
             _pressActive = true
             PlayClickSFX()
-            TweenService:Create(BtnScale, TweenInfo.new(0.09, quart, Enum.EasingDirection.Out), {Scale = 0.95}):Play()
+            TweenService:Create(BtnScale, TweenInfo.new(0.09, quart, Enum.EasingDirection.Out), {Scale = 0.96}):Play()
         end))
 
         TrackConn(ClickBtn.MouseButton1Up:Connect(function()
             if not _pressActive then return end
             _pressActive = false
-            TweenService:Create(BtnScale, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = _hoverActive and 1.02 or 1.0}):Play()
+            TweenService:Create(BtnScale, TweenInfo.new(0.14, quart, Enum.EasingDirection.Out), {Scale = _hoverActive and 1.02 or 1.0}):Play()
             if onClick then pcall(onClick) end
         end))
 
@@ -7957,7 +7957,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         BtnFrame.Parent = resolvedParent
 
         local Corner = Instance.new("UICorner")
-        Corner.CornerRadius = UDim.new(0, 8)
+        Corner.CornerRadius = UDim.new(0, 12)
         Corner.Parent = BtnFrame
 
         AddUIShadow(BtnFrame, isSmall and 8 or 20, 0.45)
@@ -8003,14 +8003,14 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         TrackConn(ClickBtn.MouseButton1Down:Connect(function()
             _pressActive = true
             PlayClickSFX()
-            TweenService:Create(BtnScale, TweenInfo.new(0.09, quart, Enum.EasingDirection.Out), {Scale = 0.95}):Play()
+            TweenService:Create(BtnScale, TweenInfo.new(0.09, quart, Enum.EasingDirection.Out), {Scale = 0.96}):Play()
         end))
 
         TrackConn(ClickBtn.MouseButton1Up:Connect(function()
             if not _pressActive then return end
             _pressActive = false
             local targetScale = _hoverActive and 1.02 or 1.0
-            TweenService:Create(BtnScale, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = targetScale}):Play()
+            TweenService:Create(BtnScale, TweenInfo.new(0.14, quart, Enum.EasingDirection.Out), {Scale = targetScale}):Play()
             if onClick then
                 pcall(onClick)
             end
@@ -11282,7 +11282,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             local ActionBtn = Window:CreateMDButton(CardFrame, UDim2.new(0, btnW, 0, 26), UDim2.new(1, -(btnW + 10), 0.5, -13), (btnOpts and btnOpts.ButtonText) or "Execute", ExecuteAction, true, btnOpts and (btnOpts.Icon or btnOpts.icon))
             if ActionBtn and ActionBtn.Frame then
                 local ac = ActionBtn.Frame:FindFirstChildOfClass("UICorner")
-                if ac then ac.CornerRadius = UDim.new(0, 7) end
+                if ac then ac.CornerRadius = UDim.new(0, 12) end
                 local accent = Window.CurrentTheme.ButtonBG or Color3.fromRGB(110, 150, 255)
                 ActionBtn.Frame.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme):Lerp(accent, 0.16)
                 ActionBtn.Frame.BackgroundTransparency = 0.08
@@ -15929,13 +15929,20 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 lay.Parent = row
 
                 local btns = {}
+                local strokes = {}
                 local n = #options
                 local function repaint()
                     local cur = getCur()
+                    local ringBright = accent:Lerp(Color3.new(1, 1, 1), 0.28)
                     for opt, b in pairs(btns) do
                         local act = (opt == cur)
                         b.BackgroundColor3 = act and accent or dark
                         b.TextColor3 = act and GetOnAccent(accent) or theme.Text
+                        local st = strokes[opt]
+                        if st then
+                            st.Color = act and ringBright or div
+                            st.Transparency = act and 0.05 or 0.72
+                        end
                     end
                 end
                 for _, opt in ipairs(options) do
@@ -15947,8 +15954,13 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                     b.TextSize = 10
                     b.ZIndex = 163
                     b.Parent = row
-                    local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(0, 6); bc.Parent = b
+                    local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(0, 12); bc.Parent = b
+                    local bs = Instance.new("UIStroke")
+                    bs.Thickness = 1
+                    bs.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+                    bs.Parent = b
                     btns[opt] = b
+                    strokes[opt] = bs
                     trackF(b.MouseButton1Click:Connect(function()
                         PlayClickSFX()
                         onPick(opt)
@@ -16241,7 +16253,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             loopBtn.TextSize = 10
             loopBtn.ZIndex = 163
             loopBtn.Parent = card
-            local lbc = Instance.new("UICorner"); lbc.CornerRadius = UDim.new(0, 6); lbc.Parent = loopBtn
+            local lbc = Instance.new("UICorner"); lbc.CornerRadius = UDim.new(0, 12); lbc.Parent = loopBtn
             local function repaintLoop()
                 local on = (entry.FlipLoop ~= false)
                 loopBtn.BackgroundColor3 = on and accent or dark
@@ -16268,7 +16280,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             doneBtn.TextSize = 11
             doneBtn.ZIndex = 163
             doneBtn.Parent = card
-            local dcBtn = Instance.new("UICorner"); dcBtn.CornerRadius = UDim.new(0, 6); dcBtn.Parent = doneBtn
+            local dcBtn = Instance.new("UICorner"); dcBtn.CornerRadius = UDim.new(0, 12); dcBtn.Parent = doneBtn
 
             local framesHint = Instance.new("TextLabel")
             framesHint.Size = UDim2.new(1, -28, 0, 22)
