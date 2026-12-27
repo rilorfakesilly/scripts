@@ -15492,7 +15492,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             }
         }, 28)
 
-        -- Custom Images Manager (compact, live-updating, flipbook + 3 layer modes)
+        -- Custom Images Manager (Bespoke card list + Interactive visual canvas editor + Flipbook modal)
         -- Decor (above UI, can go past edges)
         local CustomImagesLayer = Instance.new("Frame")
         CustomImagesLayer.Name = "CustomImagesLayer"
@@ -15599,7 +15599,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         end
 
         local function ApplyEntryToImageLabel(img, entry)
-            if not img or not img.Parent or type(entry) ~= "table" then return end
+            if not img or type(entry) ~= "table" then return end
             img.Name = "CustomImg_" .. tostring(entry.Name or "Image")
             img.Image = NormalizeImageAsset(entry.ImageId)
             img.Position = UDim2.new((tonumber(entry.PosX) or 50) / 100, 0, (tonumber(entry.PosY) or 50) / 100, 0)
@@ -15638,56 +15638,53 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         end
 
         local _flipbookAnimStates = {}
+        local function StepFlipbookOnLabel(key, img, entry, dt)
+            if not entry or not entry.IsFlipbook or not img or not img.Parent then return false end
+            local cols = math.max(1, math.floor(tonumber(entry.FlipCols) or 4))
+            local rows = math.max(1, math.floor(tonumber(entry.FlipRows) or 4))
+            local maxFrames = cols * rows
+            local totalFrames = math.floor(tonumber(entry.FlipFrames) or 0)
+            if totalFrames <= 0 or totalFrames > maxFrames then totalFrames = maxFrames end
+            local fps = math.clamp(tonumber(entry.FlipFPS) or 12, 1, 60)
+            local loop = (entry.FlipLoop ~= false)
+
+            local st = _flipbookAnimStates[key]
+            if not st then
+                st = { elapsed = 0 }
+                _flipbookAnimStates[key] = st
+            end
+            local cycleDur = totalFrames / fps
+            if cycleDur <= 0 then cycleDur = 1 end
+            st.elapsed = st.elapsed + dt
+            local rawT = loop and ((st.elapsed % cycleDur) / cycleDur) or math.clamp(st.elapsed / cycleDur, 0, 1)
+            local easedT = ApplyFlipEasing(rawT, entry.FlipEasing)
+            local frameIdx = math.min(totalFrames - 1, math.max(0, math.floor(easedT * totalFrames)))
+
+            local sheetW, sheetH = ParseSheetSize(entry.SheetSize)
+            local cellW = sheetW / cols
+            local cellH = sheetH / rows
+            local colIdx = frameIdx % cols
+            local rowIdx = math.floor(frameIdx / cols)
+            img.ImageRectSize = Vector2.new(cellW, cellH)
+            img.ImageRectOffset = Vector2.new(colIdx * cellW, rowIdx * cellH)
+            return true
+        end
+
         local function UpdateFlipbooks(dt)
             if not ScriptUi or not ScriptUi.Enabled then return end
             local hasAny = false
-
-            local function stepEntry(key, img, entry)
-                if not entry or not entry.IsFlipbook or not img or not img.Parent then return end
-                hasAny = true
-                local cols = math.max(1, math.floor(tonumber(entry.FlipCols) or 4))
-                local rows = math.max(1, math.floor(tonumber(entry.FlipRows) or 4))
-                local maxFrames = cols * rows
-                local totalFrames = math.floor(tonumber(entry.FlipFrames) or 0)
-                if totalFrames <= 0 or totalFrames > maxFrames then totalFrames = maxFrames end
-                local fps = math.clamp(tonumber(entry.FlipFPS) or 12, 1, 60)
-                local loop = (entry.FlipLoop ~= false)
-
-                local st = _flipbookAnimStates[key]
-                if not st then
-                    st = { elapsed = 0 }
-                    _flipbookAnimStates[key] = st
-                end
-                local cycleDur = totalFrames / fps
-                if cycleDur <= 0 then cycleDur = 1 end
-                st.elapsed = st.elapsed + dt
-                local rawT
-                if loop then
-                    rawT = (st.elapsed % cycleDur) / cycleDur
-                else
-                    rawT = math.clamp(st.elapsed / cycleDur, 0, 1)
-                end
-                local easedT = ApplyFlipEasing(rawT, entry.FlipEasing)
-                local frameIdx = math.min(totalFrames - 1, math.max(0, math.floor(easedT * totalFrames)))
-
-                local sheetW, sheetH = ParseSheetSize(entry.SheetSize)
-                local cellW = sheetW / cols
-                local cellH = sheetH / rows
-                local colIdx = frameIdx % cols
-                local rowIdx = math.floor(frameIdx / cols)
-                img.ImageRectSize = Vector2.new(cellW, cellH)
-                img.ImageRectOffset = Vector2.new(colIdx * cellW, rowIdx * cellH)
-            end
-
             for _, entry in ipairs(Window.CustomImages or {}) do
                 if entry and entry.IsFlipbook and entry.Name then
-                    stepEntry(entry.Name, Window._CustomImageInstances[entry.Name], entry)
+                    if StepFlipbookOnLabel(entry.Name, Window._CustomImageInstances[entry.Name], entry, dt) then
+                        hasAny = true
+                    end
                 end
             end
             if Window._CustomImagePreview and Window._CustomImagePreviewEntry and Window._CustomImagePreviewEntry.IsFlipbook then
-                stepEntry("__preview__", Window._CustomImagePreview, Window._CustomImagePreviewEntry)
+                if StepFlipbookOnLabel("__preview__", Window._CustomImagePreview, Window._CustomImagePreviewEntry, dt) then
+                    hasAny = true
+                end
             end
-
             if not hasAny and Window._CustomImageFlipbookConn then
                 pcall(function() Window._CustomImageFlipbookConn:Disconnect() end)
                 Window._CustomImageFlipbookConn = nil
@@ -15718,11 +15715,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 ScaleType = tostring(e.ScaleType or "Fit"),
                 PosX = tonumber(e.PosX) or 50,
                 PosY = tonumber(e.PosY) or 50,
-                SizeW = tonumber(e.SizeW) or 160,
-                SizeH = tonumber(e.SizeH) or 160,
+                SizeW = math.max(8, tonumber(e.SizeW) or 160),
+                SizeH = math.max(8, tonumber(e.SizeH) or 160),
                 Rotation = tonumber(e.Rotation) or 0,
                 ZIndex = tonumber(e.ZIndex) or 2,
-                Transparency = tonumber(e.Transparency) or 0,
+                Transparency = math.clamp(tonumber(e.Transparency) or 0, 0, 100),
                 Color = (typeof(e.Color) == "Color3" and e.Color:ToHex()) or tostring(e.Color or "FFFFFF"),
                 IsFlipbook = e.IsFlipbook == true,
                 FlipGrid = tostring(e.FlipGrid or "4x4 (16 frames)"),
@@ -15738,6 +15735,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             }
         end
 
+        local RefreshImageListUI = function() end
+        local OpenImageCanvasEditor
+        local OpenNewImageModal
+        local OpenFlipbookModal
+
         function Window:RebuildCustomImages()
             for _, inst in pairs(Window._CustomImageInstances) do
                 if inst and inst.Parent then pcall(function() inst:Destroy() end) end
@@ -15750,8 +15752,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                     img.BackgroundTransparency = 1
                     img.BorderSizePixel = 0
                     img.AnchorPoint = Vector2.new(0.5, 0.5)
+                    img.Parent = GetLayerForEntry(entry) -- parent FIRST so ApplyEntryToImageLabel applies properly
                     ApplyEntryToImageLabel(img, entry)
-                    img.Parent = GetLayerForEntry(entry)
                     Window._CustomImageInstances[entry.Name] = img
                 end
             end
@@ -15768,16 +15770,6 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             return copy
         end
 
-        local imgDropObj = nil
-        local function GetCustomImageNames()
-            local list = {}
-            for _, e in ipairs(Window.CustomImages or {}) do
-                if e.Name and e.Name ~= "" then table.insert(list, e.Name) end
-            end
-            if #list == 0 then table.insert(list, "None") end
-            return list
-        end
-
         function Window:SetCustomImages(list)
             Window.CustomImages = {}
             table.clear(_flipbookAnimStates)
@@ -15789,358 +15781,896 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 end
             end
             Window:RebuildCustomImages()
-            if imgDropObj and imgDropObj.RefreshOptions then
-                local names = GetCustomImageNames()
-                imgDropObj.RefreshOptions(names)
-                if imgDropObj.SetSelected then imgDropObj.SetSelected(names[1], false) end
-            end
+            RefreshImageListUI()
         end
 
-        SettingsTab.CurrentSectionContainer = nil
-        local customImgSection = SettingsTab:AddSection("Custom images", true)
+        -- Bespoke Flipbook Editor Modal (opened from right-click menu -> "Flipbook edit")
+        OpenFlipbookModal = function(entry, onUpdated)
+            if not entry then return end
+            local theme = Window.CurrentTheme or Library.ThemePresets.Dark
+            local accent = theme.ButtonBG or Color3.fromRGB(110, 150, 255)
+            local div = theme.Divider or Color3.fromRGB(65, 70, 88)
+            local dark = GetThemedDarkColor(theme)
 
-        local imgDraft = {
-            Name = "",
-            ImageId = "",
-            ScaleType = "Fit",
-            PosX = 50,
-            PosY = 50,
-            SizeW = 160,
-            SizeH = 160,
-            Rotation = 0,
-            ZIndex = 2,
-            Transparency = 0,
-            Color = Color3.new(1, 1, 1),
-            IsFlipbook = false,
-            FlipGrid = "4x4 (16 frames)",
-            FlipCols = 4,
-            FlipRows = 4,
-            FlipFrames = 0,
-            FlipFPS = 12,
-            FlipLoop = true,
-            FlipEasing = "Linear",
-            SheetSize = "1024x1024",
-            IsBG = false,
-            DecorAbove = true,
-        }
-        local editingImgName = nil
-        local selectedImgName = "None"
-        local _suppressLiveUpdate = false
+            local backdrop = Instance.new("Frame")
+            backdrop.Name = GenerateSafeName("FlipbookBackdrop")
+            backdrop.Size = UDim2.new(1, 0, 1, 0)
+            backdrop.BackgroundColor3 = Color3.new(0, 0, 0)
+            backdrop.BackgroundTransparency = 1
+            backdrop.Active = true
+            backdrop.ZIndex = 160
+            backdrop.Parent = ScriptUi
 
-        local function ClearPreviewImage()
-            if Window._CustomImagePreview and Window._CustomImagePreview.Parent then
-                pcall(function() Window._CustomImagePreview:Destroy() end)
+            local fConns = {}
+            local function trackF(c) table.insert(fConns, c); TrackConn(c); return c end
+            local function clearF()
+                for _, c in ipairs(fConns) do pcall(function() if c and c.Disconnect then c:Disconnect() end end) end
+                table.clear(fConns)
             end
-            Window._CustomImagePreview = nil
-            Window._CustomImagePreviewEntry = nil
-            _flipbookAnimStates["__preview__"] = nil
-        end
 
-        local function ApplyLiveDraft()
-            if _suppressLiveUpdate then return end
-            local normId = NormalizeImageAsset(imgDraft.ImageId)
-            if normId == "" then
-                if not editingImgName then ClearPreviewImage() end
+            local card = Instance.new("Frame")
+            card.Name = "FlipbookModal"
+            card.Size = UDim2.new(0, 326, 0, 378)
+            card.AnchorPoint = Vector2.new(0.5, 0.5)
+            card.Position = UDim2.new(0.5, 0, 0.5, 0)
+            card.BackgroundColor3 = theme.MainBG or theme.CardBG
+            card.BackgroundTransparency = 0.03
+            card.BorderSizePixel = 0
+            card.Active = true
+            card.ZIndex = 161
+            card.Parent = backdrop
+            local cScale = Instance.new("UIScale"); cScale.Scale = 0.93; cScale.Parent = card
+            local cCorner = Instance.new("UICorner"); cCorner.CornerRadius = UDim.new(0, 13); cCorner.Parent = card
+            AttachModalGlowStroke(card, trackF)
+            AddUIShadow(card, 28, 0.6)
+
+            -- Header
+            local hdr = Instance.new("Frame")
+            hdr.Size = UDim2.new(1, 0, 0, 40)
+            hdr.BackgroundTransparency = 1
+            hdr.ZIndex = 162
+            hdr.Parent = card
+            AttachUniversalDrag(hdr, card)
+
+            local hdrTitle = Instance.new("TextLabel")
+            hdrTitle.Size = UDim2.new(1, -50, 1, 0)
+            hdrTitle.Position = UDim2.new(0, 14, 0, 0)
+            hdrTitle.BackgroundTransparency = 1
+            hdrTitle.FontFace = FontFingerPaintBold
+            hdrTitle.Text = "Flipbook editor — " .. tostring(entry.Name)
+            hdrTitle.TextColor3 = theme.Text
+            hdrTitle.TextSize = 13
+            hdrTitle.TextTruncate = Enum.TextTruncate.AtEnd
+            hdrTitle.TextXAlignment = Enum.TextXAlignment.Left
+            hdrTitle.ZIndex = 163
+            hdrTitle.Parent = hdr
+
+            local closeX = Instance.new("ImageButton")
+            closeX.Size = UDim2.new(0, 22, 0, 22)
+            closeX.AnchorPoint = Vector2.new(1, 0.5)
+            closeX.Position = UDim2.new(1, -10, 0.5, 0)
+            closeX.BackgroundColor3 = dark
+            closeX.BackgroundTransparency = 0.5
+            closeX.Image = "rbxassetid://132261474823036"
+            closeX.ImageColor3 = theme.SubText
+            closeX.ZIndex = 164
+            closeX.Parent = hdr
+            local cxC = Instance.new("UICorner"); cxC.CornerRadius = UDim.new(0, 6); cxC.Parent = closeX
+
+            local hDiv = Instance.new("ImageLabel")
+            hDiv.Size = UDim2.new(1, -24, 0, 2)
+            hDiv.Position = UDim2.new(0, 12, 0, 40)
+            hDiv.BackgroundTransparency = 1
+            hDiv.Image = "rbxassetid://133887791984569"
+            hDiv.ImageColor3 = div
+            hDiv.ImageTransparency = 0.2
+            hDiv.ZIndex = 162
+            hDiv.Parent = card
+
+            -- Live animated preview box
+            local pvBox = Instance.new("Frame")
+            pvBox.Size = UDim2.new(1, -28, 0, 86)
+            pvBox.Position = UDim2.new(0, 14, 0, 50)
+            pvBox.BackgroundColor3 = dark
+            pvBox.BorderSizePixel = 0
+            pvBox.ClipsDescendants = true
+            pvBox.ZIndex = 162
+            pvBox.Parent = card
+            local pvC = Instance.new("UICorner"); pvC.CornerRadius = UDim.new(0, 8); pvC.Parent = pvBox
+            local pvS = Instance.new("UIStroke"); pvS.Thickness = 1; pvS.Color = div; pvS.Transparency = 0.5; pvS.Parent = pvBox
+
+            local pvImg = Instance.new("ImageLabel")
+            pvImg.AnchorPoint = Vector2.new(0.5, 0.5)
+            pvImg.Position = UDim2.new(0.5, 0, 0.5, 0)
+            pvImg.Size = UDim2.new(0, 74, 0, 74)
+            pvImg.BackgroundTransparency = 1
+            pvImg.ScaleType = Enum.ScaleType.Fit
+            pvImg.Image = NormalizeImageAsset(entry.ImageId)
+            pvImg.ZIndex = 163
+            pvImg.Parent = pvBox
+
+            trackF(RunService.Heartbeat:Connect(function(dt)
+                if entry.IsFlipbook then
+                    StepFlipbookOnLabel("__modal_pv__", pvImg, entry, dt)
+                else
+                    pvImg.ImageRectSize = Vector2.new(0, 0)
+                    pvImg.ImageRectOffset = Vector2.new(0, 0)
+                end
+            end))
+
+            local function applyChange()
+                if onUpdated then onUpdated(entry) end
                 EnsureFlipbookDriver()
-                return
             end
 
-            if editingImgName then
-                -- Live-update the saved image directly without needing to click Save
-                for i, e in ipairs(Window.CustomImages) do
-                    if e.Name == editingImgName then
-                        local updated = SerializeImageEntry(imgDraft)
-                        updated.Name = editingImgName
-                        Window.CustomImages[i] = updated
-                        local inst = Window._CustomImageInstances[editingImgName]
-                        if not inst or not inst.Parent then
-                            inst = Instance.new("ImageLabel")
-                            inst.BackgroundTransparency = 1
-                            inst.BorderSizePixel = 0
-                            inst.AnchorPoint = Vector2.new(0.5, 0.5)
-                            Window._CustomImageInstances[editingImgName] = inst
-                        end
-                        inst.Parent = GetLayerForEntry(updated)
-                        ApplyEntryToImageLabel(inst, updated)
-                        EnsureFlipbookDriver()
-                        return
+            -- Helper chips/buttons
+            local function MakeChipRow(labelText, yPos, options, getCur, onPick)
+                local lbl = Instance.new("TextLabel")
+                lbl.Size = UDim2.new(1, -28, 0, 14)
+                lbl.Position = UDim2.new(0, 14, 0, yPos)
+                lbl.BackgroundTransparency = 1
+                lbl.FontFace = FontFingerPaintRegular
+                lbl.Text = labelText
+                lbl.TextColor3 = theme.SubText
+                lbl.TextSize = 10
+                lbl.TextXAlignment = Enum.TextXAlignment.Left
+                lbl.ZIndex = 162
+                lbl.Parent = card
+
+                local row = Instance.new("Frame")
+                row.Size = UDim2.new(1, -28, 0, 24)
+                row.Position = UDim2.new(0, 14, 0, yPos + 16)
+                row.BackgroundTransparency = 1
+                row.ZIndex = 162
+                row.Parent = card
+                local lay = Instance.new("UIListLayout")
+                lay.FillDirection = Enum.FillDirection.Horizontal
+                lay.Padding = UDim.new(0, 4)
+                lay.Parent = row
+
+                local btns = {}
+                local n = #options
+                local function repaint()
+                    local cur = getCur()
+                    for opt, b in pairs(btns) do
+                        local act = (opt == cur)
+                        b.BackgroundColor3 = act and accent or dark
+                        b.TextColor3 = act and GetOnAccent(accent) or theme.Text
                     end
                 end
+                for _, opt in ipairs(options) do
+                    local b = Instance.new("TextButton")
+                    b.Size = UDim2.new(1 / n, -math.ceil(4 * (n - 1) / n), 1, 0)
+                    b.BorderSizePixel = 0
+                    b.FontFace = FontFingerPaintRegular
+                    b.Text = opt
+                    b.TextSize = 10
+                    b.ZIndex = 163
+                    b.Parent = row
+                    local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(0, 6); bc.Parent = b
+                    btns[opt] = b
+                    trackF(b.MouseButton1Click:Connect(function()
+                        PlayClickSFX()
+                        onPick(opt)
+                        repaint()
+                        applyChange()
+                    end))
+                end
+                repaint()
+                return repaint
             end
 
-            -- Creating a new image: show live preview immediately
-            local previewEntry = SerializeImageEntry(imgDraft)
-            previewEntry.Name = "Preview"
-            Window._CustomImagePreviewEntry = previewEntry
-            if not Window._CustomImagePreview or not Window._CustomImagePreview.Parent then
-                local pImg = Instance.new("ImageLabel")
-                pImg.BackgroundTransparency = 1
-                pImg.BorderSizePixel = 0
-                pImg.AnchorPoint = Vector2.new(0.5, 0.5)
-                Window._CustomImagePreview = pImg
+            local function MakeSwitchRow(labelText, yPos, getVal, onFlip)
+                local btn = Instance.new("TextButton")
+                btn.Size = UDim2.new(1, -28, 0, 26)
+                btn.Position = UDim2.new(0, 14, 0, yPos)
+                btn.BackgroundColor3 = dark
+                btn.BorderSizePixel = 0
+                btn.Text = ""
+                btn.ZIndex = 162
+                btn.Parent = card
+                local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(0, 7); bc.Parent = btn
+
+                local lbl = Instance.new("TextLabel")
+                lbl.Size = UDim2.new(1, -60, 1, 0)
+                lbl.Position = UDim2.new(0, 10, 0, 0)
+                lbl.BackgroundTransparency = 1
+                lbl.FontFace = FontFingerPaintRegular
+                lbl.Text = labelText
+                lbl.TextColor3 = theme.Text
+                lbl.TextSize = 11
+                lbl.TextXAlignment = Enum.TextXAlignment.Left
+                lbl.ZIndex = 163
+                lbl.Parent = btn
+
+                local pill = Instance.new("Frame")
+                pill.Size = UDim2.new(0, 34, 0, 16)
+                pill.AnchorPoint = Vector2.new(1, 0.5)
+                pill.Position = UDim2.new(1, -8, 0.5, 0)
+                pill.BorderSizePixel = 0
+                pill.ZIndex = 163
+                pill.Parent = btn
+                local pc = Instance.new("UICorner"); pc.CornerRadius = UDim.new(1, 0); pc.Parent = pill
+
+                local dot = Instance.new("Frame")
+                dot.Size = UDim2.new(0, 12, 0, 12)
+                dot.AnchorPoint = Vector2.new(0.5, 0.5)
+                dot.BorderSizePixel = 0
+                dot.ZIndex = 164
+                dot.Parent = pill
+                local dc = Instance.new("UICorner"); dc.CornerRadius = UDim.new(1, 0); dc.Parent = dot
+
+                local function repaint()
+                    local on = getVal()
+                    pill.BackgroundColor3 = on and accent or Color3.fromRGB(55, 58, 70)
+                    dot.Position = on and UDim2.new(1, -8, 0.5, 0) or UDim2.new(0, 8, 0.5, 0)
+                    dot.BackgroundColor3 = on and GetOnAccent(accent) or Color3.fromRGB(220, 224, 234)
+                end
+                repaint()
+                trackF(btn.MouseButton1Click:Connect(function()
+                    PlayClickSFX()
+                    onFlip(not getVal())
+                    repaint()
+                    applyChange()
+                end))
             end
-            Window._CustomImagePreview.Parent = GetLayerForEntry(previewEntry)
-            ApplyEntryToImageLabel(Window._CustomImagePreview, previewEntry)
-            EnsureFlipbookDriver()
+
+            MakeSwitchRow("Enable animated flipbook", 144, function() return entry.IsFlipbook == true end, function(v)
+                entry.IsFlipbook = v
+            end)
+
+            MakeChipRow("Grid preset", 176, {"2x2", "4x4", "8x8"}, function()
+                local g = tostring(entry.FlipGrid or "4x4")
+                if g:find("2x2") then return "2x2"
+                elseif g:find("8x8") then return "8x8" end
+                return "4x4"
+            end, function(opt)
+                entry.FlipGrid = opt
+                if opt == "2x2" then entry.FlipCols, entry.FlipRows = 2, 2
+                elseif opt == "8x8" then entry.FlipCols, entry.FlipRows = 8, 8
+                else entry.FlipCols, entry.FlipRows = 4, 4 end
+            end)
+
+            MakeChipRow("Sheet size", 222, {"256", "512", "1024", "2048"}, function()
+                return tostring(entry.SheetSize or "1024x1024"):match("^(%d+)") or "1024"
+            end, function(opt)
+                entry.SheetSize = opt .. "x" .. opt
+            end)
+
+            MakeChipRow("Easing", 268, {"Linear", "EaseIn", "EaseOut", "SmoothStep", "Bounce"}, function()
+                return tostring(entry.FlipEasing or "Linear")
+            end, function(opt)
+                entry.FlipEasing = opt
+            end)
+
+            -- Compact FPS + Loop row
+            local fpsLbl = Instance.new("TextLabel")
+            fpsLbl.Size = UDim2.new(0, 74, 0, 22)
+            fpsLbl.Position = UDim2.new(0, 14, 0, 314)
+            fpsLbl.BackgroundTransparency = 1
+            fpsLbl.FontFace = FontFingerPaintRegular
+            fpsLbl.Text = "FPS: " .. tostring(math.floor(tonumber(entry.FlipFPS) or 12))
+            fpsLbl.TextColor3 = theme.Text
+            fpsLbl.TextSize = 11
+            fpsLbl.TextXAlignment = Enum.TextXAlignment.Left
+            fpsLbl.ZIndex = 162
+            fpsLbl.Parent = card
+
+            local fpsMinus = Instance.new("TextButton")
+            fpsMinus.Size = UDim2.new(0, 24, 0, 22)
+            fpsMinus.Position = UDim2.new(0, 88, 0, 314)
+            fpsMinus.BackgroundColor3 = dark
+            fpsMinus.Text = "-"
+            fpsMinus.TextColor3 = theme.Text
+            fpsMinus.TextSize = 14
+            fpsMinus.FontFace = FontFingerPaintBold
+            fpsMinus.ZIndex = 163
+            fpsMinus.Parent = card
+            local fmC = Instance.new("UICorner"); fmC.CornerRadius = UDim.new(0, 6); fmC.Parent = fpsMinus
+
+            local fpsPlus = Instance.new("TextButton")
+            fpsPlus.Size = UDim2.new(0, 24, 0, 22)
+            fpsPlus.Position = UDim2.new(0, 116, 0, 314)
+            fpsPlus.BackgroundColor3 = dark
+            fpsPlus.Text = "+"
+            fpsPlus.TextColor3 = theme.Text
+            fpsPlus.TextSize = 14
+            fpsPlus.FontFace = FontFingerPaintBold
+            fpsPlus.ZIndex = 163
+            fpsPlus.Parent = card
+            local fpC = Instance.new("UICorner"); fpC.CornerRadius = UDim.new(0, 6); fpC.Parent = fpsPlus
+
+            trackF(fpsMinus.MouseButton1Click:Connect(function()
+                PlayClickSFX()
+                entry.FlipFPS = math.max(1, (tonumber(entry.FlipFPS) or 12) - 2)
+                fpsLbl.Text = "FPS: " .. tostring(math.floor(entry.FlipFPS))
+                applyChange()
+            end))
+            trackF(fpsPlus.MouseButton1Click:Connect(function()
+                PlayClickSFX()
+                entry.FlipFPS = math.min(60, (tonumber(entry.FlipFPS) or 12) + 2)
+                fpsLbl.Text = "FPS: " .. tostring(math.floor(entry.FlipFPS))
+                applyChange()
+            end))
+
+            local loopBtn = Instance.new("TextButton")
+            loopBtn.Size = UDim2.new(0, 88, 0, 22)
+            loopBtn.Position = UDim2.new(0, 152, 0, 314)
+            loopBtn.BorderSizePixel = 0
+            loopBtn.FontFace = FontFingerPaintRegular
+            loopBtn.TextSize = 10
+            loopBtn.ZIndex = 163
+            loopBtn.Parent = card
+            local lbc = Instance.new("UICorner"); lbc.CornerRadius = UDim.new(0, 6); lbc.Parent = loopBtn
+            local function repaintLoop()
+                local on = (entry.FlipLoop ~= false)
+                loopBtn.BackgroundColor3 = on and accent or dark
+                loopBtn.TextColor3 = on and GetOnAccent(accent) or theme.Text
+                loopBtn.Text = on and "Loop: ON" or "Loop: OFF"
+            end
+            repaintLoop()
+            trackF(loopBtn.MouseButton1Click:Connect(function()
+                PlayClickSFX()
+                entry.FlipLoop = not (entry.FlipLoop ~= false)
+                repaintLoop()
+                applyChange()
+            end))
+
+            local doneBtn = Instance.new("TextButton")
+            doneBtn.Size = UDim2.new(0, 64, 0, 22)
+            doneBtn.AnchorPoint = Vector2.new(1, 0)
+            doneBtn.Position = UDim2.new(1, -14, 0, 314)
+            doneBtn.BackgroundColor3 = accent
+            doneBtn.BorderSizePixel = 0
+            doneBtn.FontFace = FontTabBtn
+            doneBtn.Text = "Done"
+            doneBtn.TextColor3 = GetOnAccent(accent)
+            doneBtn.TextSize = 11
+            doneBtn.ZIndex = 163
+            doneBtn.Parent = card
+            local dcBtn = Instance.new("UICorner"); dcBtn.CornerRadius = UDim.new(0, 6); dcBtn.Parent = doneBtn
+
+            local framesHint = Instance.new("TextLabel")
+            framesHint.Size = UDim2.new(1, -28, 0, 22)
+            framesHint.Position = UDim2.new(0, 14, 0, 344)
+            framesHint.BackgroundTransparency = 1
+            framesHint.FontFace = FontFingerPaintRegular
+            framesHint.Text = "Tip: sprite sheets animate left-to-right, top-to-bottom."
+            framesHint.TextColor3 = theme.SubText
+            framesHint.TextSize = 10
+            framesHint.TextXAlignment = Enum.TextXAlignment.Center
+            framesHint.ZIndex = 162
+            framesHint.Parent = card
+
+            local closed = false
+            local function closeModal()
+                if closed then return end
+                closed = true
+                PlayClickSFX()
+                clearF()
+                _flipbookAnimStates["__modal_pv__"] = nil
+                TweenService:Create(backdrop, TweenInfo.new(0.16), { BackgroundTransparency = 1 }):Play()
+                TweenService:Create(cScale, TweenInfo.new(0.16), { Scale = 0.93 }):Play()
+                task.delay(0.17, function()
+                    if backdrop and backdrop.Parent then backdrop:Destroy() end
+                end)
+            end
+            trackF(closeX.MouseButton1Click:Connect(closeModal))
+            trackF(doneBtn.MouseButton1Click:Connect(closeModal))
+
+            TweenService:Create(backdrop, TweenInfo.new(0.18), { BackgroundTransparency = 0.55 }):Play()
+            TweenService:Create(cScale, TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Scale = 1 }):Play()
         end
 
-        -- Compact paired rows (heights match in-section card/slider heights to eliminate gaps)
-        local imgRow1 = SettingsTab:AddRow(42, 6)
-        local imgNameBox = SettingsTab:AddTextbox("Image name", "e.g. Logo", "", function(txt)
-            imgDraft.Name = txt
-        end, imgRow1, nil, 0.5)
-        local imgIdBox = SettingsTab:AddTextbox("Image ID", "ID or rbxassetid://", "", function(txt)
-            imgDraft.ImageId = txt
-            ApplyLiveDraft()
-        end, imgRow1, nil, 0.5)
-
-        local imgRow2 = SettingsTab:AddRow(42, 6)
-        local imgScaleDrop = SettingsTab:AddDropdown("Scale", {"Fit", "Stretch", "Crop"}, "Fit", function(v)
-            imgDraft.ScaleType = v
-            ApplyLiveDraft()
-        end, imgRow2, nil, 0.5)
-        local imgColorPicker = SettingsTab:AddColorPicker("Color", Color3.new(1, 1, 1), function(c)
-            imgDraft.Color = c
-            ApplyLiveDraft()
-        end, imgRow2, nil, 0.5)
-
-        local imgRow3 = SettingsTab:AddRow(54, 6)
-        local imgPosXSlider = SettingsTab:AddSlider("Pos X", -50, 150, 50, function(v) imgDraft.PosX = v; ApplyLiveDraft() end, { Suffix = "%" }, imgRow3, nil, 0.5)
-        local imgPosYSlider = SettingsTab:AddSlider("Pos Y", -50, 150, 50, function(v) imgDraft.PosY = v; ApplyLiveDraft() end, { Suffix = "%" }, imgRow3, nil, 0.5)
-
-        local imgRow4 = SettingsTab:AddRow(54, 6)
-        local imgSizeWSlider = SettingsTab:AddSlider("Width", 16, 800, 160, function(v) imgDraft.SizeW = v; ApplyLiveDraft() end, { Suffix = " px" }, imgRow4, nil, 0.5)
-        local imgSizeHSlider = SettingsTab:AddSlider("Height", 16, 600, 160, function(v) imgDraft.SizeH = v; ApplyLiveDraft() end, { Suffix = " px" }, imgRow4, nil, 0.5)
-
-        local imgRow5 = SettingsTab:AddRow(54, 6)
-        local imgRotSlider = SettingsTab:AddSlider("Rotation", 0, 360, 0, function(v) imgDraft.Rotation = v; ApplyLiveDraft() end, { Suffix = "°" }, imgRow5, nil, 0.5)
-        local imgZSlider = SettingsTab:AddSlider("Z-Index", 1, 100, 2, function(v) imgDraft.ZIndex = v; ApplyLiveDraft() end, { Increment = 1 }, imgRow5, nil, 0.5)
-
-        local RefreshFlipbookVisibility
-        local imgRow6 = SettingsTab:AddRow(54, 6)
-        local imgTransSlider = SettingsTab:AddSlider("Transparency", 0, 100, 0, function(v) imgDraft.Transparency = v; ApplyLiveDraft() end, { Suffix = "%" }, imgRow6, nil, 0.5)
-        local imgFlipToggle = SettingsTab:AddToggle("Flipbook", false, function(v)
-            imgDraft.IsFlipbook = v
-            RefreshFlipbookVisibility()
-            ApplyLiveDraft()
-        end, imgRow6, nil, 0.5)
-
-        local imgLayerRow = SettingsTab:AddRow(42, 6)
-        local imgAboveToggle
-        local imgBGToggle = SettingsTab:AddToggle("BG image", false, function(v)
-            imgDraft.IsBG = v
-            if imgAboveToggle and imgAboveToggle.Frame then
-                imgAboveToggle.Frame.Visible = not v
+        -- Interactive Visual Canvas Editor (blocks main UI, drag/resize/rotate + right-click context menu)
+        OpenImageCanvasEditor = function(targetName)
+            local entry, entryIdx = nil, nil
+            for i, e in ipairs(Window.CustomImages or {}) do
+                if e.Name == targetName then entry = e; entryIdx = i; break end
             end
-            ApplyLiveDraft()
-        end, imgLayerRow, nil, 0.5)
-        imgAboveToggle = SettingsTab:AddToggle("Above UI", true, function(v)
-            imgDraft.DecorAbove = v
-            ApplyLiveDraft()
-        end, imgLayerRow, nil, 0.5)
+            if not entry then return end
 
-        -- Animated flipbook controls (collapsed unless toggled on)
-        local flipContainer = Instance.new("Frame")
-        flipContainer.Name = GenerateSafeName("FlipbookOptions")
-        flipContainer.Size = UDim2.new(1, 0, 0, 0)
-        flipContainer.AutomaticSize = Enum.AutomaticSize.Y
-        flipContainer.BackgroundTransparency = 1
-        flipContainer.BorderSizePixel = 0
-        flipContainer.Visible = false
-        local flipLayout = Instance.new("UIListLayout")
-        flipLayout.SortOrder = Enum.SortOrder.LayoutOrder
-        flipLayout.Padding = UDim.new(0, 6)
-        flipLayout.Parent = flipContainer
+            local theme = Window.CurrentTheme or Library.ThemePresets.Dark
+            local accent = theme.ButtonBG or Color3.fromRGB(110, 150, 255)
+            local div = theme.Divider or Color3.fromRGB(65, 70, 88)
+            local dark = GetThemedDarkColor(theme)
 
-        local customGridRow = nil
-        local flipGridDrop, flipSheetDrop, flipColsBox, flipRowsBox, flipFramesBox, flipFpsSlider, flipLoopToggle, flipEasingDrop
+            -- Backup for cancel
+            local backup = SerializeImageEntry(entry)
 
-        RefreshFlipbookVisibility = function()
-            flipContainer.Visible = (imgDraft.IsFlipbook == true)
-            if customGridRow then
-                customGridRow.Visible = (imgDraft.IsFlipbook == true and imgDraft.FlipGrid == "Custom")
+            -- Full-screen input blocker so main UI cannot be clicked while editing
+            local blocker = Instance.new("TextButton")
+            blocker.Name = GenerateSafeName("ImageEditBlocker")
+            blocker.Size = UDim2.new(1, 0, 1, 0)
+            blocker.Position = UDim2.new(0, 0, 0, 0)
+            blocker.BackgroundColor3 = Color3.new(0, 0, 0)
+            blocker.BackgroundTransparency = 0.72
+            blocker.BorderSizePixel = 0
+            blocker.Text = ""
+            blocker.AutoButtonColor = false
+            blocker.Active = true
+            blocker.ZIndex = 130
+            blocker.Parent = ScriptUi
+
+            local edConns = {}
+            local function trackE(c) table.insert(edConns, c); TrackConn(c); return c end
+            local function clearE()
+                for _, c in ipairs(edConns) do pcall(function() if c and c.Disconnect then c:Disconnect() end end) end
+                table.clear(edConns)
             end
-            if SettingsTab and SettingsTab.UpdateCanvasSize then
-                SettingsTab:UpdateCanvasSize()
+
+            -- Ensure live instance exists & track it on editor overlay
+            local liveInst = Window._CustomImageInstances[entry.Name]
+            if not liveInst or not liveInst.Parent then
+                liveInst = Instance.new("ImageLabel")
+                liveInst.BackgroundTransparency = 1
+                liveInst.BorderSizePixel = 0
+                liveInst.AnchorPoint = Vector2.new(0.5, 0.5)
+                liveInst.Parent = GetLayerForEntry(entry)
+                Window._CustomImageInstances[entry.Name] = liveInst
             end
-        end
+            ApplyEntryToImageLabel(liveInst, entry)
 
-        flipContainer.Parent = SettingsTab.CurrentSectionContainer or SettingsTab.ContentFrame
+            -- Top floating toolbar (Done / Cancel / Hint)
+            local toolbar = Instance.new("Frame")
+            toolbar.Size = UDim2.new(0, 440, 0, 38)
+            toolbar.AnchorPoint = Vector2.new(0.5, 0)
+            toolbar.Position = UDim2.new(0.5, 0, 0, 16)
+            toolbar.BackgroundColor3 = theme.MainBG or theme.CardBG
+            toolbar.BackgroundTransparency = 0.04
+            toolbar.BorderSizePixel = 0
+            toolbar.ZIndex = 140
+            toolbar.Parent = blocker
+            local tbC = Instance.new("UICorner"); tbC.CornerRadius = UDim.new(0, 10); tbC.Parent = toolbar
+            local tbS = Instance.new("UIStroke"); tbS.Thickness = 1; tbS.Color = div; tbS.Transparency = 0.35; tbS.Parent = toolbar
 
-        local flipRow1 = SettingsTab:AddRow(42, 6, flipContainer)
-        flipGridDrop = SettingsTab:AddDropdown("Grid", {"2x2 (4 frames)", "4x4 (16 frames)", "8x8 (64 frames)", "Custom"}, "4x4 (16 frames)", function(v)
-            imgDraft.FlipGrid = v
-            local c, r = ParseGridPreset(v)
-            if c and r then
-                imgDraft.FlipCols = c
-                imgDraft.FlipRows = r
-                if flipColsBox and flipColsBox.SetText then flipColsBox.SetText(tostring(c)) end
-                if flipRowsBox and flipRowsBox.SetText then flipRowsBox.SetText(tostring(r)) end
-            end
-            RefreshFlipbookVisibility()
-            ApplyLiveDraft()
-        end, flipRow1, nil, 0.5)
-        flipSheetDrop = SettingsTab:AddDropdown("Sheet size", {"1024x1024", "512x512", "2048x2048", "256x256"}, "1024x1024", function(v)
-            imgDraft.SheetSize = v
-            ApplyLiveDraft()
-        end, flipRow1, nil, 0.5)
+            local tbTitle = Instance.new("TextLabel")
+            tbTitle.Size = UDim2.new(1, -168, 1, 0)
+            tbTitle.Position = UDim2.new(0, 12, 0, 0)
+            tbTitle.BackgroundTransparency = 1
+            tbTitle.FontFace = FontFingerPaintRegular
+            tbTitle.Text = "Editing: " .. tostring(entry.Name) .. "  (Right-click for options)"
+            tbTitle.TextColor3 = theme.Text
+            tbTitle.TextSize = 11
+            tbTitle.TextTruncate = Enum.TextTruncate.AtEnd
+            tbTitle.TextXAlignment = Enum.TextXAlignment.Left
+            tbTitle.ZIndex = 141
+            tbTitle.Parent = toolbar
 
-        customGridRow = SettingsTab:AddRow(42, 6, flipContainer)
-        customGridRow.Visible = false
-        flipColsBox = SettingsTab:AddTextbox("Columns", "e.g. 4", "4", function(txt)
-            imgDraft.FlipCols = math.max(1, math.floor(tonumber(txt) or 4))
-            ApplyLiveDraft()
-        end, customGridRow, nil, 0.5)
-        flipRowsBox = SettingsTab:AddTextbox("Rows", "e.g. 4", "4", function(txt)
-            imgDraft.FlipRows = math.max(1, math.floor(tonumber(txt) or 4))
-            ApplyLiveDraft()
-        end, customGridRow, nil, 0.5)
+            local cancelBtn = Instance.new("TextButton")
+            cancelBtn.Size = UDim2.new(0, 68, 0, 26)
+            cancelBtn.AnchorPoint = Vector2.new(1, 0.5)
+            cancelBtn.Position = UDim2.new(1, -80, 0.5, 0)
+            cancelBtn.BackgroundColor3 = dark
+            cancelBtn.Text = "Cancel"
+            cancelBtn.TextColor3 = theme.Text
+            cancelBtn.TextSize = 11
+            cancelBtn.FontFace = FontFingerPaintRegular
+            cancelBtn.ZIndex = 141
+            cancelBtn.Parent = toolbar
+            local ccB = Instance.new("UICorner"); ccB.CornerRadius = UDim.new(0, 7); ccB.Parent = cancelBtn
 
-        local flipRow2 = SettingsTab:AddRow(54, 6, flipContainer)
-        flipFramesBox = SettingsTab:AddTextbox("Frames (0=auto)", "0", "0", function(txt)
-            imgDraft.FlipFrames = math.max(0, math.floor(tonumber(txt) or 0))
-            ApplyLiveDraft()
-        end, flipRow2, nil, 0.5)
-        flipFpsSlider = SettingsTab:AddSlider("FPS", 1, 60, 12, function(v)
-            imgDraft.FlipFPS = v
-            ApplyLiveDraft()
-        end, { Increment = 1 }, flipRow2, nil, 0.5)
+            local doneBtn = Instance.new("TextButton")
+            doneBtn.Size = UDim2.new(0, 64, 0, 26)
+            doneBtn.AnchorPoint = Vector2.new(1, 0.5)
+            doneBtn.Position = UDim2.new(1, -8, 0.5, 0)
+            doneBtn.BackgroundColor3 = accent
+            doneBtn.Text = "Done"
+            doneBtn.TextColor3 = GetOnAccent(accent)
+            doneBtn.TextSize = 11
+            doneBtn.FontFace = FontTabBtn
+            doneBtn.ZIndex = 141
+            doneBtn.Parent = toolbar
+            local dcB = Instance.new("UICorner"); dcB.CornerRadius = UDim.new(0, 7); dcB.Parent = doneBtn
 
-        local flipRow3 = SettingsTab:AddRow(42, 6, flipContainer)
-        flipEasingDrop = SettingsTab:AddDropdown("Easing", {"Linear", "EaseIn", "EaseOut", "EaseInOut", "SmoothStep", "Bounce"}, "Linear", function(v)
-            imgDraft.FlipEasing = v
-            ApplyLiveDraft()
-        end, flipRow3, nil, 0.5)
-        flipLoopToggle = SettingsTab:AddToggle("Loop animation", true, function(v)
-            imgDraft.FlipLoop = v
-            ApplyLiveDraft()
-        end, flipRow3, nil, 0.5)
+            -- Editor gizmo box sitting on top of the live image (follows screen position, size, rotation)
+            local gizmo = Instance.new("Frame")
+            gizmo.Name = "ImageEditGizmo"
+            gizmo.AnchorPoint = Vector2.new(0.5, 0.5)
+            gizmo.BackgroundTransparency = 1
+            gizmo.BorderSizePixel = 0
+            gizmo.Active = true
+            gizmo.ZIndex = 135
+            gizmo.Parent = blocker
 
-        imgDropObj = SettingsTab:AddDropdown("Saved images", GetCustomImageNames(), "None", function(sel)
-            selectedImgName = sel
-        end)
+            local gizmoStroke = Instance.new("UIStroke")
+            gizmoStroke.Thickness = 1.5
+            gizmoStroke.Color = accent
+            gizmoStroke.Transparency = 0.1
+            gizmoStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            gizmoStroke.Parent = gizmo
 
-        -- Single compact row: Save | Edit | Delete
-        SettingsTab:AddButtonRow({
-            {
-                Text = "Save image",
-                Callback = function()
-                    local rawId = (imgIdBox and imgIdBox.GetText and imgIdBox.GetText()) or imgDraft.ImageId
-                    local normId = NormalizeImageAsset(rawId)
-                    if normId == "" then
-                        Window:Notify("Custom image", "Enter an image ID first.", 3)
-                        return
-                    end
-                    local rawName = (imgNameBox and imgNameBox.GetText and imgNameBox.GetText()) or imgDraft.Name
-                    local cleanName = tostring(rawName or ""):gsub("^%s+", ""):gsub("%s+$", "")
-                    if cleanName == "" then
-                        cleanName = "Image_" .. tostring(#Window.CustomImages + 1)
-                    end
-                    imgDraft.Name = cleanName
-                    imgDraft.ImageId = normId
-                    local record = SerializeImageEntry(imgDraft)
+            -- Transparent image mirror inside gizmo so user always sees & drags the image clearly above the dimmer
+            local gizmoImg = Instance.new("ImageLabel")
+            gizmoImg.Size = UDim2.new(1, 0, 1, 0)
+            gizmoImg.BackgroundTransparency = 1
+            gizmoImg.ZIndex = 134
+            gizmoImg.Parent = gizmo
 
-                    local replaced = false
-                    local matchName = editingImgName or cleanName
-                    for i, e in ipairs(Window.CustomImages) do
-                        if e.Name == matchName then
-                            Window.CustomImages[i] = record
-                            replaced = true
-                            break
-                        end
-                    end
-                    if not replaced then
-                        table.insert(Window.CustomImages, record)
-                    end
+            local angleBadge = Instance.new("TextLabel")
+            angleBadge.Size = UDim2.new(0, 56, 0, 18)
+            angleBadge.AnchorPoint = Vector2.new(0.5, 1)
+            angleBadge.Position = UDim2.new(0.5, 0, 0, -28)
+            angleBadge.BackgroundColor3 = dark
+            angleBadge.BackgroundTransparency = 0.1
+            angleBadge.FontFace = FontFingerPaintBold
+            angleBadge.Text = "0°"
+            angleBadge.TextColor3 = theme.Text
+            angleBadge.TextSize = 10
+            angleBadge.Visible = false
+            angleBadge.ZIndex = 139
+            angleBadge.Parent = gizmo
+            local abC = Instance.new("UICorner"); abC.CornerRadius = UDim.new(0, 5); abC.Parent = angleBadge
 
-                    ClearPreviewImage()
-                    editingImgName = nil
-                    selectedImgName = cleanName
-                    Window:RebuildCustomImages()
-                    if imgDropObj and imgDropObj.RefreshOptions then
-                        imgDropObj.RefreshOptions(GetCustomImageNames())
-                        if imgDropObj.SetSelected then imgDropObj.SetSelected(cleanName, false) end
-                    end
-                    Window:Notify("Custom image", (replaced and "Updated '" or "Saved '") .. cleanName .. "'!", 2.5)
+            local function SyncGizmo()
+                local mainAbsPos = MainContainer.AbsolutePosition
+                local mainAbsSize = MainContainer.AbsoluteSize
+                local uiScale = (UIScaleConstraint and UIScaleConstraint.Scale > 0) and UIScaleConstraint.Scale or 1
+                local cx = mainAbsPos.X + mainAbsSize.X * ((tonumber(entry.PosX) or 50) / 100)
+                local cy = mainAbsPos.Y + mainAbsSize.Y * ((tonumber(entry.PosY) or 50) / 100)
+                local w = math.max(8, (tonumber(entry.SizeW) or 160)) * uiScale
+                local h = math.max(8, (tonumber(entry.SizeH) or 160)) * uiScale
+
+                gizmo.Position = UDim2.new(0, cx, 0, cy)
+                gizmo.Size = UDim2.new(0, w, 0, h)
+                gizmo.Rotation = tonumber(entry.Rotation) or 0
+
+                gizmoImg.Image = NormalizeImageAsset(entry.ImageId)
+                gizmoImg.ImageTransparency = math.clamp((tonumber(entry.Transparency) or 0) / 100, 0, 1)
+                local okC, col = pcall(function() return (typeof(entry.Color) == "Color3" and entry.Color) or Color3.fromHex(entry.Color or "FFFFFF") end)
+                gizmoImg.ImageColor3 = okC and col or Color3.new(1, 1, 1)
+                local st = tostring(entry.ScaleType or "Fit")
+                gizmoImg.ScaleType = (st == "Stretch" and Enum.ScaleType.Stretch) or (st == "Crop" and Enum.ScaleType.Crop) or Enum.ScaleType.Fit
+                if entry.IsFlipbook then
+                    gizmoImg.ImageRectSize = liveInst.ImageRectSize
+                    gizmoImg.ImageRectOffset = liveInst.ImageRectOffset
+                else
+                    gizmoImg.ImageRectSize = Vector2.new(0, 0)
+                    gizmoImg.ImageRectOffset = Vector2.new(0, 0)
                 end
-            },
-            {
-                Text = "Edit",
-                Callback = function()
-                    if not selectedImgName or selectedImgName == "None" then
-                        Window:Notify("Custom image", "Select an image to edit.", 2.5)
-                        return
-                    end
-                    for _, e in ipairs(Window.CustomImages) do
-                        if e.Name == selectedImgName then
-                            ClearPreviewImage()
-                            editingImgName = e.Name
-                            _suppressLiveUpdate = true
-                            imgDraft.Name = e.Name
-                            imgDraft.ImageId = e.ImageId
-                            imgDraft.ScaleType = e.ScaleType or "Fit"
-                            imgDraft.PosX = tonumber(e.PosX) or 50
-                            imgDraft.PosY = tonumber(e.PosY) or 50
-                            imgDraft.SizeW = tonumber(e.SizeW) or 160
-                            imgDraft.SizeH = tonumber(e.SizeH) or 160
-                            imgDraft.Rotation = tonumber(e.Rotation) or 0
-                            imgDraft.ZIndex = tonumber(e.ZIndex) or 2
-                            imgDraft.Transparency = tonumber(e.Transparency) or 0
-                            local okC, col = pcall(function() return Color3.fromHex(e.Color or "FFFFFF") end)
-                            imgDraft.Color = okC and col or Color3.new(1, 1, 1)
-                            imgDraft.IsFlipbook = e.IsFlipbook == true
-                            imgDraft.FlipGrid = e.FlipGrid or "4x4 (16 frames)"
-                            imgDraft.FlipCols = math.max(1, math.floor(tonumber(e.FlipCols) or 4))
-                            imgDraft.FlipRows = math.max(1, math.floor(tonumber(e.FlipRows) or 4))
-                            imgDraft.FlipFrames = math.max(0, math.floor(tonumber(e.FlipFrames) or 0))
-                            imgDraft.FlipFPS = math.clamp(tonumber(e.FlipFPS) or 12, 1, 60)
-                            imgDraft.FlipLoop = (e.FlipLoop ~= false)
-                            imgDraft.FlipEasing = e.FlipEasing or "Linear"
-                            imgDraft.SheetSize = e.SheetSize or "1024x1024"
-                            imgDraft.IsBG = e.IsBG == true
-                            imgDraft.DecorAbove = (e.DecorAbove ~= false)
 
-                            if imgNameBox and imgNameBox.SetText then imgNameBox.SetText(imgDraft.Name) end
-                            if imgIdBox and imgIdBox.SetText then imgIdBox.SetText(imgDraft.ImageId) end
-                            if imgScaleDrop and imgScaleDrop.SetSelected then imgScaleDrop.SetSelected(imgDraft.ScaleType, false) end
-                            if imgPosXSlider and imgPosXSlider.SetValue then imgPosXSlider.SetValue(imgDraft.PosX, false) end
-                            if imgPosYSlider and imgPosYSlider.SetValue then imgPosYSlider.SetValue(imgDraft.PosY, false) end
-                            if imgSizeWSlider and imgSizeWSlider.SetValue then imgSizeWSlider.SetValue(imgDraft.SizeW, false) end
-                            if imgSizeHSlider and imgSizeHSlider.SetValue then imgSizeHSlider.SetValue(imgDraft.SizeH, false) end
-                            if imgRotSlider and imgRotSlider.SetValue then imgRotSlider.SetValue(imgDraft.Rotation, false) end
-                            if imgZSlider and imgZSlider.SetValue then imgZSlider.SetValue(imgDraft.ZIndex, false) end
-                            if imgTransSlider and imgTransSlider.SetValue then imgTransSlider.SetValue(imgDraft.Transparency, false) end
-                            if imgColorPicker and imgColorPicker.SetColor then imgColorPicker.SetColor(imgDraft.Color, false) end
-                            if imgFlipToggle and imgFlipToggle.SetState then imgFlipToggle.SetState(imgDraft.IsFlipbook, false) end
-                            if flipGridDrop and flipGridDrop.SetSelected then flipGridDrop.SetSelected(imgDraft.FlipGrid, false) end
-                            if flipSheetDrop and flipSheetDrop.SetSelected then flipSheetDrop.SetSelected(imgDraft.SheetSize, false) end
-                            if flipColsBox and flipColsBox.SetText then flipColsBox.SetText(tostring(imgDraft.FlipCols)) end
-                            if flipRowsBox and flipRowsBox.SetText then flipRowsBox.SetText(tostring(imgDraft.FlipRows)) end
-                            if flipFramesBox and flipFramesBox.SetText then flipFramesBox.SetText(tostring(imgDraft.FlipFrames)) end
-                            if flipFpsSlider and flipFpsSlider.SetValue then flipFpsSlider.SetValue(imgDraft.FlipFPS, false) end
-                            if flipEasingDrop and flipEasingDrop.SetSelected then flipEasingDrop.SetSelected(imgDraft.FlipEasing, false) end
-                            if flipLoopToggle and flipLoopToggle.SetState then flipLoopToggle.SetState(imgDraft.FlipLoop, false) end
-                            if imgBGToggle and imgBGToggle.SetState then imgBGToggle.SetState(imgDraft.IsBG, false) end
-                            if imgAboveToggle then
-                                if imgAboveToggle.SetState then imgAboveToggle.SetState(imgDraft.DecorAbove, false) end
-                                if imgAboveToggle.Frame then imgAboveToggle.Frame.Visible = not imgDraft.IsBG end
-                            end
-                            _suppressLiveUpdate = false
-                            RefreshFlipbookVisibility()
-                            Window:Notify("Custom image", "Live-editing '" .. e.Name .. "' — changes apply instantly.", 2.5)
-                            return
+                liveInst.Parent = GetLayerForEntry(entry)
+                ApplyEntryToImageLabel(liveInst, entry)
+                tbTitle.Text = "Editing: " .. tostring(entry.Name) .. "  (Right-click for options)"
+            end
+
+            trackE(RunService.Heartbeat:Connect(function()
+                if entry.IsFlipbook and gizmoImg and gizmoImg.Parent and liveInst and liveInst.Parent then
+                    gizmoImg.ImageRectSize = liveInst.ImageRectSize
+                    gizmoImg.ImageRectOffset = liveInst.ImageRectOffset
+                end
+            end))
+
+            local activeMenu = nil
+            local function CloseContextMenu()
+                if activeMenu and activeMenu.Parent then activeMenu:Destroy() end
+                activeMenu = nil
+            end
+
+            local dragMode = nil
+            local dragStart = nil
+            local startState = nil
+            local rotStartAngle = 0
+
+            local function BeginDrag(mode, input)
+                CloseContextMenu()
+                dragMode = mode
+                dragStart = Vector2.new(input.Position.X, input.Position.Y)
+                startState = {
+                    PosX = tonumber(entry.PosX) or 50,
+                    PosY = tonumber(entry.PosY) or 50,
+                    SizeW = tonumber(entry.SizeW) or 160,
+                    SizeH = tonumber(entry.SizeH) or 160,
+                    Rotation = tonumber(entry.Rotation) or 0,
+                }
+                if mode == "rot_red" or mode == "rot_green" then
+                    local gc = gizmo.AbsolutePosition + gizmo.AbsoluteSize * 0.5
+                    rotStartAngle = math.deg(math.atan2(input.Position.Y - gc.Y, input.Position.X - gc.X))
+                    angleBadge.Text = string.format("%d°", math.floor(startState.Rotation + 0.5))
+                    angleBadge.Visible = true
+                end
+            end
+
+            -- Drag inside gizmo body to move
+            trackE(gizmo.InputBegan:Connect(function(input)
+                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                    BeginDrag("move", input)
+                end
+            end))
+
+            -- 8 white resize handle dots (corners + sides)
+            local handleDefs = {
+                { id = "tl", ax = 0,   ay = 0   },
+                { id = "t",  ax = 0.5, ay = 0   },
+                { id = "tr", ax = 1,   ay = 0   },
+                { id = "r",  ax = 1,   ay = 0.5 },
+                { id = "br", ax = 1,   ay = 1   },
+                { id = "b",  ax = 0.5, ay = 1   },
+                { id = "bl", ax = 0,   ay = 1   },
+                { id = "l",  ax = 0,   ay = 0.5 },
+            }
+            for _, hd in ipairs(handleDefs) do
+                local hBtn = Instance.new("TextButton")
+                hBtn.Name = "Handle_" .. hd.id
+                hBtn.Size = UDim2.new(0, 11, 0, 11)
+                hBtn.AnchorPoint = Vector2.new(0.5, 0.5)
+                hBtn.Position = UDim2.new(hd.ax, 0, hd.ay, 0)
+                hBtn.BackgroundColor3 = Color3.new(1, 1, 1)
+                hBtn.BorderSizePixel = 0
+                hBtn.Text = ""
+                hBtn.ZIndex = 138
+                hBtn.Parent = gizmo
+                local hc = Instance.new("UICorner"); hc.CornerRadius = UDim.new(1, 0); hc.Parent = hBtn
+                local hs = Instance.new("UIStroke"); hs.Thickness = 1.5; hs.Color = accent; hs.Parent = hBtn
+                trackE(hBtn.InputBegan:Connect(function(input)
+                    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                        BeginDrag("scale_" .. hd.id, input)
+                    end
+                end))
+            end
+
+            -- Red (left) and Green (right) round rotation dots above the box
+            local function MakeRotDot(mode, offsetX, color)
+                local dot = Instance.new("TextButton")
+                dot.Name = mode
+                dot.Size = UDim2.new(0, 13, 0, 13)
+                dot.AnchorPoint = Vector2.new(0.5, 0.5)
+                dot.Position = UDim2.new(0.5, offsetX, 0, -16)
+                dot.BackgroundColor3 = color
+                dot.BorderSizePixel = 0
+                dot.Text = ""
+                dot.ZIndex = 139
+                dot.Parent = gizmo
+                local dc = Instance.new("UICorner"); dc.CornerRadius = UDim.new(1, 0); dc.Parent = dot
+                local ds = Instance.new("UIStroke"); ds.Thickness = 1.5; ds.Color = Color3.new(1, 1, 1); ds.Transparency = 0.25; ds.Parent = dot
+                trackE(dot.InputBegan:Connect(function(input)
+                    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                        BeginDrag(mode, input)
+                    end
+                end))
+            end
+            MakeRotDot("rot_red", -14, Color3.fromRGB(240, 72, 88))
+            MakeRotDot("rot_green", 14, Color3.fromRGB(68, 214, 128))
+
+            -- Right-click context menu near click position
+            local function OpenContextMenu(clickPos)
+                CloseContextMenu()
+                local menu = Instance.new("Frame")
+                menu.Name = "ImageContextMenu"
+                menu.Size = UDim2.new(0, 216, 0, 250)
+                local vp = GetViewportSizeSafe()
+                local mx = math.clamp(clickPos.X, 10, math.max(10, vp.X - 226))
+                local my = math.clamp(clickPos.Y, 10, math.max(10, vp.Y - 260))
+                menu.Position = UDim2.new(0, mx, 0, my)
+                menu.BackgroundColor3 = theme.MainBG or theme.CardBG
+                menu.BackgroundTransparency = 0.03
+                menu.BorderSizePixel = 0
+                menu.Active = true
+                menu.ZIndex = 150
+                menu.Parent = blocker
+                activeMenu = menu
+                local mc = Instance.new("UICorner"); mc.CornerRadius = UDim.new(0, 10); mc.Parent = menu
+                local ms = Instance.new("UIStroke"); ms.Thickness = 1; ms.Color = div; ms.Transparency = 0.3; ms.Parent = menu
+                AddUIShadow(menu, 22, 0.55)
+
+                local mPad = Instance.new("UIPadding")
+                mPad.PaddingTop = UDim.new(0, 8); mPad.PaddingBottom = UDim.new(0, 8)
+                mPad.PaddingLeft = UDim.new(0, 8); mPad.PaddingRight = UDim.new(0, 8)
+                mPad.Parent = menu
+                local mLay = Instance.new("UIListLayout")
+                mLay.SortOrder = Enum.SortOrder.LayoutOrder
+                mLay.Padding = UDim.new(0, 6)
+                mLay.Parent = menu
+
+                -- Name input
+                local nameBox = Instance.new("TextBox")
+                nameBox.Size = UDim2.new(1, 0, 0, 26)
+                nameBox.BackgroundColor3 = dark
+                nameBox.BorderSizePixel = 0
+                nameBox.FontFace = FontFingerPaintRegular
+                nameBox.PlaceholderText = "Image name..."
+                nameBox.Text = tostring(entry.Name)
+                nameBox.TextColor3 = theme.Text
+                nameBox.TextSize = 11
+                nameBox.ClearTextOnFocus = false
+                nameBox.LayoutOrder = 1
+                nameBox.ZIndex = 151
+                nameBox.Parent = menu
+                local nbC = Instance.new("UICorner"); nbC.CornerRadius = UDim.new(0, 6); nbC.Parent = nameBox
+                trackE(nameBox.FocusLost:Connect(function()
+                    local newN = nameBox.Text:gsub("^%s+", ""):gsub("%s+$", "")
+                    if newN ~= "" and newN ~= entry.Name then
+                        local oldN = entry.Name
+                        entry.Name = newN
+                        if Window._CustomImageInstances[oldN] then
+                            Window._CustomImageInstances[newN] = Window._CustomImageInstances[oldN]
+                            Window._CustomImageInstances[oldN] = nil
                         end
+                        SyncGizmo()
+                    end
+                end))
+
+                -- Scale type row
+                local scaleRow = Instance.new("Frame")
+                scaleRow.Size = UDim2.new(1, 0, 0, 24)
+                scaleRow.BackgroundTransparency = 1
+                scaleRow.LayoutOrder = 2
+                scaleRow.ZIndex = 151
+                scaleRow.Parent = menu
+                local srLay = Instance.new("UIListLayout"); srLay.FillDirection = Enum.FillDirection.Horizontal; srLay.Padding = UDim.new(0, 4); srLay.Parent = scaleRow
+                local scaleBtns = {}
+                local function repaintScale()
+                    for opt, b in pairs(scaleBtns) do
+                        local act = (tostring(entry.ScaleType or "Fit") == opt)
+                        b.BackgroundColor3 = act and accent or dark
+                        b.TextColor3 = act and GetOnAccent(accent) or theme.Text
                     end
                 end
-            },
-            {
-                Text = "Delete",
-                Callback = function()
-                    if not selectedImgName or selectedImgName == "None" then
-                        Window:Notify("Custom image", "Select an image to delete.", 2.5)
-                        return
+                for _, opt in ipairs({"Fit", "Stretch", "Crop"}) do
+                    local b = Instance.new("TextButton")
+                    b.Size = UDim2.new(1 / 3, -3, 1, 0)
+                    b.BorderSizePixel = 0; b.FontFace = FontFingerPaintRegular; b.Text = opt; b.TextSize = 10; b.ZIndex = 152; b.Parent = scaleRow
+                    local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(0, 6); bc.Parent = b
+                    scaleBtns[opt] = b
+                    trackE(b.MouseButton1Click:Connect(function()
+                        PlayClickSFX(); entry.ScaleType = opt; repaintScale(); SyncGizmo()
+                    end))
+                end
+                repaintScale()
+
+                -- Layer row (BG / Above / Under)
+                local layerRow = Instance.new("Frame")
+                layerRow.Size = UDim2.new(1, 0, 0, 24)
+                layerRow.BackgroundTransparency = 1
+                layerRow.LayoutOrder = 3
+                layerRow.ZIndex = 151
+                layerRow.Parent = menu
+                local lrLay = Instance.new("UIListLayout"); lrLay.FillDirection = Enum.FillDirection.Horizontal; lrLay.Padding = UDim.new(0, 4); lrLay.Parent = layerRow
+                local layerBtns = {}
+                local function curLayerKey()
+                    if entry.IsBG then return "BG"
+                    elseif entry.DecorAbove == false then return "Under" end
+                    return "Above"
+                end
+                local function repaintLayer()
+                    local cur = curLayerKey()
+                    for opt, b in pairs(layerBtns) do
+                        local act = (cur == opt)
+                        b.BackgroundColor3 = act and accent or dark
+                        b.TextColor3 = act and GetOnAccent(accent) or theme.Text
                     end
-                    local target = selectedImgName
+                end
+                for _, opt in ipairs({"BG", "Above", "Under"}) do
+                    local b = Instance.new("TextButton")
+                    b.Size = UDim2.new(1 / 3, -3, 1, 0)
+                    b.BorderSizePixel = 0; b.FontFace = FontFingerPaintRegular; b.Text = opt; b.TextSize = 10; b.ZIndex = 152; b.Parent = layerRow
+                    local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(0, 6); bc.Parent = b
+                    layerBtns[opt] = b
+                    trackE(b.MouseButton1Click:Connect(function()
+                        PlayClickSFX()
+                        if opt == "BG" then entry.IsBG = true
+                        elseif opt == "Under" then entry.IsBG = false; entry.DecorAbove = false
+                        else entry.IsBG = false; entry.DecorAbove = true end
+                        repaintLayer(); SyncGizmo()
+                    end))
+                end
+                repaintLayer()
+
+                -- Transparency mini slider
+                local tWrap = Instance.new("Frame")
+                tWrap.Size = UDim2.new(1, 0, 0, 30)
+                tWrap.BackgroundTransparency = 1
+                tWrap.LayoutOrder = 4
+                tWrap.ZIndex = 151
+                tWrap.Parent = menu
+                local tLbl = Instance.new("TextLabel")
+                tLbl.Size = UDim2.new(1, 0, 0, 14)
+                tLbl.BackgroundTransparency = 1
+                tLbl.FontFace = FontFingerPaintRegular
+                tLbl.Text = "Transparency: " .. tostring(math.floor(tonumber(entry.Transparency) or 0)) .. "%"
+                tLbl.TextColor3 = theme.SubText; tLbl.TextSize = 10; tLbl.TextXAlignment = Enum.TextXAlignment.Left; tLbl.ZIndex = 152; tLbl.Parent = tWrap
+                local tBar = Instance.new("Frame")
+                tBar.Size = UDim2.new(1, 0, 0, 8); tBar.Position = UDim2.new(0, 0, 0, 18)
+                tBar.BackgroundColor3 = dark; tBar.BorderSizePixel = 0; tBar.ZIndex = 152; tBar.Parent = tWrap
+                local tbCr = Instance.new("UICorner"); tbCr.CornerRadius = UDim.new(1, 0); tbCr.Parent = tBar
+                local tFill = Instance.new("Frame")
+                tFill.Size = UDim2.new(math.clamp((tonumber(entry.Transparency) or 0) / 100, 0, 1), 0, 1, 0)
+                tFill.BackgroundColor3 = accent; tFill.BorderSizePixel = 0; tFill.ZIndex = 153; tFill.Parent = tBar
+                local tfCr = Instance.new("UICorner"); tfCr.CornerRadius = UDim.new(1, 0); tfCr.Parent = tFill
+                local tDrag = false
+                local function updateTrans(px)
+                    if tBar.AbsoluteSize.X <= 0 then return end
+                    local pct = math.clamp((px - tBar.AbsolutePosition.X) / tBar.AbsoluteSize.X, 0, 1)
+                    entry.Transparency = math.floor(pct * 100 + 0.5)
+                    tFill.Size = UDim2.new(pct, 0, 1, 0)
+                    tLbl.Text = "Transparency: " .. tostring(entry.Transparency) .. "%"
+                    SyncGizmo()
+                end
+                local tHit = Instance.new("TextButton")
+                tHit.Size = UDim2.new(1, 0, 1, 8); tHit.Position = UDim2.new(0, 0, 0, -4)
+                tHit.BackgroundTransparency = 1; tHit.Text = ""; tHit.ZIndex = 154; tHit.Parent = tBar
+                trackE(tHit.InputBegan:Connect(function(inp)
+                    if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+                        tDrag = true; updateTrans(inp.Position.X)
+                    end
+                end))
+                trackE(UserInputService.InputChanged:Connect(function(inp)
+                    if tDrag and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
+                        updateTrans(inp.Position.X)
+                    end
+                end))
+                trackE(UserInputService.InputEnded:Connect(function(inp)
+                    if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+                        tDrag = false
+                    end
+                end))
+
+                -- Color picker button
+                local colBtn = Instance.new("TextButton")
+                colBtn.Size = UDim2.new(1, 0, 0, 26)
+                colBtn.BackgroundColor3 = dark; colBtn.BorderSizePixel = 0; colBtn.Text = ""
+                colBtn.LayoutOrder = 5; colBtn.ZIndex = 151; colBtn.Parent = menu
+                local cbC = Instance.new("UICorner"); cbC.CornerRadius = UDim.new(0, 6); cbC.Parent = colBtn
+                local cbLbl = Instance.new("TextLabel")
+                cbLbl.Size = UDim2.new(1, -36, 1, 0); cbLbl.Position = UDim2.new(0, 10, 0, 0)
+                cbLbl.BackgroundTransparency = 1; cbLbl.FontFace = FontFingerPaintRegular
+                cbLbl.Text = "Image color"; cbLbl.TextColor3 = theme.Text; cbLbl.TextSize = 11
+                cbLbl.TextXAlignment = Enum.TextXAlignment.Left; cbLbl.ZIndex = 152; cbLbl.Parent = colBtn
+                local cbSw = Instance.new("Frame")
+                cbSw.Size = UDim2.new(0, 18, 0, 18); cbSw.AnchorPoint = Vector2.new(1, 0.5); cbSw.Position = UDim2.new(1, -6, 0.5, 0)
+                local okSc, scCol = pcall(function() return Color3.fromHex(entry.Color or "FFFFFF") end)
+                cbSw.BackgroundColor3 = okSc and scCol or Color3.new(1, 1, 1)
+                cbSw.BorderSizePixel = 0; cbSw.ZIndex = 152; cbSw.Parent = colBtn
+                local swC = Instance.new("UICorner"); swC.CornerRadius = UDim.new(0, 5); swC.Parent = cbSw
+                trackE(colBtn.MouseButton1Click:Connect(function()
+                    PlayClickSFX()
+                    local curC = cbSw.BackgroundColor3
+                    Window:OpenColorPicker("Image color", curC, function(newCol)
+                        entry.Color = newCol:ToHex()
+                        if cbSw and cbSw.Parent then cbSw.BackgroundColor3 = newCol end
+                        SyncGizmo()
+                    end)
+                end))
+
+                -- Flipbook edit button (opens Flipbook modal)
+                local flipBtn = Instance.new("TextButton")
+                flipBtn.Size = UDim2.new(1, 0, 0, 26)
+                flipBtn.BackgroundColor3 = dark:Lerp(accent, 0.2)
+                flipBtn.BorderSizePixel = 0
+                flipBtn.FontFace = FontTabBtn
+                flipBtn.Text = entry.IsFlipbook and "Flipbook edit (ON)" or "Flipbook edit"
+                flipBtn.TextColor3 = theme.Text
+                flipBtn.TextSize = 11
+                flipBtn.LayoutOrder = 6
+                flipBtn.ZIndex = 151
+                flipBtn.Parent = menu
+                local fbC = Instance.new("UICorner"); fbC.CornerRadius = UDim.new(0, 6); fbC.Parent = flipBtn
+                trackE(flipBtn.MouseButton1Click:Connect(function()
+                    PlayClickSFX()
+                    CloseContextMenu()
+                    OpenFlipbookModal(entry, function()
+                        SyncGizmo()
+                    end)
+                end))
+
+                -- Delete button
+                local delBtn = Instance.new("TextButton")
+                delBtn.Size = UDim2.new(1, 0, 0, 26)
+                delBtn.BackgroundColor3 = Color3.fromRGB(228, 68, 88)
+                delBtn.BackgroundTransparency = 0.2
+                delBtn.BorderSizePixel = 0
+                delBtn.FontFace = FontTabBtn
+                delBtn.Text = "Delete image"
+                delBtn.TextColor3 = Color3.new(1, 1, 1)
+                delBtn.TextSize = 11
+                delBtn.LayoutOrder = 7
+                delBtn.ZIndex = 151
+                delBtn.Parent = menu
+                local dbC = Instance.new("UICorner"); dbC.CornerRadius = UDim.new(0, 6); dbC.Parent = delBtn
+                trackE(delBtn.MouseButton1Click:Connect(function()
+                    PlayClickSFX()
+                    CloseContextMenu()
+                    local target = entry.Name
                     Window:Confirm({
                         Title = "Delete Image",
                         Message = "Delete custom image '" .. target .. "'?",
@@ -16153,23 +16683,448 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                                 end
                             end
                             _flipbookAnimStates[target] = nil
-                            if editingImgName == target then
-                                editingImgName = nil
-                                ClearPreviewImage()
-                            end
+                            clearE()
+                            if blocker and blocker.Parent then blocker:Destroy() end
                             Window:RebuildCustomImages()
-                            local names = GetCustomImageNames()
-                            selectedImgName = names[1]
-                            if imgDropObj and imgDropObj.RefreshOptions then
-                                imgDropObj.RefreshOptions(names)
-                                if imgDropObj.SetSelected then imgDropObj.SetSelected(selectedImgName, false) end
-                            end
+                            RefreshImageListUI()
                             Window:Notify("Custom image", "Deleted '" .. target .. "'.", 2.5)
                         end
                     })
+                end))
+            end
+
+            trackE(gizmo.InputBegan:Connect(function(input)
+                if input.UserInputType == Enum.UserInputType.MouseButton2 then
+                    OpenContextMenu(Vector2.new(input.Position.X, input.Position.Y))
                 end
-            }
-        }, 28)
+            end))
+
+            trackE(blocker.MouseButton1Click:Connect(function()
+                if activeMenu then CloseContextMenu() end
+            end))
+
+            trackE(UserInputService.InputChanged:Connect(function(input)
+                if not dragMode then return end
+                if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then return end
+                local mainAbsSize = MainContainer.AbsoluteSize
+                local uiScale = (UIScaleConstraint and UIScaleConstraint.Scale > 0) and UIScaleConstraint.Scale or 1
+                if mainAbsSize.X <= 0 or mainAbsSize.Y <= 0 then return end
+
+                if dragMode == "move" then
+                    local dx = input.Position.X - dragStart.X
+                    local dy = input.Position.Y - dragStart.Y
+                    entry.PosX = startState.PosX + (dx / mainAbsSize.X) * 100
+                    entry.PosY = startState.PosY + (dy / mainAbsSize.Y) * 100
+                    SyncGizmo()
+                elseif dragMode == "rot_red" or dragMode == "rot_green" then
+                    local gc = gizmo.AbsolutePosition + gizmo.AbsoluteSize * 0.5
+                    local curAngle = math.deg(math.atan2(input.Position.Y - gc.Y, input.Position.X - gc.X))
+                    local newRot = (startState.Rotation + (curAngle - rotStartAngle)) % 360
+                    entry.Rotation = math.floor(newRot + 0.5)
+                    angleBadge.Text = string.format("%d°", entry.Rotation)
+                    SyncGizmo()
+                elseif dragMode:sub(1, 6) == "scale_" then
+                    local id = dragMode:sub(7)
+                    local dx = (input.Position.X - dragStart.X) / uiScale
+                    local dy = (input.Position.Y - dragStart.Y) / uiScale
+                    local r = math.rad(startState.Rotation or 0)
+                    local ldx = dx * math.cos(-r) - dy * math.sin(-r)
+                    local ldy = dx * math.sin(-r) + dy * math.cos(-r)
+
+                    local sx, sy = 0, 0
+                    if id:find("l") then sx = -1 elseif id:find("r") then sx = 1 end
+                    if id:find("t") then sy = -1 elseif id:find("b") then sy = 1 end
+
+                    local newW = math.clamp(startState.SizeW + sx * ldx, 16, 1400)
+                    local newH = math.clamp(startState.SizeH + sy * ldy, 16, 1000)
+                    local shiftX = (newW - startState.SizeW) * sx * 0.5
+                    local shiftY = (newH - startState.SizeH) * sy * 0.5
+                    local wShiftX = shiftX * math.cos(r) - shiftY * math.sin(r)
+                    local wShiftY = shiftX * math.sin(r) + shiftY * math.cos(r)
+
+                    entry.SizeW = math.floor(newW + 0.5)
+                    entry.SizeH = math.floor(newH + 0.5)
+                    entry.PosX = startState.PosX + (wShiftX * uiScale / mainAbsSize.X) * 100
+                    entry.PosY = startState.PosY + (wShiftY * uiScale / mainAbsSize.Y) * 100
+                    SyncGizmo()
+                end
+            end))
+
+            trackE(UserInputService.InputEnded:Connect(function(input)
+                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                    dragMode = nil
+                    angleBadge.Visible = false
+                end
+            end))
+
+            local function CloseEditor(save)
+                CloseContextMenu()
+                clearE()
+                if not save then
+                    -- Restore backup
+                    for k, v in pairs(backup) do entry[k] = v end
+                    Window.CustomImages[entryIdx] = SerializeImageEntry(backup)
+                end
+                if blocker and blocker.Parent then blocker:Destroy() end
+                Window:RebuildCustomImages()
+                RefreshImageListUI()
+            end
+
+            trackE(doneBtn.MouseButton1Click:Connect(function()
+                PlayClickSFX()
+                CloseEditor(true)
+                Window:Notify("Custom image", "Saved changes to '" .. tostring(entry.Name) .. "'!", 2)
+            end))
+            trackE(cancelBtn.MouseButton1Click:Connect(function()
+                PlayClickSFX()
+                CloseEditor(false)
+            end))
+
+            SyncGizmo()
+        end
+
+        -- Clean "+ New image" Creation Modal
+        OpenNewImageModal = function()
+            local theme = Window.CurrentTheme or Library.ThemePresets.Dark
+            local accent = theme.ButtonBG or Color3.fromRGB(110, 150, 255)
+            local div = theme.Divider or Color3.fromRGB(65, 70, 88)
+            local dark = GetThemedDarkColor(theme)
+
+            local backdrop = Instance.new("Frame")
+            backdrop.Size = UDim2.new(1, 0, 1, 0)
+            backdrop.BackgroundColor3 = Color3.new(0, 0, 0)
+            backdrop.BackgroundTransparency = 1
+            backdrop.Active = true
+            backdrop.ZIndex = 150
+            backdrop.Parent = ScriptUi
+
+            local nConns = {}
+            local function trackN(c) table.insert(nConns, c); TrackConn(c); return c end
+            local function clearN()
+                for _, c in ipairs(nConns) do pcall(function() if c and c.Disconnect then c:Disconnect() end end) end
+                table.clear(nConns)
+            end
+
+            local card = Instance.new("Frame")
+            card.Size = UDim2.new(0, 310, 0, 266)
+            card.AnchorPoint = Vector2.new(0.5, 0.5)
+            card.Position = UDim2.new(0.5, 0, 0.5, 0)
+            card.BackgroundColor3 = theme.MainBG or theme.CardBG
+            card.BackgroundTransparency = 0.03
+            card.BorderSizePixel = 0
+            card.Active = true
+            card.ZIndex = 151
+            card.Parent = backdrop
+            local cScale = Instance.new("UIScale"); cScale.Scale = 0.93; cScale.Parent = card
+            local cCorner = Instance.new("UICorner"); cCorner.CornerRadius = UDim.new(0, 13); cCorner.Parent = card
+            AttachModalGlowStroke(card, trackN)
+            AddUIShadow(card, 28, 0.6)
+
+            local hdr = Instance.new("TextLabel")
+            hdr.Size = UDim2.new(1, -28, 0, 38)
+            hdr.Position = UDim2.new(0, 14, 0, 2)
+            hdr.BackgroundTransparency = 1
+            hdr.FontFace = FontFingerPaintBold
+            hdr.Text = "Add custom image"
+            hdr.TextColor3 = theme.Text
+            hdr.TextSize = 13
+            hdr.TextXAlignment = Enum.TextXAlignment.Left
+            hdr.ZIndex = 152
+            hdr.Parent = card
+
+            local hDiv = Instance.new("ImageLabel")
+            hDiv.Size = UDim2.new(1, -24, 0, 2); hDiv.Position = UDim2.new(0, 12, 0, 40)
+            hDiv.BackgroundTransparency = 1; hDiv.Image = "rbxassetid://133887791984569"
+            hDiv.ImageColor3 = div; hDiv.ImageTransparency = 0.2; hDiv.ZIndex = 152; hDiv.Parent = card
+
+            -- Live preview thumbnail
+            local pvFrame = Instance.new("Frame")
+            pvFrame.Size = UDim2.new(0, 68, 0, 68); pvFrame.Position = UDim2.new(0, 14, 0, 52)
+            pvFrame.BackgroundColor3 = dark; pvFrame.BorderSizePixel = 0; pvFrame.ZIndex = 152; pvFrame.Parent = card
+            local pfC = Instance.new("UICorner"); pfC.CornerRadius = UDim.new(0, 8); pfC.Parent = pvFrame
+            local pvImg = Instance.new("ImageLabel")
+            pvImg.Size = UDim2.new(1, -8, 1, -8); pvImg.Position = UDim2.new(0, 4, 0, 4)
+            pvImg.BackgroundTransparency = 1; pvImg.ScaleType = Enum.ScaleType.Fit; pvImg.ZIndex = 153; pvImg.Parent = pvFrame
+
+            local nameInput = Instance.new("TextBox")
+            nameInput.Size = UDim2.new(1, -104, 0, 30); nameInput.Position = UDim2.new(0, 90, 0, 52)
+            nameInput.BackgroundColor3 = dark; nameInput.BorderSizePixel = 0; nameInput.FontFace = FontFingerPaintRegular
+            nameInput.PlaceholderText = "Image name (e.g. Logo)"; nameInput.PlaceholderColor3 = theme.SubText
+            nameInput.Text = ""; nameInput.TextColor3 = theme.Text; nameInput.TextSize = 11
+            nameInput.ClearTextOnFocus = false; nameInput.ZIndex = 152; nameInput.Parent = card
+            local niC = Instance.new("UICorner"); niC.CornerRadius = UDim.new(0, 7); niC.Parent = nameInput
+
+            local idInput = Instance.new("TextBox")
+            idInput.Size = UDim2.new(1, -104, 0, 30); idInput.Position = UDim2.new(0, 90, 0, 90)
+            idInput.BackgroundColor3 = dark; idInput.BorderSizePixel = 0; idInput.FontFace = FontFingerPaintRegular
+            idInput.PlaceholderText = "Image ID or rbxassetid://"; idInput.PlaceholderColor3 = theme.SubText
+            idInput.Text = ""; idInput.TextColor3 = theme.Text; idInput.TextSize = 11
+            idInput.ClearTextOnFocus = false; idInput.ZIndex = 152; idInput.Parent = card
+            local iiC = Instance.new("UICorner"); iiC.CornerRadius = UDim.new(0, 7); iiC.Parent = idInput
+
+            trackN(idInput:GetPropertyChangedSignal("Text"):Connect(function()
+                pvImg.Image = NormalizeImageAsset(idInput.Text)
+            end))
+
+            local layerLbl = Instance.new("TextLabel")
+            layerLbl.Size = UDim2.new(1, -28, 0, 14); layerLbl.Position = UDim2.new(0, 14, 0, 134)
+            layerLbl.BackgroundTransparency = 1; layerLbl.FontFace = FontFingerPaintRegular
+            layerLbl.Text = "Layer mode"; layerLbl.TextColor3 = theme.SubText; layerLbl.TextSize = 10
+            layerLbl.TextXAlignment = Enum.TextXAlignment.Left; layerLbl.ZIndex = 152; layerLbl.Parent = card
+
+            local chosenMode = "Above"
+            local modeRow = Instance.new("Frame")
+            modeRow.Size = UDim2.new(1, -28, 0, 28); modeRow.Position = UDim2.new(0, 14, 0, 152)
+            modeRow.BackgroundTransparency = 1; modeRow.ZIndex = 152; modeRow.Parent = card
+            local mrLay = Instance.new("UIListLayout"); mrLay.FillDirection = Enum.FillDirection.Horizontal; mrLay.Padding = UDim.new(0, 6); mrLay.Parent = modeRow
+            local modeBtns = {}
+            local function repaintMode()
+                for opt, b in pairs(modeBtns) do
+                    local act = (chosenMode == opt)
+                    b.BackgroundColor3 = act and accent or dark
+                    b.TextColor3 = act and GetOnAccent(accent) or theme.Text
+                end
+            end
+            for _, opt in ipairs({"BG", "Above", "Under"}) do
+                local b = Instance.new("TextButton")
+                b.Size = UDim2.new(1 / 3, -4, 1, 0); b.BorderSizePixel = 0
+                b.FontFace = FontFingerPaintRegular; b.Text = opt; b.TextSize = 11; b.ZIndex = 153; b.Parent = modeRow
+                local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(0, 7); bc.Parent = b
+                modeBtns[opt] = b
+                trackN(b.MouseButton1Click:Connect(function() PlayClickSFX(); chosenMode = opt; repaintMode() end))
+            end
+            repaintMode()
+
+            local cancelB = Instance.new("TextButton")
+            cancelB.Size = UDim2.new(0.46, -14, 0, 32); cancelB.Position = UDim2.new(0, 14, 1, -44)
+            cancelB.BackgroundColor3 = dark; cancelB.BorderSizePixel = 0; cancelB.FontFace = FontFingerPaintRegular
+            cancelB.Text = "Cancel"; cancelB.TextColor3 = theme.Text; cancelB.TextSize = 12; cancelB.ZIndex = 152; cancelB.Parent = card
+            local cbCr = Instance.new("UICorner"); cbCr.CornerRadius = UDim.new(0, 8); cbCr.Parent = cancelB
+
+            local createB = Instance.new("TextButton")
+            createB.Size = UDim2.new(0.50, -14, 0, 32); createB.Position = UDim2.new(0.50, 0, 1, -44)
+            createB.BackgroundColor3 = accent; createB.BorderSizePixel = 0; createB.FontFace = FontTabBtn
+            createB.Text = "Create & edit"; createB.TextColor3 = GetOnAccent(accent); createB.TextSize = 12; createB.ZIndex = 152; createB.Parent = card
+            local crBC = Instance.new("UICorner"); crBC.CornerRadius = UDim.new(0, 8); crBC.Parent = createB
+
+            local function closeNew()
+                clearN()
+                TweenService:Create(backdrop, TweenInfo.new(0.15), { BackgroundTransparency = 1 }):Play()
+                TweenService:Create(cScale, TweenInfo.new(0.15), { Scale = 0.93 }):Play()
+                task.delay(0.16, function() if backdrop and backdrop.Parent then backdrop:Destroy() end end)
+            end
+            trackN(cancelB.MouseButton1Click:Connect(function() PlayClickSFX(); closeNew() end))
+            trackN(createB.MouseButton1Click:Connect(function()
+                PlayClickSFX()
+                local normId = NormalizeImageAsset(idInput.Text)
+                if normId == "" then
+                    Window:Notify("Custom image", "Enter an image ID first.", 3)
+                    return
+                end
+                local cleanName = nameInput.Text:gsub("^%s+", ""):gsub("%s+$", "")
+                if cleanName == "" then
+                    cleanName = "Image_" .. tostring(#Window.CustomImages + 1)
+                end
+                -- Deduplicate name
+                local baseName, n = cleanName, 2
+                local exists = true
+                while exists do
+                    exists = false
+                    for _, e in ipairs(Window.CustomImages) do
+                        if e.Name == cleanName then exists = true; break end
+                    end
+                    if exists then cleanName = baseName .. "_" .. n; n = n + 1 end
+                end
+                local record = SerializeImageEntry({
+                    Name = cleanName,
+                    ImageId = normId,
+                    IsBG = (chosenMode == "BG"),
+                    DecorAbove = (chosenMode ~= "Under"),
+                    PosX = 50, PosY = 50, SizeW = 160, SizeH = 160,
+                    Rotation = 0, Transparency = 0, Color = "FFFFFF", ScaleType = "Fit",
+                })
+                table.insert(Window.CustomImages, record)
+                Window:RebuildCustomImages()
+                RefreshImageListUI()
+                closeNew()
+                task.delay(0.18, function()
+                    OpenImageCanvasEditor(cleanName)
+                end)
+            end))
+
+            TweenService:Create(backdrop, TweenInfo.new(0.18), { BackgroundTransparency = 0.55 }):Play()
+            TweenService:Create(cScale, TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+        end
+
+        -- Bespoke Custom Images Section UI inside Settings
+        SettingsTab.CurrentSectionContainer = nil
+        local customImgSection = SettingsTab:AddSection("Custom images", true)
+
+        local imgListHost = Instance.new("Frame")
+        imgListHost.Name = GenerateSafeName("CustomImageList")
+        imgListHost.Size = UDim2.new(1, 0, 0, 0)
+        imgListHost.AutomaticSize = Enum.AutomaticSize.Y
+        imgListHost.BackgroundTransparency = 1
+        imgListHost.BorderSizePixel = 0
+        imgListHost.ZIndex = 7
+        imgListHost.Parent = customImgSection.Container
+
+        local imgListLayout = Instance.new("UIListLayout")
+        imgListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+        imgListLayout.Padding = UDim.new(0, 6)
+        imgListLayout.Parent = imgListHost
+
+        RefreshImageListUI = function()
+            for _, ch in ipairs(imgListHost:GetChildren()) do
+                if ch:IsA("GuiObject") then ch:Destroy() end
+            end
+            local theme = Window.CurrentTheme or Library.ThemePresets.Dark
+            local accent = theme.ButtonBG or Color3.fromRGB(110, 150, 255)
+            local div = theme.Divider or Color3.fromRGB(65, 70, 88)
+            local dark = GetThemedDarkColor(theme)
+
+            -- Top bar with "+ New image" button
+            local addBtn = Instance.new("TextButton")
+            addBtn.Size = UDim2.new(1, 0, 0, 32)
+            addBtn.BackgroundColor3 = dark:Lerp(accent, 0.22)
+            addBtn.BorderSizePixel = 0
+            addBtn.FontFace = FontTabBtn
+            addBtn.Text = "+  New custom image"
+            addBtn.TextColor3 = theme.Text
+            addBtn.TextSize = 12
+            addBtn.LayoutOrder = 0
+            addBtn.ZIndex = 8
+            addBtn.Parent = imgListHost
+            local abC = Instance.new("UICorner"); abC.CornerRadius = UDim.new(0, 8); abC.Parent = addBtn
+            local abS = Instance.new("UIStroke"); abS.Thickness = 1; abS.Color = accent; abS.Transparency = 0.55; abS.Parent = addBtn
+            addBtn.MouseButton1Click:Connect(function() PlayClickSFX(); OpenNewImageModal() end)
+
+            if #Window.CustomImages == 0 then
+                local empty = Instance.new("TextLabel")
+                empty.Size = UDim2.new(1, 0, 0, 28)
+                empty.BackgroundTransparency = 1
+                empty.FontFace = FontFingerPaintRegular
+                empty.Text = "No custom images yet. Click '+ New custom image' to add one."
+                empty.TextColor3 = theme.SubText
+                empty.TextSize = 11
+                empty.LayoutOrder = 1
+                empty.ZIndex = 8
+                empty.Parent = imgListHost
+            else
+                for idx, entry in ipairs(Window.CustomImages) do
+                    local row = Instance.new("Frame")
+                    row.Name = "ImgItemCard_" .. tostring(idx)
+                    row.Size = UDim2.new(1, 0, 0, 46)
+                    row.BackgroundColor3 = dark
+                    row.BackgroundTransparency = 0.15
+                    row.BorderSizePixel = 0
+                    row.LayoutOrder = idx
+                    row.ZIndex = 8
+                    row.Parent = imgListHost
+                    local rc = Instance.new("UICorner"); rc.CornerRadius = UDim.new(0, 8); rc.Parent = row
+                    local rs = Instance.new("UIStroke"); rs.Thickness = 1; rs.Color = div; rs.Transparency = 0.6; rs.Parent = row
+
+                    local thumb = Instance.new("ImageLabel")
+                    thumb.Size = UDim2.new(0, 32, 0, 32)
+                    thumb.Position = UDim2.new(0, 7, 0.5, -16)
+                    thumb.BackgroundColor3 = theme.CardBG
+                    thumb.BorderSizePixel = 0
+                    thumb.ScaleType = Enum.ScaleType.Fit
+                    thumb.Image = NormalizeImageAsset(entry.ImageId)
+                    thumb.ZIndex = 9
+                    thumb.Parent = row
+                    local tc = Instance.new("UICorner"); tc.CornerRadius = UDim.new(0, 6); tc.Parent = thumb
+
+                    local nameLbl = Instance.new("TextLabel")
+                    nameLbl.Name = "Title"
+                    nameLbl.Size = UDim2.new(1, -158, 0, 18)
+                    nameLbl.Position = UDim2.new(0, 48, 0, 6)
+                    nameLbl.BackgroundTransparency = 1
+                    nameLbl.FontFace = FontFingerPaintBold
+                    nameLbl.Text = tostring(entry.Name)
+                    nameLbl.TextColor3 = theme.Text
+                    nameLbl.TextSize = 12
+                    nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
+                    nameLbl.TextXAlignment = Enum.TextXAlignment.Left
+                    nameLbl.ZIndex = 9
+                    nameLbl.Parent = row
+
+                    local layerTxt = entry.IsBG and "BG image" or (entry.DecorAbove == false and "Under UI" or "Above UI")
+                    if entry.IsFlipbook then layerTxt = layerTxt .. " · Flipbook" end
+                    local metaLbl = Instance.new("TextLabel")
+                    metaLbl.Name = "Desc"
+                    metaLbl.Size = UDim2.new(1, -158, 0, 14)
+                    metaLbl.Position = UDim2.new(0, 48, 0, 24)
+                    metaLbl.BackgroundTransparency = 1
+                    metaLbl.FontFace = FontFingerPaintRegular
+                    metaLbl.Text = layerTxt
+                    metaLbl.TextColor3 = theme.SubText
+                    metaLbl.TextSize = 10
+                    metaLbl.TextTruncate = Enum.TextTruncate.AtEnd
+                    metaLbl.TextXAlignment = Enum.TextXAlignment.Left
+                    metaLbl.ZIndex = 9
+                    metaLbl.Parent = row
+
+                    local editBtn = Instance.new("TextButton")
+                    editBtn.Size = UDim2.new(0, 56, 0, 26)
+                    editBtn.AnchorPoint = Vector2.new(1, 0.5)
+                    editBtn.Position = UDim2.new(1, -38, 0.5, 0)
+                    editBtn.BackgroundColor3 = accent
+                    editBtn.BorderSizePixel = 0
+                    editBtn.FontFace = FontTabBtn
+                    editBtn.Text = "Edit"
+                    editBtn.TextColor3 = GetOnAccent(accent)
+                    editBtn.TextSize = 11
+                    editBtn.ZIndex = 9
+                    editBtn.Parent = row
+                    local ec = Instance.new("UICorner"); ec.CornerRadius = UDim.new(0, 6); ec.Parent = editBtn
+                    local eName = entry.Name
+                    editBtn.MouseButton1Click:Connect(function()
+                        PlayClickSFX()
+                        OpenImageCanvasEditor(eName)
+                    end)
+
+                    local delBtn = Instance.new("ImageButton")
+                    delBtn.Size = UDim2.new(0, 26, 0, 26)
+                    delBtn.AnchorPoint = Vector2.new(1, 0.5)
+                    delBtn.Position = UDim2.new(1, -8, 0.5, 0)
+                    delBtn.BackgroundColor3 = Color3.fromRGB(228, 68, 88)
+                    delBtn.BackgroundTransparency = 0.25
+                    delBtn.BorderSizePixel = 0
+                    delBtn.Image = Library:GetIcon("trash-2") or "rbxassetid://10747362393"
+                    delBtn.ImageColor3 = Color3.new(1, 1, 1)
+                    delBtn.ZIndex = 9
+                    delBtn.Parent = row
+                    local dc = Instance.new("UICorner"); dc.CornerRadius = UDim.new(0, 6); dc.Parent = delBtn
+                    delBtn.MouseButton1Click:Connect(function()
+                        PlayClickSFX()
+                        Window:Confirm({
+                            Title = "Delete Image",
+                            Message = "Delete custom image '" .. eName .. "'?",
+                            ConfirmText = "Delete",
+                            CancelText = "Cancel",
+                            OnConfirm = function()
+                                for i = #Window.CustomImages, 1, -1 do
+                                    if Window.CustomImages[i].Name == eName then
+                                        table.remove(Window.CustomImages, i)
+                                    end
+                                end
+                                _flipbookAnimStates[eName] = nil
+                                Window:RebuildCustomImages()
+                                RefreshImageListUI()
+                                Window:Notify("Custom image", "Deleted '" .. eName .. "'.", 2.5)
+                            end
+                        })
+                    end)
+                end
+            end
+
+            if SettingsTab and SettingsTab.UpdateCanvasSize then
+                SettingsTab:UpdateCanvasSize()
+            end
+        end
+
+        RefreshImageListUI()
 
         -- Reset current section container so ConfigSection sits cleanly on ContentFrame
         SettingsTab.CurrentSectionContainer = nil
