@@ -9906,7 +9906,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     -- Init Spiderweb Background at ZIndex 2 (Above LeftFrame & MainFrame panel backgrounds, below UI contents)
     InitSpiderwebBackground(MainContainer, ScriptUi)
 
-    -- Content Overlay Layer (ZIndex 21 for all UI controls, cards, tab buttons, dividers, and text)
+    -- Content Overlay Layer (ZIndex 22 so CustomImagesBGLayer at 21 sits above panel frames and behind UI controls)
     local ContentOverlay = Instance.new("Frame")
     ContentOverlay.Name = "ContentOverlay"
     ContentOverlay.Size = UDim2.new(1, 0, 1, -42)
@@ -9914,7 +9914,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     ContentOverlay.BackgroundTransparency = 1
     ContentOverlay.BorderSizePixel = 0
     ContentOverlay.ClipsDescendants = false
-    ContentOverlay.ZIndex = 21
+    ContentOverlay.ZIndex = 22
     ContentOverlay.Parent = MainContainer
 
     local SidebarIndicatorLayer = Instance.new("Frame")
@@ -15492,7 +15492,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             }
         }, 28)
 
-        -- Custom Images Manager (compact, live-updating, flipbook support)
+        -- Custom Images Manager (compact, live-updating, flipbook + 3 layer modes)
+        -- Decor (above UI, can go past edges)
         local CustomImagesLayer = Instance.new("Frame")
         CustomImagesLayer.Name = "CustomImagesLayer"
         CustomImagesLayer.Size = UDim2.new(1, 0, 1, 0)
@@ -15503,6 +15504,42 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         CustomImagesLayer.ZIndex = 25
         CustomImagesLayer.Parent = MainContainer
         Window.CustomImagesLayer = CustomImagesLayer
+
+        -- Under UI (behind entire UI, can go past edges)
+        local CustomImagesUnderLayer = Instance.new("Frame")
+        CustomImagesUnderLayer.Name = "CustomImagesUnderLayer"
+        CustomImagesUnderLayer.Size = UDim2.new(1, 0, 1, 0)
+        CustomImagesUnderLayer.Position = UDim2.new(0, 0, 0, 0)
+        CustomImagesUnderLayer.BackgroundTransparency = 1
+        CustomImagesUnderLayer.BorderSizePixel = 0
+        CustomImagesUnderLayer.ClipsDescendants = false
+        CustomImagesUnderLayer.ZIndex = 0
+        CustomImagesUnderLayer.Parent = MainContainer
+        Window.CustomImagesUnderLayer = CustomImagesUnderLayer
+
+        -- BG image (above Main/Top/Left/Bottom frames, behind ContentOverlay, clipped to UI corners)
+        local CustomImagesBGLayer = Instance.new("Frame")
+        CustomImagesBGLayer.Name = "CustomImagesBGLayer"
+        CustomImagesBGLayer.Size = UDim2.new(1, 0, 1, 0)
+        CustomImagesBGLayer.Position = UDim2.new(0, 0, 0, 0)
+        CustomImagesBGLayer.BackgroundTransparency = 1
+        CustomImagesBGLayer.BorderSizePixel = 0
+        CustomImagesBGLayer.ClipsDescendants = true
+        CustomImagesBGLayer.ZIndex = 21
+        CustomImagesBGLayer.Parent = MainContainer
+        local bgLayerCorner = Instance.new("UICorner")
+        bgLayerCorner.CornerRadius = UDim.new(0, 13)
+        bgLayerCorner.Parent = CustomImagesBGLayer
+        Window.CustomImagesBGLayer = CustomImagesBGLayer
+
+        local function GetLayerForEntry(entry)
+            if type(entry) == "table" and entry.IsBG == true then
+                return CustomImagesBGLayer
+            elseif type(entry) == "table" and entry.DecorAbove == false then
+                return CustomImagesUnderLayer
+            end
+            return CustomImagesLayer
+        end
 
         Window.CustomImages = Window.CustomImages or {}
         Window._CustomImageInstances = {}
@@ -15696,6 +15733,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 FlipLoop = (e.FlipLoop ~= false),
                 FlipEasing = tostring(e.FlipEasing or "Linear"),
                 SheetSize = tostring(e.SheetSize or "1024x1024"),
+                IsBG = e.IsBG == true,
+                DecorAbove = (e.DecorAbove ~= false),
             }
         end
 
@@ -15712,7 +15751,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                     img.BorderSizePixel = 0
                     img.AnchorPoint = Vector2.new(0.5, 0.5)
                     ApplyEntryToImageLabel(img, entry)
-                    img.Parent = CustomImagesLayer
+                    img.Parent = GetLayerForEntry(entry)
                     Window._CustomImageInstances[entry.Name] = img
                 end
             end
@@ -15781,6 +15820,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             FlipLoop = true,
             FlipEasing = "Linear",
             SheetSize = "1024x1024",
+            IsBG = false,
+            DecorAbove = true,
         }
         local editingImgName = nil
         local selectedImgName = "None"
@@ -15817,9 +15858,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                             inst.BackgroundTransparency = 1
                             inst.BorderSizePixel = 0
                             inst.AnchorPoint = Vector2.new(0.5, 0.5)
-                            inst.Parent = CustomImagesLayer
                             Window._CustomImageInstances[editingImgName] = inst
                         end
+                        inst.Parent = GetLayerForEntry(updated)
                         ApplyEntryToImageLabel(inst, updated)
                         EnsureFlipbookDriver()
                         return
@@ -15836,9 +15877,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 pImg.BackgroundTransparency = 1
                 pImg.BorderSizePixel = 0
                 pImg.AnchorPoint = Vector2.new(0.5, 0.5)
-                pImg.Parent = CustomImagesLayer
                 Window._CustomImagePreview = pImg
             end
+            Window._CustomImagePreview.Parent = GetLayerForEntry(previewEntry)
             ApplyEntryToImageLabel(Window._CustomImagePreview, previewEntry)
             EnsureFlipbookDriver()
         end
@@ -15883,6 +15924,20 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             RefreshFlipbookVisibility()
             ApplyLiveDraft()
         end, imgRow6, nil, 0.5)
+
+        local imgLayerRow = SettingsTab:AddRow(42, 6)
+        local imgAboveToggle
+        local imgBGToggle = SettingsTab:AddToggle("BG image", false, function(v)
+            imgDraft.IsBG = v
+            if imgAboveToggle and imgAboveToggle.Frame then
+                imgAboveToggle.Frame.Visible = not v
+            end
+            ApplyLiveDraft()
+        end, imgLayerRow, nil, 0.5)
+        imgAboveToggle = SettingsTab:AddToggle("Above UI", true, function(v)
+            imgDraft.DecorAbove = v
+            ApplyLiveDraft()
+        end, imgLayerRow, nil, 0.5)
 
         -- Animated flipbook controls (collapsed unless toggled on)
         local flipContainer = Instance.new("Frame")
@@ -16042,6 +16097,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                             imgDraft.FlipLoop = (e.FlipLoop ~= false)
                             imgDraft.FlipEasing = e.FlipEasing or "Linear"
                             imgDraft.SheetSize = e.SheetSize or "1024x1024"
+                            imgDraft.IsBG = e.IsBG == true
+                            imgDraft.DecorAbove = (e.DecorAbove ~= false)
 
                             if imgNameBox and imgNameBox.SetText then imgNameBox.SetText(imgDraft.Name) end
                             if imgIdBox and imgIdBox.SetText then imgIdBox.SetText(imgDraft.ImageId) end
@@ -16063,6 +16120,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                             if flipFpsSlider and flipFpsSlider.SetValue then flipFpsSlider.SetValue(imgDraft.FlipFPS, false) end
                             if flipEasingDrop and flipEasingDrop.SetSelected then flipEasingDrop.SetSelected(imgDraft.FlipEasing, false) end
                             if flipLoopToggle and flipLoopToggle.SetState then flipLoopToggle.SetState(imgDraft.FlipLoop, false) end
+                            if imgBGToggle and imgBGToggle.SetState then imgBGToggle.SetState(imgDraft.IsBG, false) end
+                            if imgAboveToggle then
+                                if imgAboveToggle.SetState then imgAboveToggle.SetState(imgDraft.DecorAbove, false) end
+                                if imgAboveToggle.Frame then imgAboveToggle.Frame.Visible = not imgDraft.IsBG end
+                            end
                             _suppressLiveUpdate = false
                             RefreshFlipbookVisibility()
                             Window:Notify("Custom image", "Live-editing '" .. e.Name .. "' — changes apply instantly.", 2.5)
