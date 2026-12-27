@@ -5847,13 +5847,17 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     local function RefreshMDButtonContent(parts, frame, theme)
         if not (frame and frame.Parent) then return end
         local brightAccent = GetBrightAccent(theme)
-        frame.BackgroundColor3 = GetThemedDarkColor(theme)
-        frame.BackgroundTransparency = 0.05
+        local darkBg = GetThemedDarkColor(theme)
+        -- Play a tiny tween to cancel any competing TweenService tween started by theme_manager
+        TweenService:Create(frame, TweenInfo.new(0.05, Enum.EasingStyle.Linear), {
+            BackgroundColor3 = darkBg,
+            BackgroundTransparency = 0.05,
+        }):Play()
         parts.Text.TextColor3 = brightAccent
         if parts.Icon then parts.Icon.ImageColor3 = brightAccent end
         if parts.IconBox then
             local accent = (theme and theme.ButtonBG) or Color3.fromRGB(110, 150, 255)
-            parts.IconBox.BackgroundColor3 = GetThemedDarkColor(theme):Lerp(accent, 0.14)
+            parts.IconBox.BackgroundColor3 = darkBg:Lerp(accent, 0.14)
         end
         if parts.IconStroke then
             parts.IconStroke.Color = brightAccent
@@ -5870,11 +5874,17 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     table.insert(Window.RegisteredCustom, {
         RefreshTheme = function(theme)
             theme = theme or Window.CurrentTheme
-            for _, btn in ipairs(Window.RegisteredMDButtons or {}) do
-                if btn and btn.RefreshTheme and btn.Frame then
-                    pcall(btn.RefreshTheme, theme)
+            local function sweep()
+                local t = Window.CurrentTheme or theme
+                for _, btn in ipairs(Window.RegisteredMDButtons or {}) do
+                    if btn and btn.RefreshTheme and btn.Frame then
+                        pcall(btn.RefreshTheme, t)
+                    end
                 end
             end
+            sweep()
+            task.defer(sweep)
+            task.delay(0.4, sweep)
         end
     })
 
