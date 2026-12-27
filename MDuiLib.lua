@@ -15957,7 +15957,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                     end))
                 end
                 repaint()
-                return repaint
+                return repaint, lbl, row
             end
 
             local function MakeSwitchRow(labelText, yPos, getVal, onFlip)
@@ -16019,25 +16019,165 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 entry.IsFlipbook = v
             end)
 
-            MakeChipRow("Grid preset", 176, {"2x2", "4x4", "8x8"}, function()
+            -- Helper to create a compact numeric input box
+            local function MakeNumBox(parent, placeholder, initText, widthScale, widthOffset, onCommit)
+                local box = Instance.new("TextBox")
+                box.Size = UDim2.new(widthScale, widthOffset, 1, 0)
+                box.BackgroundColor3 = dark
+                box.BorderSizePixel = 0
+                box.FontFace = FontFingerPaintRegular
+                box.PlaceholderText = placeholder
+                box.PlaceholderColor3 = theme.SubText
+                box.Text = tostring(initText or "")
+                box.TextColor3 = theme.Text
+                box.TextSize = 10
+                box.ClearTextOnFocus = false
+                box.ZIndex = 163
+                box.Parent = parent
+                local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(0, 6); bc.Parent = box
+                local bs = Instance.new("UIStroke"); bs.Thickness = 1; bs.Color = div; bs.Transparency = 0.5; bs.Parent = box
+                trackF(box.FocusLost:Connect(function()
+                    onCommit(box.Text, box)
+                    applyChange()
+                end))
+                return box
+            end
+
+            local function MakeSepLabel(parent, txt, w)
+                local l = Instance.new("TextLabel")
+                l.Size = UDim2.new(0, w or 14, 1, 0)
+                l.BackgroundTransparency = 1
+                l.FontFace = FontFingerPaintRegular
+                l.Text = txt
+                l.TextColor3 = theme.SubText
+                l.TextSize = 10
+                l.ZIndex = 163
+                l.Parent = parent
+                return l
+            end
+
+            local function isCustomGrid()
                 local g = tostring(entry.FlipGrid or "4x4")
-                if g:find("2x2") then return "2x2"
-                elseif g:find("8x8") then return "8x8" end
+                if g == "Custom" then return true end
+                local c = math.floor(tonumber(entry.FlipCols) or 4)
+                local r = math.floor(tonumber(entry.FlipRows) or 4)
+                local f = math.floor(tonumber(entry.FlipFrames) or 0)
+                if f > 0 and f ~= (c * r) then return true end
+                return not ((c == 2 and r == 2) or (c == 4 and r == 4) or (c == 8 and r == 8))
+            end
+
+            local forceCustomSheet = false
+            local function isCustomSheet()
+                if forceCustomSheet then return true end
+                local w, h = ParseSheetSize(entry.SheetSize)
+                if entry.SheetSize == "Custom" then return true end
+                if w ~= h then return true end
+                return not (w == 256 or w == 512 or w == 1024 or w == 2048)
+            end
+
+            local relayout
+
+            local _, gridLbl, gridRow = MakeChipRow("Grid preset", 176, {"2x2", "4x4", "8x8", "Custom"}, function()
+                if isCustomGrid() then return "Custom" end
+                local c = math.floor(tonumber(entry.FlipCols) or 4)
+                if c == 2 then return "2x2"
+                elseif c == 8 then return "8x8" end
                 return "4x4"
             end, function(opt)
                 entry.FlipGrid = opt
-                if opt == "2x2" then entry.FlipCols, entry.FlipRows = 2, 2
-                elseif opt == "8x8" then entry.FlipCols, entry.FlipRows = 8, 8
-                else entry.FlipCols, entry.FlipRows = 4, 4 end
+                if opt == "2x2" then
+                    entry.FlipCols, entry.FlipRows, entry.FlipFrames = 2, 2, 0
+                elseif opt == "8x8" then
+                    entry.FlipCols, entry.FlipRows, entry.FlipFrames = 8, 8, 0
+                elseif opt == "4x4" then
+                    entry.FlipCols, entry.FlipRows, entry.FlipFrames = 4, 4, 0
+                end
+                if relayout then relayout() end
             end)
 
-            MakeChipRow("Sheet size", 222, {"256", "512", "1024", "2048"}, function()
-                return tostring(entry.SheetSize or "1024x1024"):match("^(%d+)") or "1024"
+            local customGridRow = Instance.new("Frame")
+            customGridRow.Size = UDim2.new(1, -28, 0, 24)
+            customGridRow.BackgroundTransparency = 1
+            customGridRow.Visible = false
+            customGridRow.ZIndex = 162
+            customGridRow.Parent = card
+            local cgLay = Instance.new("UIListLayout")
+            cgLay.FillDirection = Enum.FillDirection.Horizontal
+            cgLay.Padding = UDim.new(0, 4)
+            cgLay.Parent = customGridRow
+
+            local colsBox = MakeNumBox(customGridRow, "Cols", math.max(1, math.floor(tonumber(entry.FlipCols) or 4)), 0, 56, function(t, b)
+                local v = math.clamp(math.floor(tonumber(t) or (entry.FlipCols or 4)), 1, 64)
+                entry.FlipCols = v
+                entry.FlipGrid = "Custom"
+                b.Text = tostring(v)
+            end)
+            MakeSepLabel(customGridRow, "×", 12)
+            local rowsBox = MakeNumBox(customGridRow, "Rows", math.max(1, math.floor(tonumber(entry.FlipRows) or 4)), 0, 56, function(t, b)
+                local v = math.clamp(math.floor(tonumber(t) or (entry.FlipRows or 4)), 1, 64)
+                entry.FlipRows = v
+                entry.FlipGrid = "Custom"
+                b.Text = tostring(v)
+            end)
+            MakeSepLabel(customGridRow, "Frames", 46)
+            local framesBox = MakeNumBox(customGridRow, "auto", (tonumber(entry.FlipFrames) and tonumber(entry.FlipFrames) > 0) and tostring(math.floor(entry.FlipFrames)) or "", 1, -186, function(t, b)
+                local n = tonumber(t)
+                if not n or n <= 0 then
+                    entry.FlipFrames = 0
+                    b.Text = ""
+                else
+                    local v = math.clamp(math.floor(n), 1, 4096)
+                    entry.FlipFrames = v
+                    b.Text = tostring(v)
+                end
+                entry.FlipGrid = "Custom"
+            end)
+
+            local _, sheetLbl, sheetRow = MakeChipRow("Sheet size", 222, {"256", "512", "1024", "2048", "Custom"}, function()
+                if isCustomSheet() then return "Custom" end
+                local w = ParseSheetSize(entry.SheetSize)
+                return tostring(w)
             end, function(opt)
-                entry.SheetSize = opt .. "x" .. opt
+                if opt == "Custom" then
+                    forceCustomSheet = true
+                    local w, h = ParseSheetSize(entry.SheetSize)
+                    entry.SheetSize = tostring(w) .. "x" .. tostring(h)
+                else
+                    forceCustomSheet = false
+                    entry.SheetSize = opt .. "x" .. opt
+                end
+                if relayout then relayout() end
             end)
 
-            MakeChipRow("Easing", 268, {"Linear", "EaseIn", "EaseOut", "SmoothStep", "Bounce"}, function()
+            local customSheetRow = Instance.new("Frame")
+            customSheetRow.Size = UDim2.new(1, -28, 0, 24)
+            customSheetRow.BackgroundTransparency = 1
+            customSheetRow.Visible = false
+            customSheetRow.ZIndex = 162
+            customSheetRow.Parent = card
+            local csLay = Instance.new("UIListLayout")
+            csLay.FillDirection = Enum.FillDirection.Horizontal
+            csLay.Padding = UDim.new(0, 4)
+            csLay.Parent = customSheetRow
+
+            local curSW, curSH = ParseSheetSize(entry.SheetSize)
+            MakeSepLabel(customSheetRow, "Width", 38)
+            local sheetWBox = MakeNumBox(customSheetRow, "1024", curSW, 0.5, -56, function(t, b)
+                local _, h = ParseSheetSize(entry.SheetSize)
+                local v = math.clamp(math.floor(tonumber(t) or 1024), 16, 8192)
+                entry.SheetSize = tostring(v) .. "x" .. tostring(h)
+                b.Text = tostring(v)
+            end)
+            MakeSepLabel(customSheetRow, "×", 12)
+            MakeSepLabel(customSheetRow, "Height", 42)
+            local sheetHBox = MakeNumBox(customSheetRow, "1024", curSH, 0.5, -56, function(t, b)
+                local w = ParseSheetSize(entry.SheetSize)
+                local v = math.clamp(math.floor(tonumber(t) or 1024), 16, 8192)
+                entry.SheetSize = tostring(w) .. "x" .. tostring(v)
+                b.Text = tostring(v)
+            end)
+
+            local _, easingLbl, easingRow = MakeChipRow("Easing", 268, {"Linear", "EaseIn", "EaseOut", "SmoothStep", "Bounce"}, function()
                 return tostring(entry.FlipEasing or "Linear")
             end, function(opt)
                 entry.FlipEasing = opt
@@ -16141,6 +16281,51 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             framesHint.TextXAlignment = Enum.TextXAlignment.Center
             framesHint.ZIndex = 162
             framesHint.Parent = card
+
+            relayout = function()
+                local y = 176
+                gridLbl.Position = UDim2.new(0, 14, 0, y)
+                gridRow.Position = UDim2.new(0, 14, 0, y + 16)
+                y = y + 46
+                local showCG = isCustomGrid()
+                customGridRow.Visible = showCG
+                if showCG then
+                    colsBox.Text = tostring(math.max(1, math.floor(tonumber(entry.FlipCols) or 4)))
+                    rowsBox.Text = tostring(math.max(1, math.floor(tonumber(entry.FlipRows) or 4)))
+                    local f = tonumber(entry.FlipFrames) or 0
+                    framesBox.Text = f > 0 and tostring(math.floor(f)) or ""
+                    customGridRow.Position = UDim2.new(0, 14, 0, y - 2)
+                    y = y + 28
+                end
+
+                sheetLbl.Position = UDim2.new(0, 14, 0, y)
+                sheetRow.Position = UDim2.new(0, 14, 0, y + 16)
+                y = y + 46
+                local showCS = isCustomSheet()
+                customSheetRow.Visible = showCS
+                if showCS then
+                    local w, h = ParseSheetSize(entry.SheetSize)
+                    sheetWBox.Text = tostring(w)
+                    sheetHBox.Text = tostring(h)
+                    customSheetRow.Position = UDim2.new(0, 14, 0, y - 2)
+                    y = y + 28
+                end
+
+                easingLbl.Position = UDim2.new(0, 14, 0, y)
+                easingRow.Position = UDim2.new(0, 14, 0, y + 16)
+                y = y + 46
+
+                fpsLbl.Position = UDim2.new(0, 14, 0, y)
+                fpsMinus.Position = UDim2.new(0, 88, 0, y)
+                fpsPlus.Position = UDim2.new(0, 116, 0, y)
+                loopBtn.Position = UDim2.new(0, 152, 0, y)
+                doneBtn.Position = UDim2.new(1, -14, 0, y)
+                y = y + 30
+
+                framesHint.Position = UDim2.new(0, 14, 0, y)
+                card.Size = UDim2.new(0, 326, 0, y + 34)
+            end
+            relayout()
 
             local closed = false
             local function closeModal()
@@ -16363,7 +16548,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                     SizeH = tonumber(entry.SizeH) or 160,
                     Rotation = tonumber(entry.Rotation) or 0,
                 }
-                if mode == "rot_red" or mode == "rot_green" then
+                if mode == "rot" then
                     local gc = gizmo.AbsolutePosition + gizmo.AbsoluteSize * 0.5
                     rotStartAngle = math.deg(math.atan2(input.Position.Y - gc.Y, input.Position.X - gc.X))
                     angleBadge.Text = string.format("%d°", math.floor(startState.Rotation + 0.5))
@@ -16409,28 +16594,35 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 end))
             end
 
-            -- Red (left) and Green (right) round rotation dots above the box
-            local function MakeRotDot(mode, offsetX, color)
-                local dot = Instance.new("TextButton")
-                dot.Name = mode
-                dot.Size = UDim2.new(0, 13, 0, 13)
-                dot.AnchorPoint = Vector2.new(0.5, 0.5)
-                dot.Position = UDim2.new(0.5, offsetX, 0, -16)
-                dot.BackgroundColor3 = color
-                dot.BorderSizePixel = 0
-                dot.Text = ""
-                dot.ZIndex = 139
-                dot.Parent = gizmo
-                local dc = Instance.new("UICorner"); dc.CornerRadius = UDim.new(1, 0); dc.Parent = dot
-                local ds = Instance.new("UIStroke"); ds.Thickness = 1.5; ds.Color = Color3.new(1, 1, 1); ds.Transparency = 0.25; ds.Parent = dot
-                trackE(dot.InputBegan:Connect(function(input)
-                    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-                        BeginDrag(mode, input)
-                    end
-                end))
-            end
-            MakeRotDot("rot_red", -14, Color3.fromRGB(240, 72, 88))
-            MakeRotDot("rot_green", 14, Color3.fromRGB(68, 214, 128))
+            -- Single centered rotation dot above the box (2D Z-axis rotation)
+            local rotStem = Instance.new("Frame")
+            rotStem.Name = "RotStem"
+            rotStem.Size = UDim2.new(0, 1, 0, 16)
+            rotStem.AnchorPoint = Vector2.new(0.5, 1)
+            rotStem.Position = UDim2.new(0.5, 0, 0, 0)
+            rotStem.BackgroundColor3 = accent
+            rotStem.BackgroundTransparency = 0.25
+            rotStem.BorderSizePixel = 0
+            rotStem.ZIndex = 138
+            rotStem.Parent = gizmo
+
+            local rotDot = Instance.new("TextButton")
+            rotDot.Name = "rot"
+            rotDot.Size = UDim2.new(0, 13, 0, 13)
+            rotDot.AnchorPoint = Vector2.new(0.5, 0.5)
+            rotDot.Position = UDim2.new(0.5, 0, 0, -18)
+            rotDot.BackgroundColor3 = Color3.fromRGB(68, 214, 128)
+            rotDot.BorderSizePixel = 0
+            rotDot.Text = ""
+            rotDot.ZIndex = 139
+            rotDot.Parent = gizmo
+            local dc = Instance.new("UICorner"); dc.CornerRadius = UDim.new(1, 0); dc.Parent = rotDot
+            local ds = Instance.new("UIStroke"); ds.Thickness = 1.5; ds.Color = Color3.new(1, 1, 1); ds.Transparency = 0.25; ds.Parent = rotDot
+            trackE(rotDot.InputBegan:Connect(function(input)
+                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                    BeginDrag("rot", input)
+                end
+            end))
 
             -- Right-click context menu near click position
             local function OpenContextMenu(clickPos)
@@ -16625,11 +16817,20 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 trackE(colBtn.MouseButton1Click:Connect(function()
                     PlayClickSFX()
                     local curC = cbSw.BackgroundColor3
+                    CloseContextMenu()
                     Window:OpenColorPicker("Image color", curC, function(newCol)
                         entry.Color = newCol:ToHex()
                         if cbSw and cbSw.Parent then cbSw.BackgroundColor3 = newCol end
                         SyncGizmo()
                     end)
+                    if ActiveColorPickerModal and ActiveColorPickerModal.Parent then
+                        ActiveColorPickerModal.ZIndex = ActiveColorPickerModal.ZIndex + 100
+                        for _, d in ipairs(ActiveColorPickerModal:GetDescendants()) do
+                            if d:IsA("GuiObject") then
+                                d.ZIndex = d.ZIndex + 100
+                            end
+                        end
+                    end
                 end))
 
                 -- Flipbook edit button (opens Flipbook modal)
@@ -16690,6 +16891,17 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                             Window:Notify("Custom image", "Deleted '" .. target .. "'.", 2.5)
                         end
                     })
+                    -- Ensure confirm modal renders above ImageEditBlocker (ZIndex 130)
+                    for _, ch in ipairs(ScriptUi:GetChildren()) do
+                        if ch:IsA("GuiObject") and ch.ZIndex == 120 then
+                            ch.ZIndex = ch.ZIndex + 60
+                            for _, d in ipairs(ch:GetDescendants()) do
+                                if d:IsA("GuiObject") then
+                                    d.ZIndex = d.ZIndex + 60
+                                end
+                            end
+                        end
+                    end
                 end))
             end
 
@@ -16716,7 +16928,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                     entry.PosX = startState.PosX + (dx / mainAbsSize.X) * 100
                     entry.PosY = startState.PosY + (dy / mainAbsSize.Y) * 100
                     SyncGizmo()
-                elseif dragMode == "rot_red" or dragMode == "rot_green" then
+                elseif dragMode == "rot" then
                     local gc = gizmo.AbsolutePosition + gizmo.AbsoluteSize * 0.5
                     local curAngle = math.deg(math.atan2(input.Position.Y - gc.Y, input.Position.X - gc.X))
                     local newRot = (startState.Rotation + (curAngle - rotStartAngle)) % 360
@@ -17084,18 +17296,27 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                         OpenImageCanvasEditor(eName)
                     end)
 
-                    local delBtn = Instance.new("ImageButton")
+                    local delBtn = Instance.new("TextButton")
                     delBtn.Size = UDim2.new(0, 26, 0, 26)
                     delBtn.AnchorPoint = Vector2.new(1, 0.5)
                     delBtn.Position = UDim2.new(1, -8, 0.5, 0)
                     delBtn.BackgroundColor3 = Color3.fromRGB(228, 68, 88)
                     delBtn.BackgroundTransparency = 0.25
                     delBtn.BorderSizePixel = 0
-                    delBtn.Image = Library:GetIcon("trash-2") or "rbxassetid://10747362393"
-                    delBtn.ImageColor3 = Color3.new(1, 1, 1)
+                    delBtn.Text = ""
                     delBtn.ZIndex = 9
                     delBtn.Parent = row
                     local dc = Instance.new("UICorner"); dc.CornerRadius = UDim.new(0, 6); dc.Parent = delBtn
+                    local delIcon = Instance.new("ImageLabel")
+                    delIcon.Size = UDim2.new(0, 14, 0, 14)
+                    delIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+                    delIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
+                    delIcon.BackgroundTransparency = 1
+                    delIcon.Image = Library:GetIcon("trash-2") or "rbxassetid://10747362393"
+                    delIcon.ImageColor3 = Color3.new(1, 1, 1)
+                    delIcon.ScaleType = Enum.ScaleType.Fit
+                    delIcon.ZIndex = 10
+                    delIcon.Parent = delBtn
                     delBtn.MouseButton1Click:Connect(function()
                         PlayClickSFX()
                         Window:Confirm({
