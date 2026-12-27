@@ -10137,41 +10137,40 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     MainFrameCorner.Parent = MainFrame
 
     -- Concave top-left corner filler matching TopFrame/LeftFrame color & transparency
-    -- Built from exact 1px horizontal strips (no UIStroke/ClipsDescendants seam artifacts)
+    -- 28x28 (r=14) cutout at (0,0) inside 13x13 clip smoothly overlaps MainFrame's r=13 arc (~0.42px)
     local MainCornerFill = Instance.new("Frame")
     MainCornerFill.Name = "MainCornerFill"
     MainCornerFill.Size = UDim2.new(0, 13, 0, 13)
     MainCornerFill.Position = UDim2.new(0, 196, 0, 42)
     MainCornerFill.BackgroundTransparency = 1
     MainCornerFill.BorderSizePixel = 0
+    MainCornerFill.ClipsDescendants = true
     MainCornerFill.ZIndex = 2
     MainCornerFill.Parent = MainContainer
 
-    local cornerFillStrips = {}
-    local CORNER_R = 13
-    for y = 0, CORNER_R - 1 do
-        local dy = CORNER_R - (y + 0.5)
-        local dx = math.sqrt(math.max(0, CORNER_R * CORNER_R - dy * dy))
-        local w = math.max(1, math.ceil(CORNER_R - dx))
-        local strip = Instance.new("Frame")
-        strip.Name = "S" .. tostring(y)
-        strip.Size = UDim2.new(0, w, 0, 1)
-        strip.Position = UDim2.new(0, 0, 0, y)
-        strip.BackgroundColor3 = TopFrame.BackgroundColor3
-        strip.BackgroundTransparency = TopFrame.BackgroundTransparency
-        strip.BorderSizePixel = 0
-        strip.ZIndex = 2
-        strip.Parent = MainCornerFill
-        table.insert(cornerFillStrips, strip)
-    end
+    local cornerCutout = Instance.new("Frame")
+    cornerCutout.Name = "Cutout"
+    cornerCutout.Size = UDim2.new(0, 28, 0, 28)
+    cornerCutout.Position = UDim2.new(0, 0, 0, 0)
+    cornerCutout.BackgroundTransparency = 1
+    cornerCutout.BorderSizePixel = 0
+    cornerCutout.ZIndex = 2
+    cornerCutout.Parent = MainCornerFill
+    local cutoutCorner = Instance.new("UICorner")
+    cutoutCorner.CornerRadius = UDim.new(0, 14)
+    cutoutCorner.Parent = cornerCutout
+    local cornerFillStroke = Instance.new("UIStroke")
+    cornerFillStroke.Thickness = 20
+    cornerFillStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    cornerFillStroke.Color = TopFrame.BackgroundColor3
+    cornerFillStroke.Transparency = TopFrame.BackgroundTransparency
+    cornerFillStroke.Parent = cornerCutout
 
     TrackConn(TopFrame:GetPropertyChangedSignal("BackgroundColor3"):Connect(function()
-        local c = TopFrame.BackgroundColor3
-        for _, s in ipairs(cornerFillStrips) do s.BackgroundColor3 = c end
+        cornerFillStroke.Color = TopFrame.BackgroundColor3
     end))
     TrackConn(TopFrame:GetPropertyChangedSignal("BackgroundTransparency"):Connect(function()
-        local t = TopFrame.BackgroundTransparency
-        for _, s in ipairs(cornerFillStrips) do s.BackgroundTransparency = t end
+        cornerFillStroke.Transparency = TopFrame.BackgroundTransparency
     end))
 
     -- Optional Noise Overlay on MainFrame
