@@ -5667,12 +5667,30 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         BtnFrame.BackgroundTransparency = 0.05
 
         local brightAccent = GetBrightAccent(theme)
+        local bgGrad = Instance.new("UIGradient")
+        bgGrad.Name = "MDGlassGrad"
+        bgGrad.Rotation = 90
+        bgGrad.Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0.0, Color3.fromRGB(255, 255, 255)),
+            ColorSequenceKeypoint.new(1.0, Color3.fromRGB(190, 195, 208)),
+        })
+        bgGrad.Parent = BtnFrame
+
         local Stroke = Instance.new("UIStroke")
         Stroke.Thickness = 1
         Stroke.Color = brightAccent
         Stroke.Transparency = 0.25
         Stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
         Stroke.Parent = BtnFrame
+        local strokeGrad = Instance.new("UIGradient")
+        strokeGrad.Name = "MDStrokeFade"
+        strokeGrad.Rotation = 90
+        strokeGrad.Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0.0, 0.0),
+            NumberSequenceKeypoint.new(0.6, 0.35),
+            NumberSequenceKeypoint.new(1.0, 0.65),
+        })
+        strokeGrad.Parent = Stroke
 
         local padX      = isSmall and 8 or 12
         local iconBoxSize = isSmall and 20 or 26
@@ -5703,9 +5721,17 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             IconStroke = Instance.new("UIStroke")
             IconStroke.Thickness = 1
             IconStroke.Color = brightAccent
-            IconStroke.Transparency = 0.30
+            IconStroke.Transparency = 0.25
             IconStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
             IconStroke.Parent = IconBox
+            local isGrad = Instance.new("UIGradient")
+            isGrad.Rotation = 90
+            isGrad.Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0.0, 0.0),
+                NumberSequenceKeypoint.new(0.6, 0.35),
+                NumberSequenceKeypoint.new(1.0, 0.65),
+            })
+            isGrad.Parent = IconStroke
 
             Icon = Instance.new("ImageLabel")
             Icon.Name = "BtnIcon"
@@ -5809,6 +5835,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         if btn:FindFirstChildOfClass("Frame") and btn.Text == "" and btn:FindFirstChildOfClass("Frame").Size.Y.Offset <= 18 then return end
 
         local bright = GetBrightAccent(theme)
+        local accent = (theme and theme.ButtonBG) or Color3.fromRGB(110, 150, 255)
+        local dark = GetThemedDarkColor(theme)
         if btn.Text ~= "" then
             btn.TextColor3 = bright
         end
@@ -5819,6 +5847,25 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 ch.TextColor3 = bright
             end
         end
+
+        local cor = btn:FindFirstChildOfClass("UICorner")
+        if not cor then
+            cor = Instance.new("UICorner")
+            cor.Parent = btn
+        end
+        cor.CornerRadius = UDim.new(0, 7)
+
+        if not btn:FindFirstChild("MDGlassGrad") then
+            local bgGrad = Instance.new("UIGradient")
+            bgGrad.Name = "MDGlassGrad"
+            bgGrad.Rotation = 90
+            bgGrad.Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0.0, Color3.fromRGB(255, 255, 255)),
+                ColorSequenceKeypoint.new(1.0, Color3.fromRGB(190, 195, 208)),
+            })
+            bgGrad.Parent = btn
+        end
+
         local st = btn:FindFirstChildOfClass("UIStroke")
         if not st then
             st = Instance.new("UIStroke")
@@ -5828,6 +5875,58 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         end
         st.Color = bright
         st.Transparency = 0.25
+        if not st:FindFirstChild("MDStrokeFade") then
+            local sg = Instance.new("UIGradient")
+            sg.Name = "MDStrokeFade"
+            sg.Rotation = 90
+            sg.Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0.0, 0.0),
+                NumberSequenceKeypoint.new(0.6, 0.35),
+                NumberSequenceKeypoint.new(1.0, 0.65),
+            })
+            sg.Parent = st
+        end
+
+        if not btn:GetAttribute("MDGlassHooked") then
+            btn:SetAttribute("MDGlassHooked", true)
+            local baseBg = btn.BackgroundColor3
+            local baseTrans = btn.BackgroundTransparency
+            local btnScale = btn:FindFirstChildOfClass("UIScale")
+            if not btnScale then
+                btnScale = Instance.new("UIScale")
+                btnScale.Scale = 1
+                btnScale.Parent = btn
+            end
+            local qt = Enum.EasingStyle.Quart
+            TrackConn(btn.MouseEnter:Connect(function()
+                local t = Window.CurrentTheme or theme
+                local acc = (t and t.ButtonBG) or accent
+                local d = GetThemedDarkColor(t)
+                TweenService:Create(btn, TweenInfo.new(0.16, qt, Enum.EasingDirection.Out), {
+                    BackgroundColor3 = d:Lerp(acc, 0.12),
+                    BackgroundTransparency = math.max(0, baseTrans - 0.03)
+                }):Play()
+                if st and st.Parent then
+                    TweenService:Create(st, TweenInfo.new(0.16, qt, Enum.EasingDirection.Out), { Transparency = 0.06 }):Play()
+                end
+            end))
+            TrackConn(btn.MouseLeave:Connect(function()
+                TweenService:Create(btnScale, TweenInfo.new(0.14, qt, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+                TweenService:Create(btn, TweenInfo.new(0.16, qt, Enum.EasingDirection.Out), {
+                    BackgroundColor3 = baseBg,
+                    BackgroundTransparency = baseTrans
+                }):Play()
+                if st and st.Parent then
+                    TweenService:Create(st, TweenInfo.new(0.16, qt, Enum.EasingDirection.Out), { Transparency = 0.25 }):Play()
+                end
+            end))
+            TrackConn(btn.MouseButton1Down:Connect(function()
+                TweenService:Create(btnScale, TweenInfo.new(0.09, qt, Enum.EasingDirection.Out), { Scale = 0.96 }):Play()
+            end))
+            TrackConn(btn.MouseButton1Up:Connect(function()
+                TweenService:Create(btnScale, TweenInfo.new(0.14, qt, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+            end))
+        end
     end
 
     if ScriptUi then
@@ -5934,20 +6033,36 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         TrackConn(ClickBtn.MouseEnter:Connect(function()
             _hoverActive = true
             PlayHoverSFX()
+            local t = Window.CurrentTheme
+            local acc = (t and t.ButtonBG) or Color3.fromRGB(110, 150, 255)
+            local wash = GetThemedDarkColor(t):Lerp(acc, 0.12)
             TweenService:Create(BtnScale, TweenInfo.new(0.18, quart, Enum.EasingDirection.Out), {Scale = 1.02}):Play()
-            TweenService:Create(BtnFrame, TweenInfo.new(0.18, quart, Enum.EasingDirection.Out), {BackgroundTransparency = 0.02}):Play()
+            TweenService:Create(BtnFrame, TweenInfo.new(0.18, quart, Enum.EasingDirection.Out), {BackgroundColor3 = wash, BackgroundTransparency = 0.02}):Play()
+            if parts.Stroke then
+                TweenService:Create(parts.Stroke, TweenInfo.new(0.18, quart, Enum.EasingDirection.Out), {Transparency = 0.06}):Play()
+            end
             if parts.Arrow then
-                TweenService:Create(parts.Arrow, TweenInfo.new(0.18), {ImageColor3 = GetButtonArrowColor(Window.CurrentTheme, true)}):Play()
+                TweenService:Create(parts.Arrow, TweenInfo.new(0.18, quart, Enum.EasingDirection.Out), {
+                    ImageColor3 = GetButtonArrowColor(t, true),
+                    Position = UDim2.new(1, -(parts.PadX - 2), 0.5, 0)
+                }):Play()
             end
         end))
 
         TrackConn(ClickBtn.MouseLeave:Connect(function()
             _hoverActive = false
             _pressActive = false
+            local t = Window.CurrentTheme
             TweenService:Create(BtnScale, TweenInfo.new(0.18, quart, Enum.EasingDirection.Out), {Scale = 1.0}):Play()
-            TweenService:Create(BtnFrame, TweenInfo.new(0.18, quart, Enum.EasingDirection.Out), {BackgroundTransparency = 0.05}):Play()
+            TweenService:Create(BtnFrame, TweenInfo.new(0.18, quart, Enum.EasingDirection.Out), {BackgroundColor3 = GetThemedDarkColor(t), BackgroundTransparency = 0.05}):Play()
+            if parts.Stroke then
+                TweenService:Create(parts.Stroke, TweenInfo.new(0.18, quart, Enum.EasingDirection.Out), {Transparency = 0.25}):Play()
+            end
             if parts.Arrow then
-                TweenService:Create(parts.Arrow, TweenInfo.new(0.18), {ImageColor3 = GetButtonArrowColor(Window.CurrentTheme, false)}):Play()
+                TweenService:Create(parts.Arrow, TweenInfo.new(0.18, quart, Enum.EasingDirection.Out), {
+                    ImageColor3 = GetButtonArrowColor(t, false),
+                    Position = UDim2.new(1, -parts.PadX, 0.5, 0)
+                }):Play()
             end
         end))
 
@@ -8084,20 +8199,36 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         TrackConn(ClickBtn.MouseEnter:Connect(function()
             _hoverActive = true
             PlayHoverSFX()
+            local t = Window.CurrentTheme
+            local acc = (t and t.ButtonBG) or Color3.fromRGB(110, 150, 255)
+            local wash = GetThemedDarkColor(t):Lerp(acc, 0.12)
             TweenService:Create(BtnScale, TweenInfo.new(0.18, quart, Enum.EasingDirection.Out), {Scale = 1.02}):Play()
-            TweenService:Create(BtnFrame, TweenInfo.new(0.18, quart, Enum.EasingDirection.Out), {BackgroundTransparency = 0.02}):Play()
+            TweenService:Create(BtnFrame, TweenInfo.new(0.18, quart, Enum.EasingDirection.Out), {BackgroundColor3 = wash, BackgroundTransparency = 0.02}):Play()
+            if parts.Stroke then
+                TweenService:Create(parts.Stroke, TweenInfo.new(0.18, quart, Enum.EasingDirection.Out), {Transparency = 0.06}):Play()
+            end
             if parts.Arrow then
-                TweenService:Create(parts.Arrow, TweenInfo.new(0.18), {ImageColor3 = GetButtonArrowColor(Window.CurrentTheme, true)}):Play()
+                TweenService:Create(parts.Arrow, TweenInfo.new(0.18, quart, Enum.EasingDirection.Out), {
+                    ImageColor3 = GetButtonArrowColor(t, true),
+                    Position = UDim2.new(1, -(parts.PadX - 2), 0.5, 0)
+                }):Play()
             end
         end))
 
         TrackConn(ClickBtn.MouseLeave:Connect(function()
             _hoverActive = false
             _pressActive = false
+            local t = Window.CurrentTheme
             TweenService:Create(BtnScale, TweenInfo.new(0.18, quart, Enum.EasingDirection.Out), {Scale = 1.0}):Play()
-            TweenService:Create(BtnFrame, TweenInfo.new(0.18, quart, Enum.EasingDirection.Out), {BackgroundTransparency = 0.05}):Play()
+            TweenService:Create(BtnFrame, TweenInfo.new(0.18, quart, Enum.EasingDirection.Out), {BackgroundColor3 = GetThemedDarkColor(t), BackgroundTransparency = 0.05}):Play()
+            if parts.Stroke then
+                TweenService:Create(parts.Stroke, TweenInfo.new(0.18, quart, Enum.EasingDirection.Out), {Transparency = 0.25}):Play()
+            end
             if parts.Arrow then
-                TweenService:Create(parts.Arrow, TweenInfo.new(0.18), {ImageColor3 = GetButtonArrowColor(Window.CurrentTheme, false)}):Play()
+                TweenService:Create(parts.Arrow, TweenInfo.new(0.18, quart, Enum.EasingDirection.Out), {
+                    ImageColor3 = GetButtonArrowColor(t, false),
+                    Position = UDim2.new(1, -parts.PadX, 0.5, 0)
+                }):Play()
             end
         end))
 
@@ -10014,7 +10145,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
     local cornerCutout = Instance.new("Frame")
     cornerCutout.Name = "Cutout"
-    cornerCutout.Size = UDim2.new(0, 26, 0, 26)
+    cornerCutout.Size = UDim2.new(0, 25, 0, 25)
     cornerCutout.Position = UDim2.new(0, 0, 0, 0)
     cornerCutout.BackgroundTransparency = 1
     cornerCutout.BorderSizePixel = 0
@@ -10024,7 +10155,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     cutoutCorner.CornerRadius = UDim.new(1, 0)
     cutoutCorner.Parent = cornerCutout
     local cornerFillStroke = Instance.new("UIStroke")
-    cornerFillStroke.Thickness = 13
+    cornerFillStroke.Thickness = 15
     cornerFillStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
     cornerFillStroke.Color = TopFrame.BackgroundColor3
     cornerFillStroke.Transparency = TopFrame.BackgroundTransparency
