@@ -9326,7 +9326,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     TopFrame.BackgroundColor3 = Window.CurrentTheme.MainBG
     TopFrame.BackgroundTransparency = Window.TopBottomTransparency or Window.CurrentTheme.TopTrans or 0.12
     TopFrame.BorderSizePixel = 0
-    TopFrame.ZIndex = 20
+    TopFrame.ZIndex = 23
     TopFrame.Parent = MainContainer
 
     local TopCorner = Instance.new("UICorner")
@@ -15291,6 +15291,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 NoiseEnabled = Window.NoiseEnabled == true,
                 NoiseType = Window.NoiseType or "Texture",
                 NoiseSize = Window.NoiseSize or 128,
+                CustomImages = (Window.GetCustomImages and Window:GetCustomImages()) or nil,
             }
         end
 
@@ -15340,6 +15341,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             end
             if data.NoiseSize ~= nil and Window.SetNoiseSize then
                 pcall(function() Window:SetNoiseSize(data.NoiseSize) end)
+            end
+            if type(data.CustomImages) == "table" and Window.SetCustomImages then
+                pcall(function() Window:SetCustomImages(data.CustomImages) end)
             end
             if Window.UpdateThemeSwatches then
                 pcall(function() Window:UpdateThemeSwatches() end)
