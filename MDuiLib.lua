@@ -5692,9 +5692,13 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         })
         strokeGrad.Parent = Stroke
 
-        local padX      = isSmall and 8 or 12
-        local iconBoxSize = isSmall and 20 or 26
-        local iconSize    = isSmall and 12 or 14
+        local btnH        = (BtnFrame.Size.Y.Offset > 0) and BtnFrame.Size.Y.Offset or (isSmall and 26 or 44)
+        local iconBoxSize = math.max(16, math.floor(btnH * 0.62))
+        if (btnH - iconBoxSize) % 2 ~= 0 then iconBoxSize = iconBoxSize - 1 end
+        local iconSize    = math.max(10, math.floor(iconBoxSize * 0.58))
+        if (iconBoxSize - iconSize) % 2 ~= 0 then iconSize = iconSize - 1 end
+        local iconPad     = math.floor((btnH - iconBoxSize) * 0.5)
+        local padX        = isSmall and 8 or 12
         local arrowSize   = isSmall and 12 or 16
         local gap         = isSmall and 6 or 8
 
@@ -5709,7 +5713,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             IconBox.Name = "BtnIconBox"
             IconBox.Size = UDim2.new(0, iconBoxSize, 0, iconBoxSize)
             IconBox.AnchorPoint = Vector2.new(0, 0.5)
-            IconBox.Position = UDim2.new(0, padX, 0.5, 0)
+            IconBox.Position = UDim2.new(0, iconPad, 0.5, 0)
             IconBox.BackgroundColor3 = GetThemedDarkColor(theme):Lerp(accent, 0.14)
             IconBox.BackgroundTransparency = 0.25
             IconBox.BorderSizePixel = 0
@@ -5767,7 +5771,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             end)
         end
 
-        local textX = padX + (IconBox and (iconBoxSize + gap) or 0)
+        local textX = IconBox and (iconPad + iconBoxSize + gap) or padX
         local rightReserve = Arrow and (padX + arrowSize + 6) or padX
 
         local TextFolder = Instance.new("Folder")
@@ -10135,7 +10139,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     -- Concave top-left corner filler matching TopFrame/LeftFrame color & transparency
     local MainCornerFill = Instance.new("Frame")
     MainCornerFill.Name = "MainCornerFill"
-    MainCornerFill.Size = UDim2.new(0, 13, 0, 13)
+    MainCornerFill.Size = UDim2.new(0, 14, 0, 14)
     MainCornerFill.Position = UDim2.new(0, 196, 0, 42)
     MainCornerFill.BackgroundTransparency = 1
     MainCornerFill.BorderSizePixel = 0
@@ -10145,17 +10149,17 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
     local cornerCutout = Instance.new("Frame")
     cornerCutout.Name = "Cutout"
-    cornerCutout.Size = UDim2.new(0, 25, 0, 25)
-    cornerCutout.Position = UDim2.new(0, 0, 0, 0)
+    cornerCutout.Size = UDim2.new(0, 26, 0, 26)
+    cornerCutout.Position = UDim2.new(0, -1, 0, -1)
     cornerCutout.BackgroundTransparency = 1
     cornerCutout.BorderSizePixel = 0
     cornerCutout.ZIndex = 2
     cornerCutout.Parent = MainCornerFill
     local cutoutCorner = Instance.new("UICorner")
-    cutoutCorner.CornerRadius = UDim.new(1, 0)
+    cutoutCorner.CornerRadius = UDim.new(0, 12)
     cutoutCorner.Parent = cornerCutout
     local cornerFillStroke = Instance.new("UIStroke")
-    cornerFillStroke.Thickness = 15
+    cornerFillStroke.Thickness = 16
     cornerFillStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
     cornerFillStroke.Color = TopFrame.BackgroundColor3
     cornerFillStroke.Transparency = TopFrame.BackgroundTransparency
