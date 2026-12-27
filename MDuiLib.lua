@@ -5675,24 +5675,49 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         Stroke.Parent = BtnFrame
 
         local padX      = isSmall and 8 or 12
-        local iconSize  = isSmall and 14 or 18
-        local arrowSize = isSmall and 12 or 16
-        local gap       = isSmall and 6 or 8
+        local iconBoxSize = isSmall and 20 or 26
+        local iconSize    = isSmall and 12 or 14
+        local arrowSize   = isSmall and 12 or 16
+        local gap         = isSmall and 6 or 8
 
         local iconAsset = (iconName and iconName ~= "") and ResolveImage(iconName) or nil
 
         local Icon = nil
+        local IconBox = nil
+        local IconStroke = nil
         if iconAsset then
+            local accent = (theme and theme.ButtonBG) or Color3.fromRGB(110, 150, 255)
+            IconBox = Instance.new("Frame")
+            IconBox.Name = "BtnIconBox"
+            IconBox.Size = UDim2.new(0, iconBoxSize, 0, iconBoxSize)
+            IconBox.AnchorPoint = Vector2.new(0, 0.5)
+            IconBox.Position = UDim2.new(0, padX, 0.5, 0)
+            IconBox.BackgroundColor3 = GetThemedDarkColor(theme):Lerp(accent, 0.14)
+            IconBox.BackgroundTransparency = 0.25
+            IconBox.BorderSizePixel = 0
+            IconBox.ZIndex = z
+            IconBox.Parent = BtnFrame
+            local ibC = Instance.new("UICorner")
+            ibC.CornerRadius = UDim.new(0, isSmall and 6 or 8)
+            ibC.Parent = IconBox
+            IconStroke = Instance.new("UIStroke")
+            IconStroke.Thickness = 1
+            IconStroke.Color = brightAccent
+            IconStroke.Transparency = 0.30
+            IconStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            IconStroke.Parent = IconBox
+
             Icon = Instance.new("ImageLabel")
             Icon.Name = "BtnIcon"
             Icon.Size = UDim2.new(0, iconSize, 0, iconSize)
-            Icon.AnchorPoint = Vector2.new(0, 0.5)
-            Icon.Position = UDim2.new(0, padX, 0.5, 0)
+            Icon.AnchorPoint = Vector2.new(0.5, 0.5)
+            Icon.Position = UDim2.new(0.5, 0, 0.5, 0)
             Icon.BackgroundTransparency = 1
             Icon.Image = iconAsset
             Icon.ImageColor3 = brightAccent
-            Icon.ZIndex = z
-            Icon.Parent = BtnFrame
+            Icon.ScaleType = Enum.ScaleType.Fit
+            Icon.ZIndex = z + 1
+            Icon.Parent = IconBox
         end
 
         local Arrow = nil
@@ -5716,7 +5741,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             end)
         end
 
-        local textX = padX + (Icon and (iconSize + gap) or 0)
+        local textX = padX + (IconBox and (iconBoxSize + gap) or 0)
         local rightReserve = Arrow and (padX + arrowSize + 6) or padX
 
         local TextFolder = Instance.new("Folder")
@@ -5743,8 +5768,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         Label.Parent = TextFolder
 
         return {
-            Text = Label, Icon = Icon, Arrow = Arrow, Stroke = Stroke,
-            PadX = padX, IconSize = iconSize, ArrowSize = arrowSize, Gap = gap,
+            Text = Label, Icon = Icon, IconBox = IconBox, IconStroke = IconStroke,
+            Arrow = Arrow, Stroke = Stroke,
+            PadX = padX, IconSize = iconSize, IconBoxSize = iconBoxSize, ArrowSize = arrowSize, Gap = gap,
             TextYOffset = textYOffset,
         }
     end
@@ -5755,6 +5781,14 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         frame.BackgroundColor3 = GetThemedDarkColor(theme)
         parts.Text.TextColor3 = brightAccent
         if parts.Icon then parts.Icon.ImageColor3 = brightAccent end
+        if parts.IconBox then
+            local accent = (theme and theme.ButtonBG) or Color3.fromRGB(110, 150, 255)
+            parts.IconBox.BackgroundColor3 = GetThemedDarkColor(theme):Lerp(accent, 0.14)
+        end
+        if parts.IconStroke then
+            parts.IconStroke.Color = brightAccent
+            parts.IconStroke.Transparency = 0.30
+        end
         if parts.Arrow then parts.Arrow.ImageColor3 = GetButtonArrowColor(theme, false) end
         parts.Stroke.Color = brightAccent
         parts.Stroke.Transparency = 0.25
@@ -10881,7 +10915,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                             Position = UDim2.new(0, 20, 0.5, 0)
                         }):Play()
                         if tab.Icon then
-                            TweenService:Create(tab.Icon, ease, {Size = UDim2.new(0, 17, 0, 17)}):Play()
+                            TweenService:Create(tab.Icon, ease, {Size = UDim2.new(0, 16, 0, 16)}):Play()
                         end
                         tab.Button.Position = UDim2.new(0, 42, 0, 0)
                         tab.Button.Size = UDim2.new(1, -48, 1, 0)
