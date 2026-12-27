@@ -5336,7 +5336,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             NumberSequenceKeypoint.new(0.5, 1),
             NumberSequenceKeypoint.new(1.0, 1),
         })
-        grad.Rotation = -180
+        grad.Rotation = 0
         grad.Parent = cStroke
 
         return grad, cStroke
@@ -5415,27 +5415,40 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
     local function ApplyRadialProgress(p)
         local angle = math.clamp(p / 100, 0, 1) * 360
-        if angle <= 180 then
-            RightGrad.Rotation = angle - 180
-            LeftGrad.Rotation = -180
+        -- Clockwise from 12 o'clock:
+        -- Rotation 0   -> left opaque (0..0.5), right transparent (0.5..1)
+        -- Rotation 90  -> top opaque, so top-right quadrant visible in RightClip (25%)
+        -- Rotation 180 -> right opaque, full right half visible in RightClip (50%)
+        -- Rotation 270 -> bottom opaque, so bottom-left quadrant visible in LeftClip (75%)
+        -- Rotation 360 -> left opaque, full left half visible in LeftClip (100%)
+        if angle <= 0.1 then
+            RightStroke.Transparency = 1
             LeftStroke.Transparency = 1
-        else
             RightGrad.Rotation = 0
+            LeftGrad.Rotation = 180
+        elseif angle <= 180 then
+            RightStroke.Transparency = 0
+            RightGrad.Rotation = angle
+            LeftStroke.Transparency = 1
+            LeftGrad.Rotation = 180
+        else
+            RightStroke.Transparency = 0
+            RightGrad.Rotation = 180
             LeftStroke.Transparency = 0
-            LeftGrad.Rotation = (angle - 180) - 180
+            LeftGrad.Rotation = angle
         end
     end
 
     local function ApplyCarEntry(p)
         local t = math.clamp(p / 100, 0, 1)
-        -- Smooth ease-out so the car glides in and settles neatly at center
-        local eased = 1 - (1 - t) ^ 2.2
-        local xPos = 1.22 + (0.5 - 1.22) * eased
+        -- Smooth ease-out so the car glides in unhurriedly and settles neatly at center
+        local eased = 1 - (1 - t) ^ 2.0
+        local xPos = 1.24 + (0.5 - 1.24) * eased
         local yPos = 0.34 + (0.5 - 0.34) * eased
         LoadIcon.Position = UDim2.new(xPos, 0, yPos, 0)
         LoadIcon.Rotation = -8 * (1 - eased)
-        -- Fade in as the car crosses past the circle's right edge so masking looks circular everywhere
-        local edgeAlpha = math.clamp((t - 0.08) / 0.28, 0, 1)
+        -- Fade in gently as the car crosses past the circle's right edge
+        local edgeAlpha = math.clamp((t - 0.10) / 0.34, 0, 1)
         LoadIcon.ImageTransparency = 1 - edgeAlpha
     end
 
@@ -5448,8 +5461,14 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             if loadAnimConn then loadAnimConn:Disconnect(); loadAnimConn = nil end
             return
         end
-        if math.abs(targetPct - visualPct) > 0.05 then
-            visualPct = visualPct + (targetPct - visualPct) * math.min(1, dt * 8)
+        if visualPct < targetPct then
+            -- Steady cinematic pace (~2.0s for 0% -> 100%) so cached loads don't blink past
+            visualPct = math.min(targetPct, visualPct + dt * 50)
+            ApplyRadialProgress(visualPct)
+            ApplyCarEntry(visualPct)
+            percloaded.Text = string.format("%d%%", math.floor(visualPct + 0.5))
+        elseif visualPct > targetPct then
+            visualPct = math.max(targetPct, visualPct - dt * 120)
             ApplyRadialProgress(visualPct)
             ApplyCarEntry(visualPct)
         end
@@ -5459,8 +5478,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     function Window:UpdateLoadingProgress(pct, statusText)
         if isFinishedLoading then return end
         pct = math.clamp(pct or 0, 0, 100)
-        targetPct = pct
-        percloaded.Text = string.format("%d%%", math.floor(pct))
+        targetPct = math.max(targetPct, pct)
         if statusText then
             Loadingtext.Text = statusText
         end
@@ -5476,11 +5494,17 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         isFinishedLoading = true
 
         targetPct = 100
+        Loadingtext.Text = "Loaded!"
+
+        -- Let the radial ring and car finish driving all the way to center
+        local waitStart = os.clock()
+        while visualPct < 99.8 and os.clock() - waitStart < 3.0 do
+            task.wait(0.03)
+        end
         visualPct = 100
         ApplyRadialProgress(100)
         ApplyCarEntry(100)
         percloaded.Text = "100%"
-        Loadingtext.Text = "Loaded!"
 
         -- Flash ring bright & pulse the centered car icon
         TweenService:Create(RightStroke, TweenInfo.new(0.16, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Color = loadPeak }):Play()
