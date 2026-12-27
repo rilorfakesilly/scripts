@@ -10687,8 +10687,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                         tab.Button.Size = UDim2.new(1, -46, 1, 0)
                         tab.Button.TextXAlignment = Enum.TextXAlignment.Left
                     else
-                        tab.Button.Position = UDim2.new(0, 40, 0, 0)
-                        tab.Button.Size = UDim2.new(1, -46, 1, 0)
+                        tab.Button.Position = UDim2.new(0, 14, 0, 0)
+                        tab.Button.Size = UDim2.new(1, -20, 1, 0)
                         tab.Button.TextXAlignment = Enum.TextXAlignment.Left
                     end
                     tab.Button.Text = fullTabName
@@ -10847,8 +10847,13 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             TabButton.TextXAlignment = Enum.TextXAlignment.Center
             TabButton.Text = TabIcon and "" or ((string.len(tabName) > 4) and (string.sub(tabName, 1, 4) .. ".") or tabName)
         else
-            TabButton.Size = UDim2.new(1, -48, 1, 0)
-            TabButton.Position = UDim2.new(0, 42, 0, 0)
+            if TabIconBox or TabIcon then
+                TabButton.Size = UDim2.new(1, -48, 1, 0)
+                TabButton.Position = UDim2.new(0, 42, 0, 0)
+            else
+                TabButton.Size = UDim2.new(1, -20, 1, 0)
+                TabButton.Position = UDim2.new(0, 14, 0, 0)
+            end
             TabButton.TextXAlignment = Enum.TextXAlignment.Left
             TabButton.Text = tabName
         end
@@ -11068,46 +11073,58 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             local CardFrame = Instance.new("Frame")
             CardFrame.Name = "MDButton_CardFrame"
             CardFrame:SetAttribute("MDCard", true)
-            CardFrame.Size = isInside and UDim2.new(1, 0, 0, hasDesc and 60 or 44) or UDim2.new(1, -10, 0, 60)
+            CardFrame.Size = isInside and UDim2.new(1, 0, 0, hasDesc and 56 or 42) or UDim2.new(1, -10, 0, hasDesc and 56 or 44)
             CardFrame.BackgroundColor3 = Window.CurrentTheme.CardBG
             CardFrame.BackgroundTransparency = (isInside and Window.SectionsTransparent) and 1 or (Window.ElementsTransparency or 0.33)
             CardFrame.BorderSizePixel = 0
             CardFrame.Parent = targetParent
 
             local CardCorner = Instance.new("UICorner")
-            CardCorner.CornerRadius = UDim.new(0, 6)
+            CardCorner.CornerRadius = UDim.new(0, 10)
             CardCorner.Parent = CardFrame
 
-            local hasDesc = btnDesc and btnDesc ~= ""
+            local CardStroke = Instance.new("UIStroke")
+            CardStroke.Thickness = 1
+            CardStroke.Color = Window.CurrentTheme.Divider or Color3.fromRGB(65, 70, 88)
+            CardStroke.Transparency = (isInside and Window.SectionsTransparent) and 1 or 0.72
+            CardStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            CardStroke.Parent = CardFrame
+
+            local btnW = (btnOpts and btnOpts.ButtonWidth) or 88
+            local textRightPad = btnW + 26
 
             local TitleLabel = Instance.new("TextLabel")
+            TitleLabel.Name = "Title"
             TitleLabel.BackgroundTransparency = 1
             TitleLabel.FontFace = FontFingerPaintBold
             TitleLabel.Text = btnTitle
             TitleLabel.TextColor3 = Window.CurrentTheme.Text
             TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
+            TitleLabel.TextTruncate = Enum.TextTruncate.AtEnd
             TitleLabel.Parent = CardFrame
 
             if hasDesc then
-                TitleLabel.Size = UDim2.new(1, -125, 0, 22)
-                TitleLabel.Position = UDim2.new(0, 12, 0, 7)
-                TitleLabel.TextSize = 14
+                TitleLabel.Size = UDim2.new(1, -textRightPad, 0, 20)
+                TitleLabel.Position = UDim2.new(0, 13, 0, 9)
+                TitleLabel.TextSize = 13
                 TitleLabel.TextYAlignment = Enum.TextYAlignment.Center
             else
-                TitleLabel.Size = UDim2.new(1, -125, 1, 0)
-                TitleLabel.Position = UDim2.new(0, 12, 0, 0)
-                TitleLabel.TextSize = 14
+                TitleLabel.Size = UDim2.new(1, -textRightPad, 1, 0)
+                TitleLabel.Position = UDim2.new(0, 13, 0, 0)
+                TitleLabel.TextSize = 13
                 TitleLabel.TextYAlignment = Enum.TextYAlignment.Center
             end
 
             local DescLabel = Instance.new("TextLabel")
-            DescLabel.Size = UDim2.new(1, -125, 0, 22)
-            DescLabel.Position = UDim2.new(0, 12, 0, 29)
+            DescLabel.Name = "Desc"
+            DescLabel.Size = UDim2.new(1, -textRightPad, 0, 18)
+            DescLabel.Position = UDim2.new(0, 13, 0, 29)
             DescLabel.BackgroundTransparency = 1
             DescLabel.FontFace = FontFingerPaintRegular
             DescLabel.Text = hasDesc and btnDesc or ""
             DescLabel.TextColor3 = Window.CurrentTheme.SubText
             DescLabel.TextSize = 11
+            DescLabel.TextTruncate = Enum.TextTruncate.AtEnd
             DescLabel.TextXAlignment = Enum.TextXAlignment.Left
             DescLabel.Visible = hasDesc
             DescLabel.Parent = CardFrame
@@ -11123,7 +11140,37 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 end)
             end
 
-            local ActionBtn = Window:CreateMDButton(CardFrame, UDim2.new(0, 110, 0, 30), UDim2.new(1, -120, 0.5, -15), (btnOpts and btnOpts.ButtonText) or "Execute", ExecuteAction, true, btnOpts and (btnOpts.Icon or btnOpts.icon))
+            local ActionBtn = Window:CreateMDButton(CardFrame, UDim2.new(0, btnW, 0, 26), UDim2.new(1, -(btnW + 10), 0.5, -13), (btnOpts and btnOpts.ButtonText) or "Execute", ExecuteAction, true, btnOpts and (btnOpts.Icon or btnOpts.icon))
+            if ActionBtn and ActionBtn.Frame then
+                local ac = ActionBtn.Frame:FindFirstChildOfClass("UICorner")
+                if ac then ac.CornerRadius = UDim.new(0, 7) end
+                local accent = Window.CurrentTheme.ButtonBG or Color3.fromRGB(110, 150, 255)
+                ActionBtn.Frame.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme):Lerp(accent, 0.16)
+                ActionBtn.Frame.BackgroundTransparency = 0.08
+                local as = Instance.new("UIStroke")
+                as.Thickness = 1
+                as.Color = accent
+                as.Transparency = 0.55
+                as.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+                as.Parent = ActionBtn.Frame
+            end
+
+            TrackConn(CardFrame.MouseEnter:Connect(function()
+                if not (isInside and Window.SectionsTransparent) then
+                    TweenService:Create(CardFrame, TweenInfo.new(0.18), {
+                        BackgroundTransparency = math.max(0, (Window.ElementsTransparency or 0.33) - 0.10)
+                    }):Play()
+                    TweenService:Create(CardStroke, TweenInfo.new(0.18), { Transparency = 0.45 }):Play()
+                end
+            end))
+            TrackConn(CardFrame.MouseLeave:Connect(function()
+                if not (isInside and Window.SectionsTransparent) then
+                    TweenService:Create(CardFrame, TweenInfo.new(0.18), {
+                        BackgroundTransparency = Window.ElementsTransparency or 0.33
+                    }):Play()
+                    TweenService:Create(CardStroke, TweenInfo.new(0.18), { Transparency = 0.72 }):Play()
+                end
+            end))
 
             local buttonData = {
                 CardFrame = CardFrame,
