@@ -5864,6 +5864,20 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         parts.Stroke.Transparency = 0.25
     end
 
+    -- Final-say theme hook: always runs at the end of theme_manager.ApplyTheme (even if loaded remotely)
+    -- Ensures all MDButton / MDButtonCard frames stay dark Tactile Glass with bright accent text/stroke/arrow
+    Window.RegisteredCustom = Window.RegisteredCustom or {}
+    table.insert(Window.RegisteredCustom, {
+        RefreshTheme = function(theme)
+            theme = theme or Window.CurrentTheme
+            for _, btn in ipairs(Window.RegisteredMDButtons or {}) do
+                if btn and btn.RefreshTheme and btn.Frame then
+                    pcall(btn.RefreshTheme, theme)
+                end
+            end
+        end
+    })
+
     local function StyleStandaloneButton(btn, theme)
         if not btn or not btn.Parent or not btn:IsA("TextButton") then return end
         if btn.BackgroundTransparency >= 0.95 then return end
