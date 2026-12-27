@@ -8882,9 +8882,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 local xOff = 60
                 if toggleData.Keybind then xOff = xOff + 39 end
                 if toggleData.PreviewButton then xOff = xOff + 28 end
-                local infoPos = isConnectedSlider and UDim2.new(1, -(xOff + 20), 0, 8) or UDim2.new(1, -(xOff + 20), 0.5, -12)
+                local infoPos = isConnectedSlider and UDim2.new(1, -(xOff + 16), 0, 7) or UDim2.new(1, -(xOff + 16), 0.5, -10)
                 toggleData.InfoButton.Position = infoPos
-                rightPadding = rightPadding + 26
+                rightPadding = rightPadding + 22
             end
             TitleText.Size = UDim2.new(1, -rightPadding, 1, 0)
         end
@@ -9126,14 +9126,14 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
             local infoBtn = Instance.new("TextButton")
             infoBtn.Name = "InfoBtn"
-            infoBtn.Size = UDim2.new(0, 20, 0, 20)
+            infoBtn.Size = UDim2.new(0, 16, 0, 16)
             infoBtn.BackgroundColor3 = GetThemedDarkColor(theme)
             infoBtn.BackgroundTransparency = 0.08
             infoBtn.BorderSizePixel = 0
             infoBtn.FontFace = FontFingerPaintBold
             infoBtn.Text = "i"
             infoBtn.TextColor3 = bright
-            infoBtn.TextSize = 11
+            infoBtn.TextSize = 10
             infoBtn.AutoButtonColor = false
             infoBtn.ZIndex = 16
             infoBtn.Parent = CardFrame
@@ -9218,12 +9218,17 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                     Window._ActiveInfoBtn = nil
                     Window._InfoPopoverHideToken = (Window._InfoPopoverHideToken or 0) + 1
                     local tok = Window._InfoPopoverHideToken
-                    local tOut = TweenInfo.new(0.15, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
-                    TweenService:Create(pop, tOut, { BackgroundTransparency = 1 }):Play()
+                    local tOut = TweenInfo.new(0.16, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+                    local curPos = pop.Position
+                    local slideDir = (pop.AnchorPoint.Y > 0.5) and 6 or -6
+                    TweenService:Create(pop, tOut, {
+                        Position = UDim2.new(0, curPos.X.Offset + 4, 0, curPos.Y.Offset + slideDir),
+                        BackgroundTransparency = 1
+                    }):Play()
                     TweenService:Create(pStr, tOut, { Transparency = 1 }):Play()
                     TweenService:Create(pTxt, tOut, { TextTransparency = 1 }):Play()
-                    TweenService:Create(pScale, tOut, { Scale = 0.94 }):Play()
-                    task.delay(0.16, function()
+                    TweenService:Create(pScale, tOut, { Scale = 0.88 }):Play()
+                    task.delay(0.17, function()
                         if tok == Window._InfoPopoverHideToken and Window._ActiveInfoBtn == nil and pop.Parent then
                             pop.Visible = false
                         end
@@ -9291,10 +9296,13 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
                 local vp = (workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize) or Vector2.new(1920, 1080)
                 local bp, bs = infoBtn.AbsolutePosition, infoBtn.AbsoluteSize
-                local px = math.clamp(bp.X + bs.X - pw, 8, math.max(8, vp.X - pw - 8))
-                local openAbove = (bp.Y + bs.Y + 6 + ph > vp.Y - 8)
-                local py = openAbove and math.max(8, bp.Y - ph - 6) or (bp.Y + bs.Y + 6)
-                local startY = openAbove and (py + 6) or (py - 6)
+                local openAbove = (bp.Y + bs.Y + 5 + ph > vp.Y - 8)
+                -- Anchor on the corner touching the "i" button so scale + slide radiate directly from it
+                pop.AnchorPoint = openAbove and Vector2.new(1, 1) or Vector2.new(1, 0)
+                local anchorX = math.clamp(bp.X + bs.X, pw + 8, math.max(pw + 8, vp.X - 8))
+                local anchorY = openAbove and math.max(ph + 8, bp.Y - 5) or (bp.Y + bs.Y + 5)
+                local startX = anchorX + 4
+                local startY = openAbove and (anchorY + 6) or (anchorY - 6)
 
                 if Window._InfoPopoverCorner then
                     if openAbove then
@@ -9309,13 +9317,13 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 pop.BackgroundTransparency = 1
                 pStr.Transparency = 1
                 pTxt.TextTransparency = 1
-                if Window._InfoPopoverScale then Window._InfoPopoverScale.Scale = 0.94 end
-                pop.Position = UDim2.new(0, px, 0, startY)
+                if Window._InfoPopoverScale then Window._InfoPopoverScale.Scale = 0.88 end
+                pop.Position = UDim2.new(0, startX, 0, startY)
                 pop.Visible = true
 
                 local tIn = TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
                 TweenService:Create(pop, tIn, {
-                    Position = UDim2.new(0, px, 0, py),
+                    Position = UDim2.new(0, anchorX, 0, anchorY),
                     BackgroundTransparency = 0.04,
                 }):Play()
                 TweenService:Create(pStr, tIn, { Transparency = 0.28 }):Play()
