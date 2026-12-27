@@ -5244,26 +5244,23 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     local loadTheme = Window.CurrentTheme or Library.ThemePresets.Dark
     local loadAccent = loadTheme.ButtonBG or Color3.fromRGB(110, 150, 255)
     local loadDiv = loadTheme.Divider or Color3.fromRGB(65, 70, 88)
-    local loadBg = loadTheme.MainBG or Color3.fromRGB(24, 26, 34)
-    local loadDark = GetThemedDarkColor(loadTheme)
     local loadText = loadTheme.Text or Color3.fromRGB(240, 240, 245)
     local loadSub = loadTheme.SubText or Color3.fromRGB(180, 185, 200)
+    local lah, las, lav = Color3.toHSV(loadAccent)
+    local loadGlow = Color3.fromHSV(lah, math.max(0.25, las * 0.85), math.max(0.88, math.min(1, lav + 0.22)))
+    local loadPeak = loadGlow:Lerp(Color3.new(1, 1, 1), 0.35)
 
+    -- No background card: only the floating circle progress ring + minimal readout
     local LoadCenterFrame = Instance.new("Frame")
     LoadCenterFrame.Name = GenerateSafeName("Center")
     LoadCenterFrame.AnchorPoint = Vector2.new(0.5, 0.5)
     LoadCenterFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
-    LoadCenterFrame.Size = UDim2.new(0, 320, 0, 196)
-    LoadCenterFrame.BackgroundColor3 = loadBg
-    LoadCenterFrame.BackgroundTransparency = 0.04
+    LoadCenterFrame.Size = UDim2.new(0, 160, 0, 150)
+    LoadCenterFrame.BackgroundTransparency = 1
     LoadCenterFrame.BorderSizePixel = 0
     LoadCenterFrame.ClipsDescendants = false
     LoadCenterFrame.ZIndex = 100
     LoadCenterFrame.Parent = LoadingUI
-
-    local LoadCardCorner = Instance.new("UICorner")
-    LoadCardCorner.CornerRadius = UDim.new(0, 13)
-    LoadCardCorner.Parent = LoadCenterFrame
 
     local LoadScale = Instance.new("UIScale")
     LoadScale.Name = GenerateSafeName("Scale")
@@ -5271,213 +5268,179 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     LoadScale.Parent = LoadCenterFrame
     table.insert(HUD_UIScales, LoadScale)
 
-    AddUIShadow(LoadCenterFrame, 28, 0.58)
+    local RING_SIZE = 104
+    local RING_THICK = 4
 
-    -- Orbiting animated glow stroke around the loading card
-    local LoadCardStroke = Instance.new("UIStroke")
-    LoadCardStroke.Thickness = 1.4
-    LoadCardStroke.Color = Color3.new(1, 1, 1)
-    LoadCardStroke.Transparency = 0.2
-    LoadCardStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-    LoadCardStroke.Parent = LoadCenterFrame
+    local RingHost = Instance.new("Frame")
+    RingHost.Name = GenerateSafeName("ProgressRing")
+    RingHost.AnchorPoint = Vector2.new(0.5, 0)
+    RingHost.Position = UDim2.new(0.5, 0, 0, 0)
+    RingHost.Size = UDim2.new(0, RING_SIZE, 0, RING_SIZE)
+    RingHost.BackgroundTransparency = 1
+    RingHost.BorderSizePixel = 0
+    RingHost.ZIndex = 101
+    RingHost.Parent = LoadCenterFrame
 
-    local lah, las, lav = Color3.toHSV(loadAccent)
-    local loadGlow = Color3.fromHSV(lah, math.max(0.25, las * 0.85), math.max(0.88, math.min(1, lav + 0.22)))
-    local loadPeak = loadGlow:Lerp(Color3.new(1, 1, 1), 0.35)
+    -- Subtle base track ring
+    local BaseTrack = Instance.new("Frame")
+    BaseTrack.Name = GenerateSafeName("TrackBase")
+    BaseTrack.Size = UDim2.new(1, 0, 1, 0)
+    BaseTrack.BackgroundTransparency = 1
+    BaseTrack.ZIndex = 101
+    BaseTrack.Parent = RingHost
 
-    local LoadStrokeGrad = Instance.new("UIGradient")
-    LoadStrokeGrad.Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0.0, loadDiv),
-        ColorSequenceKeypoint.new(0.30, loadDiv),
-        ColorSequenceKeypoint.new(0.45, loadGlow),
-        ColorSequenceKeypoint.new(0.5, loadPeak),
-        ColorSequenceKeypoint.new(0.55, loadGlow),
-        ColorSequenceKeypoint.new(0.70, loadDiv),
-        ColorSequenceKeypoint.new(1.0, loadDiv),
-    })
-    LoadStrokeGrad.Transparency = NumberSequence.new({
-        NumberSequenceKeypoint.new(0.0, 0.6),
-        NumberSequenceKeypoint.new(0.32, 0.35),
-        NumberSequenceKeypoint.new(0.5, 0.0),
-        NumberSequenceKeypoint.new(0.68, 0.35),
-        NumberSequenceKeypoint.new(1.0, 0.6),
-    })
-    LoadStrokeGrad.Parent = LoadCardStroke
+    local BaseTrackCorner = Instance.new("UICorner")
+    BaseTrackCorner.CornerRadius = UDim.new(1, 0)
+    BaseTrackCorner.Parent = BaseTrack
 
-    -- Circular track where the car icon drives around
-    local TrackBadge = Instance.new("Frame")
-    TrackBadge.Name = GenerateSafeName("IconTrack")
-    TrackBadge.AnchorPoint = Vector2.new(0.5, 0)
-    TrackBadge.Position = UDim2.new(0.5, 0, 0, 18)
-    TrackBadge.Size = UDim2.new(0, 84, 0, 84)
-    TrackBadge.BackgroundColor3 = loadDark
-    TrackBadge.BackgroundTransparency = 0.06
-    TrackBadge.BorderSizePixel = 0
-    TrackBadge.ZIndex = 101
-    TrackBadge.Parent = LoadCenterFrame
+    local BaseTrackStroke = Instance.new("UIStroke")
+    BaseTrackStroke.Thickness = RING_THICK
+    BaseTrackStroke.Color = loadDiv
+    BaseTrackStroke.Transparency = 0.55
+    BaseTrackStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    BaseTrackStroke.Parent = BaseTrack
 
-    local TrackBadgeCorner = Instance.new("UICorner")
-    TrackBadgeCorner.CornerRadius = UDim.new(1, 0)
-    TrackBadgeCorner.Parent = TrackBadge
+    -- Helper to build one half of the clockwise radial progress ring
+    local function BuildRadialHalf(isRight)
+        local clipper = Instance.new("Frame")
+        clipper.Name = isRight and "RightClip" or "LeftClip"
+        clipper.Size = UDim2.new(0.5, 0, 1, 0)
+        clipper.Position = isRight and UDim2.new(0.5, 0, 0, 0) or UDim2.new(0, 0, 0, 0)
+        clipper.BackgroundTransparency = 1
+        clipper.ClipsDescendants = true
+        clipper.ZIndex = 102
+        clipper.Parent = RingHost
 
-    local TrackRingStroke = Instance.new("UIStroke")
-    TrackRingStroke.Thickness = 2
-    TrackRingStroke.Color = Color3.new(1, 1, 1)
-    TrackRingStroke.Transparency = 0.15
-    TrackRingStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-    TrackRingStroke.Parent = TrackBadge
+        local fullCircle = Instance.new("Frame")
+        fullCircle.Size = UDim2.new(2, 0, 1, 0)
+        fullCircle.Position = isRight and UDim2.new(-1, 0, 0, 0) or UDim2.new(0, 0, 0, 0)
+        fullCircle.BackgroundTransparency = 1
+        fullCircle.ZIndex = 102
+        fullCircle.Parent = clipper
 
-    local TrackRingGrad = Instance.new("UIGradient")
-    TrackRingGrad.Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0.0, loadDiv),
-        ColorSequenceKeypoint.new(0.32, loadDiv),
-        ColorSequenceKeypoint.new(0.5, loadPeak),
-        ColorSequenceKeypoint.new(0.68, loadDiv),
-        ColorSequenceKeypoint.new(1.0, loadDiv),
-    })
-    TrackRingGrad.Transparency = NumberSequence.new({
-        NumberSequenceKeypoint.new(0.0, 0.65),
-        NumberSequenceKeypoint.new(0.35, 0.3),
-        NumberSequenceKeypoint.new(0.5, 0.0),
-        NumberSequenceKeypoint.new(0.65, 0.3),
-        NumberSequenceKeypoint.new(1.0, 0.65),
-    })
-    TrackRingGrad.Parent = TrackRingStroke
+        local cCorner = Instance.new("UICorner")
+        cCorner.CornerRadius = UDim.new(1, 0)
+        cCorner.Parent = fullCircle
 
-    -- Subtle inner track lane
-    local InnerLane = Instance.new("Frame")
-    InnerLane.Name = GenerateSafeName("InnerLane")
-    InnerLane.AnchorPoint = Vector2.new(0.5, 0.5)
-    InnerLane.Position = UDim2.new(0.5, 0, 0.5, 0)
-    InnerLane.Size = UDim2.new(0, 50, 0, 50)
-    InnerLane.BackgroundTransparency = 1
-    InnerLane.BorderSizePixel = 0
-    InnerLane.ZIndex = 102
-    InnerLane.Parent = TrackBadge
+        local cStroke = Instance.new("UIStroke")
+        cStroke.Thickness = RING_THICK
+        cStroke.Color = loadAccent
+        cStroke.Transparency = 0
+        cStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        cStroke.Parent = fullCircle
 
-    local InnerLaneCorner = Instance.new("UICorner")
-    InnerLaneCorner.CornerRadius = UDim.new(1, 0)
-    InnerLaneCorner.Parent = InnerLane
+        local grad = Instance.new("UIGradient")
+        grad.Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0.0, 0),
+            NumberSequenceKeypoint.new(0.499, 0),
+            NumberSequenceKeypoint.new(0.5, 1),
+            NumberSequenceKeypoint.new(1.0, 1),
+        })
+        grad.Rotation = -180
+        grad.Parent = cStroke
 
-    local InnerLaneStroke = Instance.new("UIStroke")
-    InnerLaneStroke.Thickness = 1
-    InnerLaneStroke.Color = loadDiv
-    InnerLaneStroke.Transparency = 0.55
-    InnerLaneStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-    InnerLaneStroke.Parent = InnerLane
+        return grad, cStroke
+    end
 
-    -- Car icon driving inside the circular track
+    local RightGrad, RightStroke = BuildRadialHalf(true)
+    local LeftGrad, LeftStroke = BuildRadialHalf(false)
+
+    -- Circular clip region inside the ring for the car icon entry
+    local CarClip = Instance.new("Frame")
+    CarClip.Name = GenerateSafeName("CarMask")
+    CarClip.AnchorPoint = Vector2.new(0.5, 0.5)
+    CarClip.Position = UDim2.new(0.5, 0, 0.5, 0)
+    CarClip.Size = UDim2.new(0, RING_SIZE - (RING_THICK * 2) - 4, 0, RING_SIZE - (RING_THICK * 2) - 4)
+    CarClip.BackgroundTransparency = 1
+    CarClip.ClipsDescendants = true
+    CarClip.ZIndex = 103
+    CarClip.Parent = RingHost
+
+    local CarClipCorner = Instance.new("UICorner")
+    CarClipCorner.CornerRadius = UDim.new(1, 0)
+    CarClipCorner.Parent = CarClip
+
+    -- Car enters from the right and slightly above center, revealed only inside the circle
     local LoadIcon = Instance.new("ImageLabel")
     LoadIcon.Name = GenerateSafeName("CarIcon")
     LoadIcon.AnchorPoint = Vector2.new(0.5, 0.5)
-    LoadIcon.Size = UDim2.new(0, 26, 0, 26)
-    LoadIcon.Position = UDim2.new(0.5, 25, 0.5, 0)
+    LoadIcon.Size = UDim2.new(0, 56, 0, 56)
+    LoadIcon.Position = UDim2.new(1.22, 0, 0.34, 0)
     LoadIcon.BackgroundTransparency = 1
     LoadIcon.Image = (iconAsset and iconAsset ~= "" and iconAsset) or minimizedIcon or "rbxassetid://78209859871518"
-    LoadIcon.ImageColor3 = loadAccent:Lerp(Color3.new(1, 1, 1), 0.25)
-    LoadIcon.ZIndex = 103
-    LoadIcon.Parent = TrackBadge
+    LoadIcon.ImageColor3 = loadAccent:Lerp(Color3.new(1, 1, 1), 0.35)
+    LoadIcon.ImageTransparency = 1
+    LoadIcon.Rotation = -8
+    LoadIcon.ZIndex = 104
+    LoadIcon.Parent = CarClip
 
     local LoadIconScale = Instance.new("UIScale")
     LoadIconScale.Scale = 1
     LoadIconScale.Parent = LoadIcon
 
-    -- Script title below the circle
-    local LoadTitleLabel = Instance.new("TextLabel")
-    LoadTitleLabel.Name = GenerateSafeName("LoadTitle")
-    LoadTitleLabel.Size = UDim2.new(1, -36, 0, 22)
-    LoadTitleLabel.Position = UDim2.new(0, 18, 0, 112)
-    LoadTitleLabel.BackgroundTransparency = 1
-    LoadTitleLabel.FontFace = FontFingerPaintBold
-    LoadTitleLabel.Text = (scriptName and scriptName ~= "" and scriptName) or (hubTitle and hubTitle ~= "" and hubTitle) or "MorningDrift"
-    LoadTitleLabel.TextColor3 = loadText
-    LoadTitleLabel.TextSize = 15
-    LoadTitleLabel.TextTruncate = Enum.TextTruncate.AtEnd
-    LoadTitleLabel.TextXAlignment = Enum.TextXAlignment.Center
-    LoadTitleLabel.ZIndex = 102
-    LoadTitleLabel.Parent = LoadCenterFrame
-
-    -- Slim 4px progress bar with glowing feathered tip
-    local Loadbarempty = Instance.new("Frame")
-    Loadbarempty.Name = GenerateSafeName("BarEmpty")
-    Loadbarempty.Size = UDim2.new(1, -44, 0, 4)
-    Loadbarempty.Position = UDim2.new(0, 22, 0, 146)
-    Loadbarempty.BackgroundColor3 = loadDark
-    Loadbarempty.BackgroundTransparency = 0.1
-    Loadbarempty.BorderSizePixel = 0
-    Loadbarempty.ClipsDescendants = true
-    Loadbarempty.ZIndex = 101
-    Loadbarempty.Parent = LoadCenterFrame
-
-    local LoadbaremptyCorner = Instance.new("UICorner")
-    LoadbaremptyCorner.CornerRadius = UDim.new(1, 0)
-    LoadbaremptyCorner.Parent = Loadbarempty
-
-    local Loadbar = Instance.new("Frame")
-    Loadbar.Name = GenerateSafeName("Bar")
-    Loadbar.Size = UDim2.new(0, 0, 1, 0)
-    Loadbar.Position = UDim2.new(0, 0, 0, 0)
-    Loadbar.BackgroundColor3 = loadAccent
-    Loadbar.BorderSizePixel = 0
-    Loadbar.ClipsDescendants = false
-    Loadbar.ZIndex = 102
-    Loadbar.Parent = Loadbarempty
-
-    local LoadbarCorner = Instance.new("UICorner")
-    LoadbarCorner.CornerRadius = UDim.new(1, 0)
-    LoadbarCorner.Parent = Loadbar
-
-    local LoadbarTip = Instance.new("Frame")
-    LoadbarTip.Name = GenerateSafeName("BarTip")
-    LoadbarTip.AnchorPoint = Vector2.new(1, 0.5)
-    LoadbarTip.Size = UDim2.new(0, 18, 1, 0)
-    LoadbarTip.Position = UDim2.new(1, 0, 0.5, 0)
-    LoadbarTip.BackgroundColor3 = loadPeak
-    LoadbarTip.BorderSizePixel = 0
-    LoadbarTip.ZIndex = 103
-    LoadbarTip.Parent = Loadbar
-
-    local LoadbarTipGrad = Instance.new("UIGradient")
-    LoadbarTipGrad.Transparency = NumberSequence.new({
-        NumberSequenceKeypoint.new(0.0, 1.0),
-        NumberSequenceKeypoint.new(1.0, 0.0),
-    })
-    LoadbarTipGrad.Parent = LoadbarTip
+    -- Subtle readable percentage + status line directly under the circle (no background box)
+    local percloaded = Instance.new("TextLabel")
+    percloaded.Name = GenerateSafeName("PercLoaded")
+    percloaded.Size = UDim2.new(1, 0, 0, 18)
+    percloaded.Position = UDim2.new(0, 0, 0, RING_SIZE + 8)
+    percloaded.BackgroundTransparency = 1
+    percloaded.FontFace = FontFingerPaintBold
+    percloaded.Text = "0%"
+    percloaded.TextColor3 = loadText
+    percloaded.TextSize = 13
+    percloaded.TextStrokeTransparency = 0.65
+    percloaded.TextXAlignment = Enum.TextXAlignment.Center
+    percloaded.ZIndex = 102
+    percloaded.Parent = LoadCenterFrame
 
     local Loadingtext = Instance.new("TextLabel")
     Loadingtext.Name = GenerateSafeName("LoadingText")
-    Loadingtext.Size = UDim2.new(1, -94, 0, 18)
-    Loadingtext.Position = UDim2.new(0, 22, 0, 160)
+    Loadingtext.Size = UDim2.new(1, 40, 0, 16)
+    Loadingtext.Position = UDim2.new(0, -20, 0, RING_SIZE + 26)
     Loadingtext.BackgroundTransparency = 1
     Loadingtext.FontFace = FontFingerPaintRegular
     Loadingtext.Text = "Loading..."
     Loadingtext.TextColor3 = loadSub
     Loadingtext.TextSize = 11
+    Loadingtext.TextStrokeTransparency = 0.72
     Loadingtext.TextTruncate = Enum.TextTruncate.AtEnd
-    Loadingtext.TextXAlignment = Enum.TextXAlignment.Left
+    Loadingtext.TextXAlignment = Enum.TextXAlignment.Center
     Loadingtext.ZIndex = 102
     Loadingtext.Parent = LoadCenterFrame
 
-    local percloaded = Instance.new("TextLabel")
-    percloaded.Name = GenerateSafeName("PercLoaded")
-    percloaded.Size = UDim2.new(0, 50, 0, 18)
-    percloaded.Position = UDim2.new(1, -72, 0, 160)
-    percloaded.BackgroundTransparency = 1
-    percloaded.FontFace = FontFingerPaintRegular
-    percloaded.Text = "0%"
-    percloaded.TextColor3 = loadText
-    percloaded.TextSize = 11
-    percloaded.TextXAlignment = Enum.TextXAlignment.Right
-    percloaded.ZIndex = 102
-    percloaded.Parent = LoadCenterFrame
-
-    -- Drive the car icon smoothly in a circle while loading; stop & pulse on FinishLoading
+    -- Smooth visual progress driver (radial ring + car driving in from top-right)
     local isFinishedLoading = false
-    local isCarDriving = true
-    local loadPctValue = 0
-    local carAngle = 0
-    local ringRot = 0
-    local CAR_RADIUS = 25
+    local targetPct = 0
+    local visualPct = 0
+
+    local function ApplyRadialProgress(p)
+        local angle = math.clamp(p / 100, 0, 1) * 360
+        if angle <= 180 then
+            RightGrad.Rotation = angle - 180
+            LeftGrad.Rotation = -180
+            LeftStroke.Transparency = 1
+        else
+            RightGrad.Rotation = 0
+            LeftStroke.Transparency = 0
+            LeftGrad.Rotation = (angle - 180) - 180
+        end
+    end
+
+    local function ApplyCarEntry(p)
+        local t = math.clamp(p / 100, 0, 1)
+        -- Smooth ease-out so the car glides in and settles neatly at center
+        local eased = 1 - (1 - t) ^ 2.2
+        local xPos = 1.22 + (0.5 - 1.22) * eased
+        local yPos = 0.34 + (0.5 - 0.34) * eased
+        LoadIcon.Position = UDim2.new(xPos, 0, yPos, 0)
+        LoadIcon.Rotation = -8 * (1 - eased)
+        -- Fade in as the car crosses past the circle's right edge so masking looks circular everywhere
+        local edgeAlpha = math.clamp((t - 0.08) / 0.28, 0, 1)
+        LoadIcon.ImageTransparency = 1 - edgeAlpha
+    end
+
+    ApplyRadialProgress(0)
+    ApplyCarEntry(0)
 
     local loadAnimConn
     loadAnimConn = RunService.Heartbeat:Connect(function(dt)
@@ -5485,20 +5448,10 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             if loadAnimConn then loadAnimConn:Disconnect(); loadAnimConn = nil end
             return
         end
-        local speedFactor = 1 + (loadPctValue / 100) * 0.9
-        ringRot = (ringRot + dt * 55 * speedFactor) % 360
-        if LoadStrokeGrad and LoadStrokeGrad.Parent then
-            LoadStrokeGrad.Rotation = ringRot
-        end
-        if TrackRingGrad and TrackRingGrad.Parent then
-            TrackRingGrad.Rotation = (ringRot * 1.45) % 360
-        end
-        if isCarDriving and LoadIcon and LoadIcon.Parent then
-            carAngle = carAngle + dt * 3.1 * speedFactor
-            local ox = math.cos(carAngle) * CAR_RADIUS
-            local oy = math.sin(carAngle) * CAR_RADIUS
-            LoadIcon.Position = UDim2.new(0.5, ox, 0.5, oy)
-            LoadIcon.Rotation = math.deg(carAngle) + 90
+        if math.abs(targetPct - visualPct) > 0.05 then
+            visualPct = visualPct + (targetPct - visualPct) * math.min(1, dt * 8)
+            ApplyRadialProgress(visualPct)
+            ApplyCarEntry(visualPct)
         end
     end)
     TrackConn(loadAnimConn)
@@ -5506,14 +5459,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     function Window:UpdateLoadingProgress(pct, statusText)
         if isFinishedLoading then return end
         pct = math.clamp(pct or 0, 0, 100)
-        loadPctValue = pct
+        targetPct = pct
         percloaded.Text = string.format("%d%%", math.floor(pct))
         if statusText then
             Loadingtext.Text = statusText
         end
-        TweenService:Create(Loadbar, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-            Size = UDim2.new(pct / 100, 0, 1, 0)
-        }):Play()
     end
 
     function Window:FinishLoading()
@@ -5525,29 +5475,16 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         end
         isFinishedLoading = true
 
-        Window:UpdateLoadingProgress(100, "Loaded!")
+        targetPct = 100
+        visualPct = 100
+        ApplyRadialProgress(100)
+        ApplyCarEntry(100)
         percloaded.Text = "100%"
         Loadingtext.Text = "Loaded!"
-        TweenService:Create(Loadbar, TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-            Size = UDim2.new(1, 0, 1, 0)
-        }):Play()
 
-        -- Stop driving, glide car to center, flash border, and pulse icon
-        isCarDriving = false
-        if LoadIcon and LoadIcon.Parent then
-            TweenService:Create(LoadIcon, TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-                Position = UDim2.new(0.5, 0, 0.5, 0),
-                Size = UDim2.new(0, 38, 0, 38),
-                Rotation = 0
-            }):Play()
-        end
-        if TrackRingStroke and TrackRingStroke.Parent then
-            TweenService:Create(TrackRingStroke, TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-                Color = loadPeak,
-                Transparency = 0
-            }):Play()
-        end
-        task.wait(0.22)
+        -- Flash ring bright & pulse the centered car icon
+        TweenService:Create(RightStroke, TweenInfo.new(0.16, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Color = loadPeak }):Play()
+        TweenService:Create(LeftStroke, TweenInfo.new(0.16, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Color = loadPeak }):Play()
 
         if LoadIconScale and LoadIconScale.Parent then
             local pUp = TweenService:Create(LoadIconScale, TweenInfo.new(0.15, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Scale = 1.18 })
@@ -5564,7 +5501,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         end
 
         if LoadScale and LoadScale.Parent then
-            local shrinkTween = TweenService:Create(LoadScale, TweenInfo.new(0.30, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {
+            local shrinkTween = TweenService:Create(LoadScale, TweenInfo.new(0.28, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {
                 Scale = 0
             })
             shrinkTween:Play()
