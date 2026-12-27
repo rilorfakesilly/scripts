@@ -10150,13 +10150,13 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     local cornerCutout = Instance.new("Frame")
     cornerCutout.Name = "Cutout"
     cornerCutout.Size = UDim2.new(0, 26, 0, 26)
-    cornerCutout.Position = UDim2.new(0, -1, 0, -1)
+    cornerCutout.Position = UDim2.new(0, 1, 0, 1)
     cornerCutout.BackgroundTransparency = 1
     cornerCutout.BorderSizePixel = 0
     cornerCutout.ZIndex = 2
     cornerCutout.Parent = MainCornerFill
     local cutoutCorner = Instance.new("UICorner")
-    cutoutCorner.CornerRadius = UDim.new(0, 12)
+    cutoutCorner.CornerRadius = UDim.new(0, 13)
     cutoutCorner.Parent = cornerCutout
     local cornerFillStroke = Instance.new("UIStroke")
     cornerFillStroke.Thickness = 16
