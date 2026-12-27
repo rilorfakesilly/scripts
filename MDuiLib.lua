@@ -6003,11 +6003,13 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         end
     end
 
+    local _standaloneBtns = setmetatable({}, { __mode = "k" })
     if ScriptUi then
         TrackConn(ScriptUi.DescendantAdded:Connect(function(inst)
             if inst:IsA("TextButton") then
                 task.defer(function()
                     if inst and inst.Parent then
+                        _standaloneBtns[inst] = true
                         StyleStandaloneButton(inst, Window.CurrentTheme)
                     end
                 end)
@@ -6015,10 +6017,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         end))
         table.insert(Window.RegisteredCustom, {
             RefreshTheme = function(theme)
-                if not ScriptUi or not ScriptUi.Parent then return end
-                for _, d in ipairs(ScriptUi:GetDescendants()) do
-                    if d:IsA("TextButton") then
-                        StyleStandaloneButton(d, theme)
+                for btn in pairs(_standaloneBtns) do
+                    if btn and btn.Parent then
+                        StyleStandaloneButton(btn, theme)
+                    else
+                        _standaloneBtns[btn] = nil
                     end
                 end
             end
@@ -9424,16 +9427,21 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             end)
         end))
 
+        local _webHidden = false
         TrackConn(RunService.RenderStepped:Connect(function(dt)
             if not WebCanvas or not WebCanvas.Parent or not screenGui.Enabled then return end
             dt = dt or (1 / 60)
 
             if not Window.SpiderwebBGEnabled then
-                for k = 1, maxLines do
-                    linePool[k].Visible = false
+                if not _webHidden then
+                    _webHidden = true
+                    for k = 1, maxLines do
+                        linePool[k].Visible = false
+                    end
                 end
                 return
             end
+            _webHidden = false
 
             local rawMouse = UserInputService:GetMouseLocation()
             local guiInset = GuiService:GetGuiInset()
@@ -10855,6 +10863,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         if not MinimizedFrame or not MinimizedFrame.Parent then
             miniRotConn:Disconnect(); return
         end
+        if not MinimisedUI or not MinimisedUI.Enabled then return end
         for i, layerDef in ipairs(MINI_LAYERS) do
             if layerDef.rotSpeed ~= 0 then
                 local img = miniLayerImages[i]
@@ -13667,7 +13676,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                         local entry = list[i]
                         if not entry.Card or not entry.Card.Parent then
                             table.remove(list, i)
-                        elseif entry.ContentFrame and entry.ContentFrame.Visible and entry.Card.Visible then
+                        elseif entry.ContentFrame and entry.ContentFrame.Visible and entry.Card.Visible and entry.Card.AbsoluteSize.Y > 40 then
                             if entry.Gradient and entry.Gradient.Parent then
                                 entry.Gradient.Rotation = _strokeRot
                             end
