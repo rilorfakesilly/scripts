@@ -5255,7 +5255,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     LoadCenterFrame.Name = GenerateSafeName("Center")
     LoadCenterFrame.AnchorPoint = Vector2.new(0.5, 0.5)
     LoadCenterFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
-    LoadCenterFrame.Size = UDim2.new(0, 160, 0, 150)
+    LoadCenterFrame.Size = UDim2.new(0, 140, 0, 120)
     LoadCenterFrame.BackgroundTransparency = 1
     LoadCenterFrame.BorderSizePixel = 0
     LoadCenterFrame.ClipsDescendants = false
@@ -5268,8 +5268,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     LoadScale.Parent = LoadCenterFrame
     table.insert(HUD_UIScales, LoadScale)
 
-    local RING_SIZE = 104
-    local RING_THICK = 4
+    local RING_SIZE = 76
+    local RING_THICK = 3
 
     local RingHost = Instance.new("Frame")
     RingHost.Name = GenerateSafeName("ProgressRing")
@@ -5281,69 +5281,36 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     RingHost.ZIndex = 101
     RingHost.Parent = LoadCenterFrame
 
-    -- Subtle base track ring
-    local BaseTrack = Instance.new("Frame")
-    BaseTrack.Name = GenerateSafeName("TrackBase")
-    BaseTrack.Size = UDim2.new(1, 0, 1, 0)
-    BaseTrack.BackgroundTransparency = 1
-    BaseTrack.ZIndex = 101
-    BaseTrack.Parent = RingHost
+    -- Subtle base track ring (keeps a clean silhouette behind the lit progress arc)
+    local RING_RADIUS = (RING_SIZE * 0.5) - (RING_THICK * 0.5)
+    local SEG_COUNT = 60
+    local SEG_WIDTH = math.ceil((2 * math.pi * RING_RADIUS) / SEG_COUNT) + 2
+    local ringSegments = {}
 
-    local BaseTrackCorner = Instance.new("UICorner")
-    BaseTrackCorner.CornerRadius = UDim.new(1, 0)
-    BaseTrackCorner.Parent = BaseTrack
+    for i = 1, SEG_COUNT do
+        local deg = ((i - 1) / SEG_COUNT) * 360 - 90 -- start at 12 o'clock, sweep clockwise
+        local rad = math.rad(deg)
+        local cx = math.cos(rad) * RING_RADIUS
+        local cy = math.sin(rad) * RING_RADIUS
 
-    local BaseTrackStroke = Instance.new("UIStroke")
-    BaseTrackStroke.Thickness = RING_THICK
-    BaseTrackStroke.Color = loadDiv
-    BaseTrackStroke.Transparency = 0.55
-    BaseTrackStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-    BaseTrackStroke.Parent = BaseTrack
+        local seg = Instance.new("Frame")
+        seg.Name = "RingSeg_" .. i
+        seg.AnchorPoint = Vector2.new(0.5, 0.5)
+        seg.Position = UDim2.new(0.5, cx, 0.5, cy)
+        seg.Size = UDim2.new(0, SEG_WIDTH, 0, RING_THICK)
+        seg.Rotation = deg + 90 -- tangent to the circle
+        seg.BackgroundColor3 = loadDiv
+        seg.BackgroundTransparency = 0.55
+        seg.BorderSizePixel = 0
+        seg.ZIndex = 102
+        seg.Parent = RingHost
 
-    -- Helper to build one half of the clockwise radial progress ring
-    local function BuildRadialHalf(isRight)
-        local clipper = Instance.new("Frame")
-        clipper.Name = isRight and "RightClip" or "LeftClip"
-        clipper.Size = UDim2.new(0.5, 0, 1, 0)
-        clipper.Position = isRight and UDim2.new(0.5, 0, 0, 0) or UDim2.new(0, 0, 0, 0)
-        clipper.BackgroundTransparency = 1
-        clipper.ClipsDescendants = true
-        clipper.ZIndex = 102
-        clipper.Parent = RingHost
+        local sc = Instance.new("UICorner")
+        sc.CornerRadius = UDim.new(1, 0)
+        sc.Parent = seg
 
-        local fullCircle = Instance.new("Frame")
-        fullCircle.Size = UDim2.new(2, 0, 1, 0)
-        fullCircle.Position = isRight and UDim2.new(-1, 0, 0, 0) or UDim2.new(0, 0, 0, 0)
-        fullCircle.BackgroundTransparency = 1
-        fullCircle.ZIndex = 102
-        fullCircle.Parent = clipper
-
-        local cCorner = Instance.new("UICorner")
-        cCorner.CornerRadius = UDim.new(1, 0)
-        cCorner.Parent = fullCircle
-
-        local cStroke = Instance.new("UIStroke")
-        cStroke.Thickness = RING_THICK
-        cStroke.Color = loadAccent
-        cStroke.Transparency = 0
-        cStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-        cStroke.Parent = fullCircle
-
-        local grad = Instance.new("UIGradient")
-        grad.Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0.0, 0),
-            NumberSequenceKeypoint.new(0.499, 0),
-            NumberSequenceKeypoint.new(0.5, 1),
-            NumberSequenceKeypoint.new(1.0, 1),
-        })
-        grad.Rotation = 0
-        grad.Parent = cStroke
-
-        return grad, cStroke
+        ringSegments[i] = seg
     end
-
-    local RightGrad, RightStroke = BuildRadialHalf(true)
-    local LeftGrad, LeftStroke = BuildRadialHalf(false)
 
     -- Circular clip region inside the ring for the car icon entry
     local CarClip = Instance.new("Frame")
@@ -5364,11 +5331,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     local LoadIcon = Instance.new("ImageLabel")
     LoadIcon.Name = GenerateSafeName("CarIcon")
     LoadIcon.AnchorPoint = Vector2.new(0.5, 0.5)
-    LoadIcon.Size = UDim2.new(0, 56, 0, 56)
-    LoadIcon.Position = UDim2.new(1.22, 0, 0.34, 0)
+    LoadIcon.Size = UDim2.new(0, 42, 0, 42)
+    LoadIcon.Position = UDim2.new(1.24, 0, 0.34, 0)
     LoadIcon.BackgroundTransparency = 1
     LoadIcon.Image = (iconAsset and iconAsset ~= "" and iconAsset) or minimizedIcon or "rbxassetid://78209859871518"
-    LoadIcon.ImageColor3 = loadAccent:Lerp(Color3.new(1, 1, 1), 0.35)
+    LoadIcon.ImageColor3 = loadAccent:Lerp(Color3.new(1, 1, 1), 0.55)
     LoadIcon.ImageTransparency = 1
     LoadIcon.Rotation = -8
     LoadIcon.ZIndex = 104
@@ -5414,28 +5381,23 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     local visualPct = 0
 
     local function ApplyRadialProgress(p)
-        local angle = math.clamp(p / 100, 0, 1) * 360
-        -- Clockwise from 12 o'clock:
-        -- Rotation 0   -> left opaque (0..0.5), right transparent (0.5..1)
-        -- Rotation 90  -> top opaque, so top-right quadrant visible in RightClip (25%)
-        -- Rotation 180 -> right opaque, full right half visible in RightClip (50%)
-        -- Rotation 270 -> bottom opaque, so bottom-left quadrant visible in LeftClip (75%)
-        -- Rotation 360 -> left opaque, full left half visible in LeftClip (100%)
-        if angle <= 0.1 then
-            RightStroke.Transparency = 1
-            LeftStroke.Transparency = 1
-            RightGrad.Rotation = 0
-            LeftGrad.Rotation = 180
-        elseif angle <= 180 then
-            RightStroke.Transparency = 0
-            RightGrad.Rotation = angle
-            LeftStroke.Transparency = 1
-            LeftGrad.Rotation = 180
-        else
-            RightStroke.Transparency = 0
-            RightGrad.Rotation = 180
-            LeftStroke.Transparency = 0
-            LeftGrad.Rotation = angle
+        local lit = (math.clamp(p / 100, 0, 1)) * SEG_COUNT
+        for i = 1, SEG_COUNT do
+            local seg = ringSegments[i]
+            local diff = lit - (i - 1)
+            if diff >= 1 then
+                -- Fully lit segment; brighten the last 4 segments for a soft glowing tip
+                local tipFade = (p < 99.5) and math.clamp(1 - (lit - i) / 4, 0, 1) or 0
+                seg.BackgroundColor3 = loadAccent:Lerp(loadPeak, tipFade * 0.85)
+                seg.BackgroundTransparency = 0
+            elseif diff > 0 then
+                -- Partial leading segment
+                seg.BackgroundColor3 = loadDiv:Lerp(loadPeak, diff)
+                seg.BackgroundTransparency = 0.55 * (1 - diff)
+            else
+                seg.BackgroundColor3 = loadDiv
+                seg.BackgroundTransparency = 0.55
+            end
         end
     end
 
@@ -5507,8 +5469,12 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         percloaded.Text = "100%"
 
         -- Flash ring bright & pulse the centered car icon
-        TweenService:Create(RightStroke, TweenInfo.new(0.16, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Color = loadPeak }):Play()
-        TweenService:Create(LeftStroke, TweenInfo.new(0.16, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Color = loadPeak }):Play()
+        for i = 1, SEG_COUNT do
+            TweenService:Create(ringSegments[i], TweenInfo.new(0.16, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+                BackgroundColor3 = loadPeak,
+                BackgroundTransparency = 0
+            }):Play()
+        end
 
         if LoadIconScale and LoadIconScale.Parent then
             local pUp = TweenService:Create(LoadIconScale, TweenInfo.new(0.15, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Scale = 1.18 })
