@@ -5641,7 +5641,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
     local function GetBrightAccent(theme)
         local accent = (theme and theme.ButtonBG) or Color3.fromRGB(110, 150, 255)
-        return accent:Lerp(Color3.new(1, 1, 1), 0.30)
+        local h, s, v = accent:ToHSV()
+        return Color3.fromHSV(h, math.clamp(s * 1.35 + 0.15, 0, 1), math.clamp(v * 1.15 + 0.20, 0, 1))
     end
 
     local function GetMutedAccent(theme)
@@ -5652,10 +5653,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
     local function GetButtonArrowColor(theme, isHovered)
         local accent = (theme and theme.ButtonBG) or Color3.fromRGB(110, 150, 255)
+        local h, s, v = accent:ToHSV()
         if isHovered then
-            return accent:Lerp(Color3.new(1, 1, 1), 0.42)
+            return Color3.fromHSV(h, math.clamp(s * 1.4 + 0.18, 0, 1), math.clamp(v * 1.2 + 0.28, 0, 1))
         end
-        return accent:Lerp(Color3.new(1, 1, 1), 0.30)
+        return Color3.fromHSV(h, math.clamp(s * 1.35 + 0.15, 0, 1), math.clamp(v * 1.15 + 0.20, 0, 1))
     end
 
     -- Builds the card-style content: [icon] text ........ arrow
@@ -5763,6 +5765,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         if btn.BackgroundTransparency >= 0.95 then return end
         local n = btn.Name or ""
         if n:find("Blocker") or n:find("Handle_") or n == "rot" or n:find("Tab") or n:find("Swatch") or n:find("Color") then return end
+        if btn.Parent and btn.Parent.Name:find("TabContainer") then return end
         -- Skip tiny toggle pills / pure color swatches (no text, tiny width or square)
         if btn.Text == "" and (btn.Size.X.Offset > 0 and btn.Size.X.Offset <= 20) then return end
         -- Skip destructive crimson buttons
@@ -11018,7 +11021,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
             TabIcon = Instance.new("ImageLabel")
             TabIcon.Name = "TabIcon"
-            TabIcon.Size = UDim2.new(0, 17, 0, 17)
+            TabIcon.Size = UDim2.new(0, 16, 0, 16)
             TabIcon.AnchorPoint = Vector2.new(0.5, 0.5)
             TabIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
             TabIcon.BackgroundTransparency = 1
@@ -17188,19 +17191,20 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             local dark = GetThemedDarkColor(theme)
 
             -- Top bar with "+ New image" button
+            local brightAcc = GetBrightAccent(theme)
             local addBtn = Instance.new("TextButton")
             addBtn.Size = UDim2.new(1, 0, 0, 32)
             addBtn.BackgroundColor3 = dark:Lerp(accent, 0.22)
             addBtn.BorderSizePixel = 0
             addBtn.FontFace = FontTabBtn
             addBtn.Text = "+  New custom image"
-            addBtn.TextColor3 = theme.Text
+            addBtn.TextColor3 = brightAcc
             addBtn.TextSize = 12
             addBtn.LayoutOrder = 0
             addBtn.ZIndex = 8
             addBtn.Parent = imgListHost
-            local abC = Instance.new("UICorner"); abC.CornerRadius = UDim.new(0, 8); abC.Parent = addBtn
-            local abS = Instance.new("UIStroke"); abS.Thickness = 1; abS.Color = accent; abS.Transparency = 0.55; abS.Parent = addBtn
+            local abC = Instance.new("UICorner"); abC.CornerRadius = UDim.new(0, 12); abC.Parent = addBtn
+            local abS = Instance.new("UIStroke"); abS.Thickness = 1; abS.Color = brightAcc; abS.Transparency = 0.25; abS.Parent = addBtn
             addBtn.MouseButton1Click:Connect(function() PlayClickSFX(); OpenNewImageModal() end)
 
             if #Window.CustomImages == 0 then
@@ -17338,6 +17342,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         end
 
         RefreshImageListUI()
+        table.insert(Window.RegisteredCustom, {
+            RefreshTheme = function()
+                RefreshImageListUI()
+            end
+        })
 
         -- Reset current section container so ConfigSection sits cleanly on ContentFrame
         SettingsTab.CurrentSectionContainer = nil
