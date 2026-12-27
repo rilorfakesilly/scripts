@@ -6176,15 +6176,25 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         BadgeContainer.Parent = parent
 
         local BadgeCorner = Instance.new("UICorner")
-        BadgeCorner.CornerRadius = UDim.new(0, 8)
+        BadgeCorner.CornerRadius = UDim.new(0, 7)
         BadgeCorner.Parent = BadgeContainer
 
         local BadgeStroke = Instance.new("UIStroke")
         BadgeStroke.Name = GenerateSafeName("Stroke")
-        BadgeStroke.Thickness = 1.1
-        BadgeStroke.Color = Color3.fromRGB(255, 255, 255)
-        BadgeStroke.Transparency = 1
+        BadgeStroke.Thickness = 1
+        BadgeStroke.Color = GetBrightAccent(Window.CurrentTheme)
+        BadgeStroke.Transparency = 0.55
+        BadgeStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
         BadgeStroke.Parent = BadgeContainer
+        local BadgeStrokeFade = Instance.new("UIGradient")
+        BadgeStrokeFade.Name = "MDStrokeFade"
+        BadgeStrokeFade.Rotation = 90
+        BadgeStrokeFade.Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0.0, 0.0),
+            NumberSequenceKeypoint.new(0.6, 0.35),
+            NumberSequenceKeypoint.new(1.0, 0.65),
+        })
+        BadgeStrokeFade.Parent = BadgeStroke
 
         local BadgeText = Instance.new("TextLabel")
         BadgeText.Name = GenerateSafeName("KeyLabel")
@@ -9557,7 +9567,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
     local TopFrame = Instance.new("Frame")
     TopFrame.Name = "TopFrame"
-    TopFrame.Size = UDim2.new(1, 0, 0, 42)
+    TopFrame.Size = UDim2.new(1, 0, 0, 34)
     TopFrame.Position = UDim2.new(0, 0, 0, 0)
     TopFrame.BackgroundColor3 = Window.CurrentTheme.MainBG
     TopFrame.BackgroundTransparency = Window.TopBottomTransparency or Window.CurrentTheme.TopTrans or 0.12
@@ -9610,8 +9620,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     -- Topbar Search Bar (top-left, compact width)
     local SearchBarContainer = Instance.new("Frame")
     SearchBarContainer.Name = "SearchBarContainer"
-    SearchBarContainer.Size = UDim2.new(0, 175, 0, 26)
-    SearchBarContainer.Position = UDim2.new(0, 12, 0.5, -13)
+    SearchBarContainer.Size = UDim2.new(0, 175, 0, 22)
+    SearchBarContainer.Position = UDim2.new(0, 12, 0.5, -11)
     SearchBarContainer.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme)
     SearchBarContainer.BackgroundTransparency = 0.1
     SearchBarContainer.BorderSizePixel = 0
@@ -10062,8 +10072,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     TopRightFolder.Parent = TopFrame
 
     local MinimiseBtnFrame = Instance.new("Frame")
-    MinimiseBtnFrame.Size = UDim2.new(0, 30, 0, 30)
-    MinimiseBtnFrame.Position = UDim2.new(0.877, 0, 0.14, 0)
+    MinimiseBtnFrame.Size = UDim2.new(0, 24, 0, 24)
+    MinimiseBtnFrame.AnchorPoint = Vector2.new(1, 0.5)
+    MinimiseBtnFrame.Position = UDim2.new(1, -36, 0.5, 0)
     MinimiseBtnFrame.BackgroundTransparency = 1
     MinimiseBtnFrame.ZIndex = 5
     MinimiseBtnFrame.Parent = TopRightFolder
@@ -10075,8 +10086,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     MinimiseBtn.Parent = MinimiseBtnFrame
 
     local MinimiseIcon = Instance.new("ImageLabel")
-    MinimiseIcon.Size = UDim2.new(0, 20, 0, 20)
-    MinimiseIcon.Position = UDim2.new(0.168, 0, 0.168, 0)
+    MinimiseIcon.Size = UDim2.new(0, 15, 0, 15)
+    MinimiseIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+    MinimiseIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
     MinimiseIcon.BackgroundTransparency = 1
     MinimiseIcon.Image = "rbxassetid://15396333997"
     MinimiseIcon.ZIndex = 6
@@ -10085,8 +10097,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     TrackConn(MinimiseBtn.MouseEnter:Connect(PlayHoverSFX))
 
     local CloseBtnFrame = Instance.new("Frame")
-    CloseBtnFrame.Size = UDim2.new(0, 30, 0, 30)
-    CloseBtnFrame.Position = UDim2.new(0.939, 0, 0.14, 0)
+    CloseBtnFrame.Size = UDim2.new(0, 24, 0, 24)
+    CloseBtnFrame.AnchorPoint = Vector2.new(1, 0.5)
+    CloseBtnFrame.Position = UDim2.new(1, -8, 0.5, 0)
     CloseBtnFrame.BackgroundTransparency = 1
     CloseBtnFrame.ZIndex = 5
     CloseBtnFrame.Parent = TopRightFolder
@@ -10098,8 +10111,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     CloseBtn.Parent = CloseBtnFrame
 
     local CloseIcon = Instance.new("ImageLabel")
-    CloseIcon.Size = UDim2.new(0, 27, 0, 27)
-    CloseIcon.Position = UDim2.new(0.05, 0, 0.05, 0)
+    CloseIcon.Size = UDim2.new(0, 17, 0, 17)
+    CloseIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+    CloseIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
     CloseIcon.BackgroundTransparency = 1
     CloseIcon.Image = "rbxassetid://132261474823036"
     CloseIcon.ZIndex = 6
@@ -10110,8 +10124,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     -- Sidebar panel background (wider for icon box + text)
     local LeftFrame = Instance.new("Frame")
     LeftFrame.Name = "LeftFrame"
-    LeftFrame.Size = UDim2.new(0, 196, 1, -94)
-    LeftFrame.Position = UDim2.new(0, 0, 0, 42)
+    LeftFrame.Size = UDim2.new(0, 196, 1, -86)
+    LeftFrame.Position = UDim2.new(0, 0, 0, 34)
     LeftFrame.BackgroundColor3 = Window.CurrentTheme.MainBG
     LeftFrame.BackgroundTransparency = Window.TopBottomTransparency or Window.CurrentTheme.TopTrans or 0.12
     LeftFrame.BorderSizePixel = 0
@@ -10123,8 +10137,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     -- Main content panel background (fills right column all the way to bottom edge)
     local MainFrame = Instance.new("Frame")
     MainFrame.Name = "MainFrame"
-    MainFrame.Size = UDim2.new(1, -196, 1, -42)
-    MainFrame.Position = UDim2.new(0, 196, 0, 42)
+    MainFrame.Size = UDim2.new(1, -196, 1, -34)
+    MainFrame.Position = UDim2.new(0, 196, 0, 34)
     MainFrame.BackgroundColor3 = Window.CurrentTheme.TopBG or Window.CurrentTheme.AccentBG
     MainFrame.BackgroundTransparency = Window.CustomBGTransparency or Window.CurrentTheme.MainTrans or 0.12
     MainFrame.BorderSizePixel = 0
@@ -10141,7 +10155,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     local MainCornerFill = Instance.new("Frame")
     MainCornerFill.Name = "MainCornerFill"
     MainCornerFill.Size = UDim2.new(0, 13, 0, 13)
-    MainCornerFill.Position = UDim2.new(0, 196, 0, 42)
+    MainCornerFill.Position = UDim2.new(0, 196, 0, 34)
     MainCornerFill.BackgroundTransparency = 1
     MainCornerFill.BorderSizePixel = 0
     MainCornerFill.ClipsDescendants = true
@@ -10182,8 +10196,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     -- Content Overlay Layer (ZIndex 22 so CustomImagesBGLayer at 21 sits above panel frames and behind UI controls)
     local ContentOverlay = Instance.new("Frame")
     ContentOverlay.Name = "ContentOverlay"
-    ContentOverlay.Size = UDim2.new(1, 0, 1, -42)
-    ContentOverlay.Position = UDim2.new(0, 0, 0, 42)
+    ContentOverlay.Size = UDim2.new(1, 0, 1, -34)
+    ContentOverlay.Position = UDim2.new(0, 0, 0, 34)
     ContentOverlay.BackgroundTransparency = 1
     ContentOverlay.BorderSizePixel = 0
     ContentOverlay.ClipsDescendants = false
@@ -10358,6 +10372,28 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     MainContentFrame.ClipsDescendants = true
     MainContentFrame.ZIndex = 4
     MainContentFrame.Parent = ContentOverlay
+
+    -- Soft bottom scroll fade overlay so scrolled content doesn't hard-clip
+    local BottomScrollFade = Instance.new("Frame")
+    BottomScrollFade.Name = "BottomScrollFade"
+    BottomScrollFade.Size = UDim2.new(1, 0, 0, 20)
+    BottomScrollFade.AnchorPoint = Vector2.new(0, 1)
+    BottomScrollFade.Position = UDim2.new(0, 0, 1, 0)
+    BottomScrollFade.BackgroundColor3 = MainFrame.BackgroundColor3
+    BottomScrollFade.BackgroundTransparency = 0
+    BottomScrollFade.BorderSizePixel = 0
+    BottomScrollFade.ZIndex = 30
+    BottomScrollFade.Parent = MainContentFrame
+    local bsfGrad = Instance.new("UIGradient")
+    bsfGrad.Rotation = 90
+    bsfGrad.Transparency = NumberSequence.new({
+        NumberSequenceKeypoint.new(0.0, 1.0),
+        NumberSequenceKeypoint.new(1.0, 0.15),
+    })
+    bsfGrad.Parent = BottomScrollFade
+    TrackConn(MainFrame:GetPropertyChangedSignal("BackgroundColor3"):Connect(function()
+        BottomScrollFade.BackgroundColor3 = MainFrame.BackgroundColor3
+    end))
 
     local BottomFrame = Instance.new("Frame")
     BottomFrame.Name = "BottomFrame"
@@ -10975,10 +11011,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         Window.SidebarWidth = math.max(width or 196, 40)
         if not Window.SidebarCollapsed then
             local w = Window.SidebarWidth
-            LeftFrame.Size = UDim2.new(0, w, 1, -94)
+            LeftFrame.Size = UDim2.new(0, w, 1, -86)
             BottomFrame.Size = UDim2.new(0, w, 0, 52)
-            MainFrame.Size = UDim2.new(1, -w, 1, -42)
-            MainFrame.Position = UDim2.new(0, w, 0, 42)
+            MainFrame.Size = UDim2.new(1, -w, 1, -34)
+            MainFrame.Position = UDim2.new(0, w, 0, 34)
+            MainCornerFill.Position = UDim2.new(0, w, 0, 34)
             SidebarIndicatorLayer.Size = UDim2.new(0, w, 1, -52)
             SidebarScroll.Size = UDim2.new(0, w, 1, -52)
             MainContentFrame.Size = UDim2.new(1, -w, 1, 0)
@@ -11022,10 +11059,10 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         local animTime = 0.22
         local ease = TweenInfo.new(animTime, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
 
-        TweenService:Create(LeftFrame, ease, {Size = UDim2.new(0, targetW, 1, -94)}):Play()
+        TweenService:Create(LeftFrame, ease, {Size = UDim2.new(0, targetW, 1, -86)}):Play()
         TweenService:Create(BottomFrame, ease, {Size = UDim2.new(0, targetW, 0, 52)}):Play()
-        TweenService:Create(MainFrame, ease, {Size = UDim2.new(1, -targetW, 1, -42), Position = UDim2.new(0, targetW, 0, 42)}):Play()
-        TweenService:Create(MainCornerFill, ease, {Position = UDim2.new(0, targetW, 0, 42)}):Play()
+        TweenService:Create(MainFrame, ease, {Size = UDim2.new(1, -targetW, 1, -34), Position = UDim2.new(0, targetW, 0, 34)}):Play()
+        TweenService:Create(MainCornerFill, ease, {Position = UDim2.new(0, targetW, 0, 34)}):Play()
         TweenService:Create(SidebarIndicatorLayer, ease, {Size = UDim2.new(0, targetW, 1, -52)}):Play()
         TweenService:Create(SidebarScroll, ease, {Size = UDim2.new(0, targetW, 1, -52)}):Play()
         TweenService:Create(MainContentFrame, ease, {Size = UDim2.new(1, -targetW, 1, 0), Position = UDim2.new(0, targetW, 0, 0)}):Play()
@@ -14134,11 +14171,20 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             BoxCorner.Parent = BoxOuter
 
             local BoxStroke = Instance.new("UIStroke")
-            BoxStroke.Thickness = 1.5
-            BoxStroke.Color = isChecked and Window.CurrentTheme.ButtonBG or (Window.CurrentTheme.Divider or Color3.fromRGB(80, 85, 100))
-            BoxStroke.Transparency = 0.3
+            BoxStroke.Thickness = 1.2
+            BoxStroke.Color = isChecked and Window.CurrentTheme.ButtonBG or GetBrightAccent(Window.CurrentTheme)
+            BoxStroke.Transparency = isChecked and 0.15 or 0.45
             BoxStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
             BoxStroke.Parent = BoxOuter
+            local BoxStrokeFade = Instance.new("UIGradient")
+            BoxStrokeFade.Name = "MDStrokeFade"
+            BoxStrokeFade.Rotation = 90
+            BoxStrokeFade.Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0.0, 0.0),
+                NumberSequenceKeypoint.new(0.6, 0.35),
+                NumberSequenceKeypoint.new(1.0, 0.65),
+            })
+            BoxStrokeFade.Parent = BoxStroke
 
             local _checkIconId = Library:GetIcon("check") or "86817768619372"
             local CheckIcon = Instance.new("ImageLabel")
