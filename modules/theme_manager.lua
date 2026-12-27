@@ -294,17 +294,19 @@ return function(Library, Window)
         end
 
         -- Buttons
+        local brightAccent = (theme.ButtonBG or Color3.fromRGB(110, 150, 255)):Lerp(WHITE, 0.30)
+        local mutedAccent = (theme.ButtonBG or Color3.fromRGB(110, 150, 255)):Lerp(theme.SubText or WHITE, 0.35)
         for _, btn in ipairs(Window.RegisteredMDButtons or {}) do
             if btn and btn.RefreshTheme then
                 pcall(btn.RefreshTheme, theme)
             elseif btn and btn.Frame and btn.Frame.Parent then
-                local onAccent = GetOnAccent(theme.ButtonBG)
-                set(btn.Frame, { BackgroundColor3 = theme.ButtonBG })
-                set(btn.TextLabel, { TextColor3 = onAccent })
-                set(btn.ArrowIcon, { ImageColor3 = onAccent })
+                set(btn.TextLabel, { TextColor3 = brightAccent })
+                set(btn.ArrowIcon, { ImageColor3 = brightAccent })
+                if btn.IconImage then set(btn.IconImage, { ImageColor3 = brightAccent }) end
                 if btn.Stroke then
-                    btn.Stroke.Color = WHITE
-                    btn.Stroke.Thickness = 1.2
+                    btn.Stroke.Color = brightAccent
+                    btn.Stroke.Transparency = 0.25
+                    btn.Stroke.Thickness = 1
                 end
             end
         end
@@ -404,7 +406,7 @@ return function(Library, Window)
             local active = (name == Window.ActiveTab)
             local tabColor = active and theme.Text or theme.SubText
             set(tab.Button, { TextColor3 = tabColor })
-            set(tab.Icon, { ImageColor3 = tabColor })
+            set(tab.Icon, { ImageColor3 = active and brightAccent or mutedAccent })
 
             local content = tab.ContentFrame
             if content then
