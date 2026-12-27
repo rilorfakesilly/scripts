@@ -5848,24 +5848,26 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         if not (frame and frame.Parent) then return end
         local brightAccent = GetBrightAccent(theme)
         local darkBg = GetThemedDarkColor(theme)
-        -- Play a tiny tween to cancel any competing TweenService tween started by theme_manager
-        TweenService:Create(frame, TweenInfo.new(0.05, Enum.EasingStyle.Linear), {
+        local tFast = TweenInfo.new(0.05, Enum.EasingStyle.Linear)
+        TweenService:Create(frame, tFast, {
             BackgroundColor3 = darkBg,
             BackgroundTransparency = 0.05,
         }):Play()
-        parts.Text.TextColor3 = brightAccent
-        if parts.Icon then parts.Icon.ImageColor3 = brightAccent end
+        TweenService:Create(parts.Text, tFast, { TextColor3 = brightAccent }):Play()
+        if parts.Icon then
+            TweenService:Create(parts.Icon, tFast, { ImageColor3 = brightAccent }):Play()
+        end
         if parts.IconBox then
             local accent = (theme and theme.ButtonBG) or Color3.fromRGB(110, 150, 255)
-            parts.IconBox.BackgroundColor3 = darkBg:Lerp(accent, 0.14)
+            TweenService:Create(parts.IconBox, tFast, { BackgroundColor3 = darkBg:Lerp(accent, 0.14) }):Play()
         end
         if parts.IconStroke then
-            parts.IconStroke.Color = brightAccent
-            parts.IconStroke.Transparency = 0.25
+            TweenService:Create(parts.IconStroke, tFast, { Color = brightAccent, Transparency = 0.25 }):Play()
         end
-        if parts.Arrow then parts.Arrow.ImageColor3 = GetButtonArrowColor(theme, false) end
-        parts.Stroke.Color = brightAccent
-        parts.Stroke.Transparency = 0.25
+        if parts.Arrow then
+            TweenService:Create(parts.Arrow, tFast, { ImageColor3 = GetButtonArrowColor(theme, false) }):Play()
+        end
+        TweenService:Create(parts.Stroke, tFast, { Color = brightAccent, Transparency = 0.25 }):Play()
     end
 
     -- Final-say theme hook: always runs at the end of theme_manager.ApplyTheme (even if loaded remotely)
@@ -6101,6 +6103,21 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         local _hoverActive = false
         local _pressActive = false
         local quart = Enum.EasingStyle.Quart
+
+        local _guardingBg = false
+        TrackConn(BtnFrame:GetPropertyChangedSignal("BackgroundColor3"):Connect(function()
+            if _hoverActive or _guardingBg then return end
+            local t = Window.CurrentTheme
+            local acc = t and t.ButtonBG
+            if acc and math.abs(BtnFrame.BackgroundColor3.R - acc.R) < 0.08
+                and math.abs(BtnFrame.BackgroundColor3.G - acc.G) < 0.08
+                and math.abs(BtnFrame.BackgroundColor3.B - acc.B) < 0.08 then
+                _guardingBg = true
+                BtnFrame.BackgroundColor3 = GetThemedDarkColor(t)
+                BtnFrame.BackgroundTransparency = 0.05
+                _guardingBg = false
+            end
+        end))
 
         TrackConn(ClickBtn.MouseEnter:Connect(function()
             _hoverActive = true
@@ -8277,6 +8294,21 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         local _hoverActive = false
         local _pressActive = false
         local quart = Enum.EasingStyle.Quart
+
+        local _guardingBg = false
+        TrackConn(BtnFrame:GetPropertyChangedSignal("BackgroundColor3"):Connect(function()
+            if _hoverActive or _guardingBg then return end
+            local t = Window.CurrentTheme
+            local acc = t and t.ButtonBG
+            if acc and math.abs(BtnFrame.BackgroundColor3.R - acc.R) < 0.08
+                and math.abs(BtnFrame.BackgroundColor3.G - acc.G) < 0.08
+                and math.abs(BtnFrame.BackgroundColor3.B - acc.B) < 0.08 then
+                _guardingBg = true
+                BtnFrame.BackgroundColor3 = GetThemedDarkColor(t)
+                BtnFrame.BackgroundTransparency = 0.05
+                _guardingBg = false
+            end
+        end))
 
         TrackConn(ClickBtn.MouseEnter:Connect(function()
             _hoverActive = true
