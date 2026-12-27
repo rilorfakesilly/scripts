@@ -15271,32 +15271,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         )
         Window.RegisteredColorPickers["CustomTheme"] = customThemeCP
 
-        -- Separate Theme Sharing / Saving / Loading (independent of script configs)
-        local THEME_FOLDER = "MorningDrift_Themes"
-        local function EnsureThemeFolder()
-            pcall(function()
-                if isfolder and makefolder and not isfolder(THEME_FOLDER) then
-                    makefolder(THEME_FOLDER)
-                end
-            end)
-        end
-
-        local function GetSavedThemeList()
-            local list = {}
-            pcall(function()
-                if listfiles and isfolder and isfolder(THEME_FOLDER) then
-                    for _, path in ipairs(listfiles(THEME_FOLDER)) do
-                        local name = tostring(path):match("([^/\\]+)%.json$")
-                        if name and name ~= "" then
-                            table.insert(list, name)
-                        end
-                    end
-                end
-            end)
-            table.sort(list)
-            if #list == 0 then table.insert(list, "None") end
-            return list
-        end
+        -- Separate Theme Sharing (Copy / Import JSON, independent of script configs)
+        local HttpService = game:GetService("HttpService")
 
         function Window:GetThemeShareData()
             return {
@@ -15401,45 +15377,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             return true
         end
 
-        function Window:SaveThemeFile(name)
-            local clean = tostring(name or ""):gsub("^%s+", ""):gsub("%s+$", ""):gsub("[^%w_%- ]", "")
-            if clean == "" then
-                Window:Notify("Theme save", "Enter a valid theme name.", 3)
-                return false
-            end
-            local ok, json = pcall(function() return HttpService:JSONEncode(Window:GetThemeShareData()) end)
-            if not ok or not json then return false end
-            EnsureThemeFolder()
-            local wrote = pcall(function()
-                if writefile then writefile(THEME_FOLDER .. "/" .. clean .. ".json", json) end
-            end)
-            if wrote then
-                Window:Notify("Theme saved", "Saved theme '" .. clean .. "'!", 2.5)
-                return clean
-            end
-            Window:Notify("Theme save", "Failed to write theme file.", 3)
-            return false
-        end
-
-        function Window:LoadThemeFile(name)
-            local clean = tostring(name or "")
-            if clean == "" or clean == "None" then
-                Window:Notify("Theme load", "Select a saved theme first.", 3)
-                return false
-            end
-            local path = THEME_FOLDER .. "/" .. clean .. ".json"
-            local raw = nil
-            pcall(function()
-                if isfile and readfile and isfile(path) then raw = readfile(path) end
-            end)
-            if not raw then
-                Window:Notify("Theme load", "Theme file not found.", 3)
-                return false
-            end
-            return Window:ImportThemeFromJSON(raw)
-        end
-
-        SettingsTab:AddDivider("Theme sharing & presets")
+        SettingsTab:AddDivider("Theme sharing")
         local themeJsonText = ""
         local themeJsonBox = SettingsTab:AddTextbox("Theme JSON", "Paste theme JSON here...", "", function(txt)
             themeJsonText = txt
@@ -15459,35 +15397,6 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                         themeJsonBox.SetText("")
                         themeJsonText = ""
                     end
-                end
-            }
-        }, 28)
-
-        local themeSaveName = ""
-        local themeNameBox = SettingsTab:AddTextbox("Theme name", "e.g. MyTheme", "", function(txt)
-            themeSaveName = txt
-        end)
-        local selectedSavedTheme = "None"
-        local savedThemesDrop = SettingsTab:AddDropdown("Saved themes", GetSavedThemeList(), "None", function(sel)
-            selectedSavedTheme = sel
-        end)
-        SettingsTab:AddButtonRow({
-            {
-                Text = "Save theme",
-                Callback = function()
-                    local name = (themeNameBox and themeNameBox.GetText and themeNameBox.GetText()) or themeSaveName
-                    local saved = Window:SaveThemeFile(name)
-                    if saved and savedThemesDrop and savedThemesDrop.RefreshOptions then
-                        savedThemesDrop.RefreshOptions(GetSavedThemeList())
-                        if savedThemesDrop.SetSelected then savedThemesDrop.SetSelected(saved, false) end
-                        selectedSavedTheme = saved
-                    end
-                end
-            },
-            {
-                Text = "Load theme",
-                Callback = function()
-                    Window:LoadThemeFile(selectedSavedTheme)
                 end
             }
         }, 28)
