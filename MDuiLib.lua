@@ -5664,7 +5664,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     local function BuildMDButtonContent(BtnFrame, text, iconName, isSmall, showArrow, z, textName)
         local theme = Window.CurrentTheme
         BtnFrame.BackgroundColor3 = GetThemedDarkColor(theme)
-        BtnFrame.BackgroundTransparency = 0.2
+        BtnFrame.BackgroundTransparency = 0.05
 
         local brightAccent = GetBrightAccent(theme)
         local Stroke = Instance.new("UIStroke")
@@ -5698,7 +5698,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             IconBox.ZIndex = z
             IconBox.Parent = BtnFrame
             local ibC = Instance.new("UICorner")
-            ibC.CornerRadius = UDim.new(0, isSmall and 6 or 8)
+            ibC.CornerRadius = UDim.new(0, 7)
             ibC.Parent = IconBox
             IconStroke = Instance.new("UIStroke")
             IconStroke.Thickness = 1
@@ -5899,7 +5899,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         BtnFrame.Parent = parent
 
         local Corner = Instance.new("UICorner")
-        Corner.CornerRadius = UDim.new(0, 12)
+        Corner.CornerRadius = UDim.new(0, 7)
         Corner.Parent = BtnFrame
 
         AddUIShadow(BtnFrame, 20, 0.5)
@@ -5935,7 +5935,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             _hoverActive = true
             PlayHoverSFX()
             TweenService:Create(BtnScale, TweenInfo.new(0.18, quart, Enum.EasingDirection.Out), {Scale = 1.02}):Play()
-            TweenService:Create(BtnFrame, TweenInfo.new(0.18, quart, Enum.EasingDirection.Out), {BackgroundTransparency = 0.05}):Play()
+            TweenService:Create(BtnFrame, TweenInfo.new(0.18, quart, Enum.EasingDirection.Out), {BackgroundTransparency = 0.02}):Play()
             if parts.Arrow then
                 TweenService:Create(parts.Arrow, TweenInfo.new(0.18), {ImageColor3 = GetButtonArrowColor(Window.CurrentTheme, true)}):Play()
             end
@@ -5945,7 +5945,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             _hoverActive = false
             _pressActive = false
             TweenService:Create(BtnScale, TweenInfo.new(0.18, quart, Enum.EasingDirection.Out), {Scale = 1.0}):Play()
-            TweenService:Create(BtnFrame, TweenInfo.new(0.18, quart, Enum.EasingDirection.Out), {BackgroundTransparency = 0.2}):Play()
+            TweenService:Create(BtnFrame, TweenInfo.new(0.18, quart, Enum.EasingDirection.Out), {BackgroundTransparency = 0.05}):Play()
             if parts.Arrow then
                 TweenService:Create(parts.Arrow, TweenInfo.new(0.18), {ImageColor3 = GetButtonArrowColor(Window.CurrentTheme, false)}):Play()
             end
@@ -8058,7 +8058,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         BtnFrame.Parent = resolvedParent
 
         local Corner = Instance.new("UICorner")
-        Corner.CornerRadius = UDim.new(0, 12)
+        Corner.CornerRadius = UDim.new(0, 7)
         Corner.Parent = BtnFrame
 
         AddUIShadow(BtnFrame, isSmall and 8 or 20, 0.45)
@@ -8085,7 +8085,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             _hoverActive = true
             PlayHoverSFX()
             TweenService:Create(BtnScale, TweenInfo.new(0.18, quart, Enum.EasingDirection.Out), {Scale = 1.02}):Play()
-            TweenService:Create(BtnFrame, TweenInfo.new(0.18, quart, Enum.EasingDirection.Out), {BackgroundTransparency = 0.05}):Play()
+            TweenService:Create(BtnFrame, TweenInfo.new(0.18, quart, Enum.EasingDirection.Out), {BackgroundTransparency = 0.02}):Play()
             if parts.Arrow then
                 TweenService:Create(parts.Arrow, TweenInfo.new(0.18), {ImageColor3 = GetButtonArrowColor(Window.CurrentTheme, true)}):Play()
             end
@@ -8095,7 +8095,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             _hoverActive = false
             _pressActive = false
             TweenService:Create(BtnScale, TweenInfo.new(0.18, quart, Enum.EasingDirection.Out), {Scale = 1.0}):Play()
-            TweenService:Create(BtnFrame, TweenInfo.new(0.18, quart, Enum.EasingDirection.Out), {BackgroundTransparency = 0.2}):Play()
+            TweenService:Create(BtnFrame, TweenInfo.new(0.18, quart, Enum.EasingDirection.Out), {BackgroundTransparency = 0.05}):Play()
             if parts.Arrow then
                 TweenService:Create(parts.Arrow, TweenInfo.new(0.18), {ImageColor3 = GetButtonArrowColor(Window.CurrentTheme, false)}):Play()
             end
@@ -9998,11 +9998,47 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     MainFrame.Parent = MainContainer
 
     local MainFrameCorner = Instance.new("UICorner")
-    ApplyCornerRadii(MainFrameCorner, 0, 0, 0, 13)
+    ApplyCornerRadii(MainFrameCorner, 13, 0, 0, 13)
     MainFrameCorner.Parent = MainFrame
 
+    -- Concave top-left corner filler matching TopFrame/LeftFrame color & transparency
+    local MainCornerFill = Instance.new("Frame")
+    MainCornerFill.Name = "MainCornerFill"
+    MainCornerFill.Size = UDim2.new(0, 13, 0, 13)
+    MainCornerFill.Position = UDim2.new(0, 196, 0, 42)
+    MainCornerFill.BackgroundTransparency = 1
+    MainCornerFill.BorderSizePixel = 0
+    MainCornerFill.ClipsDescendants = true
+    MainCornerFill.ZIndex = 2
+    MainCornerFill.Parent = MainContainer
+
+    local cornerCutout = Instance.new("Frame")
+    cornerCutout.Name = "Cutout"
+    cornerCutout.Size = UDim2.new(0, 26, 0, 26)
+    cornerCutout.Position = UDim2.new(0, 0, 0, 0)
+    cornerCutout.BackgroundTransparency = 1
+    cornerCutout.BorderSizePixel = 0
+    cornerCutout.ZIndex = 2
+    cornerCutout.Parent = MainCornerFill
+    local cutoutCorner = Instance.new("UICorner")
+    cutoutCorner.CornerRadius = UDim.new(1, 0)
+    cutoutCorner.Parent = cornerCutout
+    local cornerFillStroke = Instance.new("UIStroke")
+    cornerFillStroke.Thickness = 13
+    cornerFillStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    cornerFillStroke.Color = TopFrame.BackgroundColor3
+    cornerFillStroke.Transparency = TopFrame.BackgroundTransparency
+    cornerFillStroke.Parent = cornerCutout
+
+    TrackConn(TopFrame:GetPropertyChangedSignal("BackgroundColor3"):Connect(function()
+        cornerFillStroke.Color = TopFrame.BackgroundColor3
+    end))
+    TrackConn(TopFrame:GetPropertyChangedSignal("BackgroundTransparency"):Connect(function()
+        cornerFillStroke.Transparency = TopFrame.BackgroundTransparency
+    end))
+
     -- Optional Noise Overlay on MainFrame
-    local MainFrameNoise = AddNoise(MainFrame, { CornerRadii = {0, 0, 0, 13} })
+    local MainFrameNoise = AddNoise(MainFrame, { CornerRadii = {13, 0, 0, 13} })
 
     -- Init Spiderweb Background at ZIndex 2 (Above LeftFrame & MainFrame panel backgrounds, below UI contents)
     InitSpiderwebBackground(MainContainer, ScriptUi)
@@ -10853,6 +10889,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         TweenService:Create(LeftFrame, ease, {Size = UDim2.new(0, targetW, 1, -94)}):Play()
         TweenService:Create(BottomFrame, ease, {Size = UDim2.new(0, targetW, 0, 52)}):Play()
         TweenService:Create(MainFrame, ease, {Size = UDim2.new(1, -targetW, 1, -42), Position = UDim2.new(0, targetW, 0, 42)}):Play()
+        TweenService:Create(MainCornerFill, ease, {Position = UDim2.new(0, targetW, 0, 42)}):Play()
         TweenService:Create(SidebarIndicatorLayer, ease, {Size = UDim2.new(0, targetW, 1, -52)}):Play()
         TweenService:Create(SidebarScroll, ease, {Size = UDim2.new(0, targetW, 1, -52)}):Play()
         TweenService:Create(MainContentFrame, ease, {Size = UDim2.new(1, -targetW, 1, 0), Position = UDim2.new(0, targetW, 0, 0)}):Play()
@@ -11383,10 +11420,10 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             local ActionBtn = Window:CreateMDButton(CardFrame, UDim2.new(0, btnW, 0, 26), UDim2.new(1, -(btnW + 10), 0.5, -13), (btnOpts and btnOpts.ButtonText) or "Execute", ExecuteAction, true, btnOpts and (btnOpts.Icon or btnOpts.icon))
             if ActionBtn and ActionBtn.Frame then
                 local ac = ActionBtn.Frame:FindFirstChildOfClass("UICorner")
-                if ac then ac.CornerRadius = UDim.new(0, 12) end
+                if ac then ac.CornerRadius = UDim.new(0, 7) end
                 local accent = Window.CurrentTheme.ButtonBG or Color3.fromRGB(110, 150, 255)
-                ActionBtn.Frame.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme):Lerp(accent, 0.16)
-                ActionBtn.Frame.BackgroundTransparency = 0.08
+                ActionBtn.Frame.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme)
+                ActionBtn.Frame.BackgroundTransparency = 0.05
                 local as = Instance.new("UIStroke")
                 as.Thickness = 1
                 as.Color = GetBrightAccent(Window.CurrentTheme)
@@ -17228,7 +17265,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             local brightAcc = GetBrightAccent(theme)
             local addBtn = Instance.new("TextButton")
             addBtn.Size = UDim2.new(1, 0, 0, 32)
-            addBtn.BackgroundColor3 = dark:Lerp(accent, 0.22)
+            addBtn.BackgroundColor3 = dark
+            addBtn.BackgroundTransparency = 0.05
             addBtn.BorderSizePixel = 0
             addBtn.FontFace = FontTabBtn
             addBtn.Text = "+  New custom image"
@@ -17237,7 +17275,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             addBtn.LayoutOrder = 0
             addBtn.ZIndex = 8
             addBtn.Parent = imgListHost
-            local abC = Instance.new("UICorner"); abC.CornerRadius = UDim.new(0, 12); abC.Parent = addBtn
+            local abC = Instance.new("UICorner"); abC.CornerRadius = UDim.new(0, 7); abC.Parent = addBtn
             local abS = Instance.new("UIStroke"); abS.Thickness = 1; abS.Color = brightAcc; abS.Transparency = 0.25; abS.Parent = addBtn
             addBtn.MouseButton1Click:Connect(function() PlayClickSFX(); OpenNewImageModal() end)
 
