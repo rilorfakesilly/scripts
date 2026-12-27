@@ -5331,7 +5331,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     local LoadIcon = Instance.new("ImageLabel")
     LoadIcon.Name = GenerateSafeName("CarIcon")
     LoadIcon.AnchorPoint = Vector2.new(0.5, 0.5)
-    LoadIcon.Size = UDim2.new(0, 42, 0, 42)
+    LoadIcon.Size = UDim2.new(0, 52, 0, 52)
     LoadIcon.Position = UDim2.new(1.24, 0, 0.34, 0)
     LoadIcon.BackgroundTransparency = 1
     LoadIcon.Image = (iconAsset and iconAsset ~= "" and iconAsset) or minimizedIcon or "rbxassetid://78209859871518"
