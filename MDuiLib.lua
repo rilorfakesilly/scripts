@@ -12434,6 +12434,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             local TitleLabel = Instance.new("TextLabel")
             TitleLabel.Name = "LabelTitle"
             TitleLabel.Size = UDim2.new(1, -12, 0, 20)
+            TitleLabel.AutomaticSize = Enum.AutomaticSize.Y
             TitleLabel.Position = UDim2.new(0, 6, 0, 2)
             TitleLabel.BackgroundTransparency = 1
             TitleLabel.FontFace = FontFingerPaintBold
@@ -12451,6 +12452,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 DescLabel = Instance.new("TextLabel")
                 DescLabel.Name = "LabelDesc"
                 DescLabel.Size = UDim2.new(1, -12, 0, 16)
+                DescLabel.AutomaticSize = Enum.AutomaticSize.Y
                 DescLabel.Position = UDim2.new(0, 6, 0, 22)
                 DescLabel.BackgroundTransparency = 1
                 DescLabel.FontFace = FontFingerPaintRegular
@@ -13728,6 +13730,131 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
         function TabObj:CreateCreditsSection()
             return Window:CreateCreditsSection(TabObj)
+        end
+
+        function TabObj:CreateInfoSection(title)
+            local infoSec = self:AddSection(title or "Info")
+            local MarketplaceService = game:GetService("MarketplaceService")
+            local StatsService = game:GetService("Stats")
+
+            local executorName = (identifyexecutor and identifyexecutor()) or "Unknown"
+            local currentFps = 60
+            local frameCounter = 0
+            local accumulatedTime = 0
+
+            local valueLabels = {}
+            local function MakeInfoRow(labelName, initValue, order)
+                local row = Instance.new("Frame")
+                row.Name = "InfoItem_" .. labelName
+                row.Size = UDim2.new(1, 0, 0, 24)
+                row.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme)
+                row.BackgroundTransparency = 0.25
+                row.BorderSizePixel = 0
+                row.LayoutOrder = order or 1
+                row.ZIndex = 4
+                row.Parent = infoSec.Container
+
+                local rc = Instance.new("UICorner")
+                rc.CornerRadius = UDim.new(0, 6)
+                rc.Parent = row
+
+                local keyLbl = Instance.new("TextLabel")
+                keyLbl.Name = "Desc"
+                keyLbl.Size = UDim2.new(0, 74, 1, 0)
+                keyLbl.Position = UDim2.new(0, 10, 0, 0)
+                keyLbl.BackgroundTransparency = 1
+                keyLbl.FontFace = FontFingerPaintRegular
+                keyLbl.Text = labelName
+                keyLbl.TextColor3 = Window.CurrentTheme.SubText
+                keyLbl.TextSize = 11
+                keyLbl.TextXAlignment = Enum.TextXAlignment.Left
+                keyLbl.ZIndex = 5
+                keyLbl.Parent = row
+
+                local valLbl = Instance.new("TextLabel")
+                valLbl.Name = "InfoValue"
+                valLbl.Size = UDim2.new(1, -92, 1, 0)
+                valLbl.Position = UDim2.new(0, 82, 0, 0)
+                valLbl.BackgroundTransparency = 1
+                valLbl.FontFace = FontFingerPaintBold
+                valLbl.Text = tostring(initValue or "")
+                valLbl.TextColor3 = Window.CurrentTheme.Text
+                valLbl.TextSize = 11
+                valLbl.TextTruncate = Enum.TextTruncate.AtEnd
+                valLbl.TextXAlignment = Enum.TextXAlignment.Right
+                valLbl.ZIndex = 5
+                valLbl.Parent = row
+
+                valueLabels[labelName] = { Label = valLbl, Row = row, Key = keyLbl }
+                return valLbl
+            end
+
+            MakeInfoRow("FPS", "60", 1)
+            MakeInfoRow("Ping", "0 ms", 2)
+            MakeInfoRow("Executor", executorName, 3)
+            local gameVal = MakeInfoRow("Game", "Loading...", 4)
+            MakeInfoRow("Time", os.date("%H:%M:%S"), 5)
+
+            task.spawn(function()
+                pcall(function()
+                    local info = MarketplaceService:GetProductInfo(game.PlaceId)
+                    if info and info.Name and info.Name ~= "" and gameVal and gameVal.Parent then
+                        gameVal.Text = info.Name
+                    end
+                end)
+            end)
+
+            infoSec:AddButton("Copy Job ID", "Click to copy server Job ID", function()
+                local jobToCopy = (game.JobId and game.JobId ~= "") and game.JobId or "Singleplayer"
+                if setclipboard then
+                    setclipboard(jobToCopy)
+                    Window:Notify("Clipboard", "Copied JobID to clipboard!", 2.5)
+                elseif toclipboard then
+                    toclipboard(jobToCopy)
+                    Window:Notify("Clipboard", "Copied JobID to clipboard!", 2.5)
+                else
+                    Window:Notify("Clipboard", "Clipboard function not supported", 2.5)
+                end
+            end)
+
+            TrackConn(RunService.Heartbeat:Connect(function(dt)
+                if not infoSec.Container or not infoSec.Container.Parent then return end
+                accumulatedTime = accumulatedTime + (dt or 0)
+                frameCounter = frameCounter + 1
+                if accumulatedTime >= 0.45 then
+                    currentFps = math.clamp(math.floor(frameCounter / accumulatedTime), 1, 999)
+                    accumulatedTime = 0
+                    frameCounter = 0
+
+                    local pingVal = 0
+                    pcall(function()
+                        pingVal = math.floor(StatsService.Network.ServerStatsItem["Data Ping"]:GetValue())
+                    end)
+                    if valueLabels["FPS"] then valueLabels["FPS"].Label.Text = tostring(currentFps) end
+                    if valueLabels["Ping"] then valueLabels["Ping"].Label.Text = tostring(pingVal) .. " ms" end
+                    if valueLabels["Time"] then valueLabels["Time"].Label.Text = os.date("%H:%M:%S") end
+                end
+            end))
+
+            Window.RegisteredCustom = Window.RegisteredCustom or {}
+            table.insert(Window.RegisteredCustom, {
+                RefreshTheme = function(t)
+                    local dark = GetThemedDarkColor(t)
+                    for _, entry in pairs(valueLabels) do
+                        if entry.Row and entry.Row.Parent then
+                            entry.Row.BackgroundColor3 = dark
+                        end
+                        if entry.Key and entry.Key.Parent then
+                            entry.Key.TextColor3 = t.SubText
+                        end
+                        if entry.Label and entry.Label.Parent then
+                            entry.Label.TextColor3 = t.Text
+                        end
+                    end
+                end
+            })
+
+            return infoSec
         end
 
         function TabObj:AddLanguageDropdown(titleOrConfig)
