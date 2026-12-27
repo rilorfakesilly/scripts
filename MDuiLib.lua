@@ -5639,19 +5639,23 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
     local BUTTON_ARROW_ICON = "rbxassetid://101007429951147"
 
+    local function GetBrightAccent(theme)
+        local accent = (theme and theme.ButtonBG) or Color3.fromRGB(110, 150, 255)
+        return accent:Lerp(Color3.new(1, 1, 1), 0.30)
+    end
+
+    local function GetMutedAccent(theme)
+        local accent = (theme and theme.ButtonBG) or Color3.fromRGB(110, 150, 255)
+        local sub = (theme and theme.SubText) or Color3.fromRGB(160, 165, 180)
+        return accent:Lerp(sub, 0.35)
+    end
+
     local function GetButtonArrowColor(theme, isHovered)
-        local textCol = (theme and theme.Text) or Color3.fromRGB(255, 255, 255)
+        local accent = (theme and theme.ButtonBG) or Color3.fromRGB(110, 150, 255)
         if isHovered then
-            return textCol
+            return accent:Lerp(Color3.new(1, 1, 1), 0.42)
         end
-        local lum = 0.299 * textCol.R + 0.587 * textCol.G + 0.114 * textCol.B
-        if lum > 0.5 then
-            -- Light text on dark bg: barely darker than white
-            return Color3.fromRGB(228, 230, 236)
-        else
-            -- Dark text on light bg: barely lighter than black
-            return Color3.fromRGB(55, 58, 65)
-        end
+        return accent:Lerp(Color3.new(1, 1, 1), 0.30)
     end
 
     -- Builds the card-style content: [icon] text ........ arrow
@@ -5660,10 +5664,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         BtnFrame.BackgroundColor3 = GetThemedDarkColor(theme)
         BtnFrame.BackgroundTransparency = 0.2
 
+        local brightAccent = GetBrightAccent(theme)
         local Stroke = Instance.new("UIStroke")
         Stroke.Thickness = 1
-        Stroke.Color = theme.Divider or Color3.fromRGB(65, 70, 88)
-        Stroke.Transparency = 0.6
+        Stroke.Color = brightAccent
+        Stroke.Transparency = 0.25
         Stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
         Stroke.Parent = BtnFrame
 
@@ -5683,7 +5688,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             Icon.Position = UDim2.new(0, padX, 0.5, 0)
             Icon.BackgroundTransparency = 1
             Icon.Image = iconAsset
-            Icon.ImageColor3 = theme.Text
+            Icon.ImageColor3 = brightAccent
             Icon.ZIndex = z
             Icon.Parent = BtnFrame
         end
@@ -5726,7 +5731,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         Label.FontFace = FontTabBtn
         Label.RichText = true
         Label.Text = text or "Button"
-        Label.TextColor3 = theme.Text
+        Label.TextColor3 = brightAccent
         Label.TextSize = isSmall and 11 or 13
         Label.TextWrapped = false
         Label.TextTruncate = Enum.TextTruncate.AtEnd
@@ -5744,11 +5749,70 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
     local function RefreshMDButtonContent(parts, frame, theme)
         if not (frame and frame.Parent) then return end
+        local brightAccent = GetBrightAccent(theme)
         frame.BackgroundColor3 = GetThemedDarkColor(theme)
-        parts.Text.TextColor3 = theme.Text
-        if parts.Icon then parts.Icon.ImageColor3 = theme.Text end
+        parts.Text.TextColor3 = brightAccent
+        if parts.Icon then parts.Icon.ImageColor3 = brightAccent end
         if parts.Arrow then parts.Arrow.ImageColor3 = GetButtonArrowColor(theme, false) end
-        parts.Stroke.Color = theme.Divider or Color3.fromRGB(65, 70, 88)
+        parts.Stroke.Color = brightAccent
+        parts.Stroke.Transparency = 0.25
+    end
+
+    local function StyleStandaloneButton(btn, theme)
+        if not btn or not btn.Parent or not btn:IsA("TextButton") then return end
+        if btn.BackgroundTransparency >= 0.95 then return end
+        local n = btn.Name or ""
+        if n:find("Blocker") or n:find("Handle_") or n == "rot" or n:find("Tab") or n:find("Swatch") or n:find("Color") then return end
+        -- Skip tiny toggle pills / pure color swatches (no text, tiny width or square)
+        if btn.Text == "" and (btn.Size.X.Offset > 0 and btn.Size.X.Offset <= 20) then return end
+        -- Skip destructive crimson buttons
+        local bg = btn.BackgroundColor3
+        if bg.R > 0.72 and bg.G < 0.42 and bg.B < 0.46 then return end
+        -- Skip switch rows (handled by their pill)
+        if btn:FindFirstChildOfClass("Frame") and btn.Text == "" and btn:FindFirstChildOfClass("Frame").Size.Y.Offset <= 18 then return end
+
+        local bright = GetBrightAccent(theme)
+        if btn.Text ~= "" then
+            btn.TextColor3 = bright
+        end
+        for _, ch in ipairs(btn:GetChildren()) do
+            if ch:IsA("ImageLabel") then
+                ch.ImageColor3 = bright
+            elseif ch:IsA("TextLabel") and ch.Name ~= "Desc" then
+                ch.TextColor3 = bright
+            end
+        end
+        local st = btn:FindFirstChildOfClass("UIStroke")
+        if not st then
+            st = Instance.new("UIStroke")
+            st.Thickness = 1
+            st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            st.Parent = btn
+        end
+        st.Color = bright
+        st.Transparency = 0.25
+    end
+
+    if ScriptUi then
+        TrackConn(ScriptUi.DescendantAdded:Connect(function(inst)
+            if inst:IsA("TextButton") then
+                task.defer(function()
+                    if inst and inst.Parent then
+                        StyleStandaloneButton(inst, Window.CurrentTheme)
+                    end
+                end)
+            end
+        end))
+        table.insert(Window.RegisteredCustom, {
+            RefreshTheme = function(theme)
+                if not ScriptUi or not ScriptUi.Parent then return end
+                for _, d in ipairs(ScriptUi:GetDescendants()) do
+                    if d:IsA("TextButton") then
+                        StyleStandaloneButton(d, theme)
+                    end
+                end
+            end
+        })
     end
 
     -- Adds/changes the icon later and re-flows the text
@@ -5762,7 +5826,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             ic.AnchorPoint = Vector2.new(0, 0.5)
             ic.Position = UDim2.new(0, parts.PadX, 0.5, 0)
             ic.BackgroundTransparency = 1
-            ic.ImageColor3 = Window.CurrentTheme.Text
+            ic.ImageColor3 = GetBrightAccent(Window.CurrentTheme)
             ic.ZIndex = parts.Text.ZIndex
             ic.Parent = parentFrame
             parts.Icon = ic
@@ -10561,7 +10625,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             end
             if oldTab.Icon then
                 TweenService:Create(oldTab.Icon, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-                    ImageColor3 = Window.CurrentTheme.SubText
+                    ImageColor3 = GetMutedAccent(Window.CurrentTheme)
                 }):Play()
             end
             if oldTab.IconBox then
@@ -10591,7 +10655,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             end
             if newTab.Icon then
                 TweenService:Create(newTab.Icon, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-                    ImageColor3 = Window.CurrentTheme.Text
+                    ImageColor3 = GetBrightAccent(Window.CurrentTheme)
                 }):Play()
             end
             if newTab.IconBox then
@@ -10959,7 +11023,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             TabIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
             TabIcon.BackgroundTransparency = 1
             TabIcon.Image = tabIcon
-            TabIcon.ImageColor3 = Window.CurrentTheme.SubText
+            TabIcon.ImageColor3 = GetMutedAccent(Window.CurrentTheme)
             TabIcon.Visible = true
             TabIcon.ZIndex = 6
             TabIcon.Parent = TabIconBox
@@ -11288,8 +11352,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 ActionBtn.Frame.BackgroundTransparency = 0.08
                 local as = Instance.new("UIStroke")
                 as.Thickness = 1
-                as.Color = accent
-                as.Transparency = 0.55
+                as.Color = GetBrightAccent(Window.CurrentTheme)
+                as.Transparency = 0.25
                 as.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
                 as.Parent = ActionBtn.Frame
             end
@@ -13114,6 +13178,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                                     if tObj.HoverGlow then
                                         tObj.HoverGlow.BackgroundColor3 = accent
                                     end
+                                    if tObj.Icon then
+                                        tObj.Icon.ImageColor3 = isAct and GetBrightAccent(theme) or GetMutedAccent(theme)
+                                    end
                                     if tObj.IconBox then
                                         if isAct then
                                             tObj.IconBox.BackgroundColor3 = GetThemedDarkColor(theme):Lerp(accent, 0.16)
@@ -14617,7 +14684,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 }):Play()
                 if TabIcon then
                     TweenService:Create(TabIcon, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-                        ImageColor3 = Window.CurrentTheme.Text
+                        ImageColor3 = GetBrightAccent(Window.CurrentTheme)
                     }):Play()
                 end
                 if TabIconBox then
@@ -14644,7 +14711,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 }):Play()
                 if TabIcon then
                     TweenService:Create(TabIcon, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-                        ImageColor3 = Window.CurrentTheme.SubText
+                        ImageColor3 = GetMutedAccent(Window.CurrentTheme)
                     }):Play()
                 end
                 if TabIconBox then
@@ -14700,7 +14767,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             TabButton.TextSize = 16
             TabButton.FontFace = FontFingerPaintBold
             HoverGlow.BackgroundTransparency = 1
-            if TabIcon then TabIcon.ImageColor3 = Window.CurrentTheme.Text end
+            if TabIcon then TabIcon.ImageColor3 = GetBrightAccent(Window.CurrentTheme) end
             if TabIconBox then
                 local accent = Window.CurrentTheme.ButtonBG or Color3.fromRGB(110, 150, 255)
                 TabIconBox.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme):Lerp(accent, 0.16)
