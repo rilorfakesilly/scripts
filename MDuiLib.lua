@@ -9013,9 +9013,95 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             return self
         end
         toggleData.WithTooltip = function(self, tt)
-            if Window.AttachTooltip and CardFrame then
-                Window:AttachTooltip(CardFrame, tt)
+            if not CardFrame or not tt or tt == "" then return self end
+            local ttStr = tostring(tt)
+            local _hovering = false
+            local _ttTween = nil
+            local function isMouseInCard()
+                if not CardFrame or not CardFrame.Parent or not CardFrame.Visible or not ScriptUi or not ScriptUi.Enabled then return false end
+                local anc = CardFrame.Parent
+                while anc and anc ~= ScriptUi do
+                    if anc:IsA("GuiObject") and not anc.Visible then return false end
+                    anc = anc.Parent
+                end
+                local m = UserInputService:GetMouseLocation()
+                local inset = GuiService:GetGuiInset()
+                local p = CardFrame.AbsolutePosition
+                local s = CardFrame.AbsoluteSize
+                local mx, my = m.X, m.Y - inset.Y
+                return mx >= p.X and mx <= (p.X + s.X) and my >= p.Y and my <= (p.Y + s.Y)
             end
+            local function showTT()
+                local frame = Window.TooltipFrame
+                local label = Window.TooltipText
+                local stroke = Window.TooltipStroke
+                local shadow = Window.TooltipShadow
+                if not frame or not label then return end
+                label.Text = ttStr
+                local TextService = game:GetService("TextService")
+                local bounds = TextService:GetTextSize(ttStr, 12, Enum.Font.Montserrat, Vector2.new(300, 100))
+                local tw = math.clamp(bounds.X + 20, 48, 320)
+                local th = math.clamp(bounds.Y + 12, 24, 80)
+                frame.Size = UDim2.new(0, tw, 0, th)
+                local theme = Window.CurrentTheme
+                label.TextColor3 = (theme and theme.Text) or Color3.fromRGB(240, 240, 245)
+                frame.BackgroundColor3 = (theme and theme.CardBG) or Color3.fromRGB(24, 26, 34)
+                if stroke then stroke.Color = (theme and theme.Divider) or Color3.fromRGB(65, 70, 88) end
+                local m = UserInputService:GetMouseLocation()
+                local inset = GuiService:GetGuiInset()
+                local vp = (workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize) or Vector2.new(1920, 1080)
+                local px = math.clamp(m.X + 14, 8, math.max(8, vp.X - tw - 8))
+                local py = math.clamp(m.Y - inset.Y + 16, 8, math.max(8, vp.Y - th - 8))
+                frame.Position = UDim2.new(0, px, 0, py)
+                frame.Visible = true
+                if _ttTween then _ttTween:Cancel() end
+                _ttTween = TweenService:Create(frame, TweenInfo.new(0.14), { BackgroundTransparency = 0.05 })
+                _ttTween:Play()
+                if stroke then TweenService:Create(stroke, TweenInfo.new(0.14), { Transparency = 0.2 }):Play() end
+                TweenService:Create(label, TweenInfo.new(0.14), { TextTransparency = 0 }):Play()
+                if shadow then TweenService:Create(shadow, TweenInfo.new(0.14), { Transparency = 0.65 }):Play() end
+            end
+            local function hideTT()
+                local frame = Window.TooltipFrame
+                local label = Window.TooltipText
+                local stroke = Window.TooltipStroke
+                local shadow = Window.TooltipShadow
+                if not frame then return end
+                if _ttTween then _ttTween:Cancel() end
+                _ttTween = TweenService:Create(frame, TweenInfo.new(0.12), { BackgroundTransparency = 1 })
+                _ttTween:Play()
+                if stroke then TweenService:Create(stroke, TweenInfo.new(0.12), { Transparency = 1 }):Play() end
+                if label then TweenService:Create(label, TweenInfo.new(0.12), { TextTransparency = 1 }):Play() end
+                if shadow then TweenService:Create(shadow, TweenInfo.new(0.12), { Transparency = 1 }):Play() end
+                task.delay(0.13, function()
+                    if not _hovering and frame and frame.Parent and frame.BackgroundTransparency >= 0.98 then
+                        frame.Visible = false
+                    end
+                end)
+            end
+            TrackConn(UserInputService.InputChanged:Connect(function(input)
+                if input.UserInputType == Enum.UserInputType.MouseMovement then
+                    local inside = isMouseInCard()
+                    if inside then
+                        if not _hovering then
+                            _hovering = true
+                            showTT()
+                        else
+                            local frame = Window.TooltipFrame
+                            if frame and frame.Visible then
+                                local m = UserInputService:GetMouseLocation()
+                                local inset = GuiService:GetGuiInset()
+                                local vp = (workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize) or Vector2.new(1920, 1080)
+                                local tw, th = frame.Size.X.Offset, frame.Size.Y.Offset
+                                frame.Position = UDim2.new(0, math.clamp(m.X + 14, 8, math.max(8, vp.X - tw - 8)), 0, math.clamp(m.Y - inset.Y + 16, 8, math.max(8, vp.Y - th - 8)))
+                            end
+                        end
+                    elseif _hovering then
+                        _hovering = false
+                        hideTT()
+                    end
+                end
+            end))
             return self
         end
         toggleData.WithSaveKey = function(self, key)
