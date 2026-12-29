@@ -6881,6 +6881,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         local prefix = ""
         local increment = 1
         local precision = 0
+        local allowCustomValue = false
 
         local function GetDecimalPlaces(num)
             local s = tostring(num)
@@ -6897,6 +6898,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             increment = tonumber(sliderOptions.Increment or sliderOptions.increment or sliderOptions.Step or sliderOptions.step or sliderOptions.StepAmount or sliderOptions.IncrementAmount) or 1
             if increment <= 0 then increment = 1 end
             precision = tonumber(sliderOptions.Precision or sliderOptions.precision or sliderOptions.Decimals or sliderOptions.decimals) or GetDecimalPlaces(increment)
+            allowCustomValue = (sliderOptions.AllowCustomValue == true or sliderOptions.AllowOverflow == true or sliderOptions.CustomInput == true or sliderOptions.UnclampedInput == true)
         elseif type(sliderOptions) == "number" then
             increment = sliderOptions > 0 and sliderOptions or 1
             precision = GetDecimalPlaces(increment)
@@ -7071,7 +7073,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                     local elapsed = os.clock() - startTime
                     local alpha = math.clamp(elapsed / duration, 0, 1)
                     local eased = 1 - math.pow(1 - alpha, 3)
-                    displayedVal = SnapToIncrement(startVal + (diff * eased))
+                    displayedVal = allowCustomValue and RoundToPrecision(startVal + (diff * eased), precision) or SnapToIncrement(startVal + (diff * eased))
                     local curPct = (maxVal > minVal) and ((displayedVal - minVal) / (maxVal - minVal)) or 0
                     lbl.Text = GetFormattedValue(displayedVal, curPct)
                     if alpha >= 1 then break end
@@ -7188,6 +7190,69 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             FilledPart = FilledPart,
             Overlay = OverlayCircle,
             ValueLabel = ValueLabel,
+            AllowCustomValue = allowCustomValue,
+            AttachValueInput = function(labelObj)
+                if not allowCustomValue or not labelObj or not labelObj:IsA("TextLabel") then return end
+                if labelObj:GetAttribute("MDCustomInputHooked") then return end
+                labelObj:SetAttribute("MDCustomInputHooked", true)
+                labelObj.Active = true
+
+                local inputBox = Instance.new("TextBox")
+                inputBox.Name = "MDCustomValueInput"
+                inputBox.Size = UDim2.new(1, 0, 1, 0)
+                inputBox.Position = UDim2.new(0, 0, 0, 0)
+                inputBox.BackgroundTransparency = 1
+                inputBox.BorderSizePixel = 0
+                inputBox.ClearTextOnFocus = false
+                inputBox.FontFace = labelObj.FontFace
+                inputBox.TextSize = labelObj.TextSize
+                inputBox.TextColor3 = Window.CurrentTheme.Text
+                inputBox.TextXAlignment = labelObj.TextXAlignment
+                inputBox.TextYAlignment = labelObj.TextYAlignment
+                inputBox.Text = ""
+                inputBox.TextTransparency = 1
+                inputBox.PlaceholderText = ""
+                inputBox.ZIndex = labelObj.ZIndex + 2
+                inputBox.Parent = labelObj
+
+                local underline = Instance.new("Frame")
+                underline.Name = "MDCustomValueLine"
+                underline.Size = UDim2.new(1, 0, 0, 1)
+                underline.Position = UDim2.new(0, 0, 1, -1)
+                underline.BackgroundColor3 = GetBrightAccent(Window.CurrentTheme)
+                underline.BackgroundTransparency = 1
+                underline.BorderSizePixel = 0
+                underline.ZIndex = labelObj.ZIndex + 3
+                underline.Parent = labelObj
+
+                TrackConn(inputBox.Focused:Connect(function()
+                    inputBox.Text = tostring(currentVal)
+                    inputBox.TextTransparency = 0
+                    labelObj.TextTransparency = 1
+                    TweenService:Create(underline, TweenInfo.new(0.16, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+                        BackgroundTransparency = 0.15,
+                        BackgroundColor3 = GetBrightAccent(Window.CurrentTheme)
+                    }):Play()
+                end))
+
+                TrackConn(inputBox.FocusLost:Connect(function()
+                    local raw = tostring(inputBox.Text or "")
+                    -- Allow typing with or without prefix/suffix or commas
+                    local numStr = raw:gsub(",", ""):match("[-+]?%d*%.?%d+")
+                    local parsed = tonumber(numStr)
+                    inputBox.TextTransparency = 1
+                    labelObj.TextTransparency = 0
+                    TweenService:Create(underline, TweenInfo.new(0.16, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+                        BackgroundTransparency = 1
+                    }):Play()
+                    if parsed then
+                        sliderData.SetValue(parsed, true)
+                    else
+                        local pct = (maxVal > minVal) and ((currentVal - minVal) / (maxVal - minVal)) or 0
+                        labelObj.Text = GetFormattedValue(currentVal, pct)
+                    end
+                end))
+            end,
             GetValue = function() return currentVal end,
             GetFormattedValue = function(val, pct)
                 val = val or currentVal
@@ -7215,7 +7280,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                     triggerCallback = maybeVal
                 end
                 val = tonumber(val) or minVal
-                val = SnapToIncrement(math.clamp(val, minVal, maxVal))
+                if allowCustomValue then
+                    val = RoundToPrecision(val, precision)
+                else
+                    val = SnapToIncrement(math.clamp(val, minVal, maxVal))
+                end
                 currentVal = val
                 local pct = (maxVal > minVal) and math.clamp((val - minVal) / (maxVal - minVal), 0, 1) or 0
                 FilledPart.Size = FilledSizeForPct(pct)
@@ -7331,6 +7400,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             if sliderOptions.Title and sliderOptions.Title ~= "" and not Window.RegisteredSliders[sliderOptions.Title] then
                 Window.RegisteredSliders[sliderOptions.Title] = sliderData
             end
+        end
+        if ValueLabel and allowCustomValue and sliderData.AttachValueInput then
+            sliderData.AttachValueInput(ValueLabel)
         end
         table.insert(Window.RegisteredMDSliders, sliderData)
         return sliderData
@@ -9096,6 +9168,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             if ValueLabel then
                 ValueLabel.Text = sliderTrack.GetFormattedValue(defVal)
                 sliderTrack.ValueLabel = ValueLabel
+                if sliderTrack.AttachValueInput then
+                    sliderTrack.AttachValueInput(ValueLabel)
+                end
             end
 
             local oldSetSuffix = sliderTrack.SetSuffix
@@ -16082,6 +16157,10 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 end, sliderName, effectiveOpts)
 
                 ValueLabel.Text = sliderData.GetFormattedValue(sliderData.GetValue())
+                sliderData.ValueLabel = ValueLabel
+                if sliderData.AttachValueInput then
+                    sliderData.AttachValueInput(ValueLabel)
+                end
 
                 local effectiveSaveKey = (type(sliderOptions) == "table" and (sliderOptions.SaveKey or sliderOptions.saveKey or sliderOptions.Id or sliderOptions.id or sliderOptions.Identifier or sliderOptions.identifier)) or sliderName
                 sliderData.SaveKey = effectiveSaveKey
