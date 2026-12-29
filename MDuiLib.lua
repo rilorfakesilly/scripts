@@ -9646,6 +9646,57 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             if self.CardFrame and not self.CardFrame.Visible then
                 show = false
             end
+
+            local function snapshotOrigAlpha(root)
+                local map = root:GetAttribute("MDOrigAlphaSaved") and nil or {}
+                if not map then return end
+                root:SetAttribute("MDOrigAlphaSaved", true)
+                local function save(o)
+                    if o:IsA("GuiObject") then
+                        o:SetAttribute("MDOrigBG", o.BackgroundTransparency)
+                        if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
+                            o:SetAttribute("MDOrigTxt", o.TextTransparency)
+                        end
+                        if o:IsA("ImageLabel") or o:IsA("ImageButton") then
+                            o:SetAttribute("MDOrigImg", o.ImageTransparency)
+                        end
+                    elseif o:IsA("UIStroke") then
+                        o:SetAttribute("MDOrigStr", o.Transparency)
+                    end
+                end
+                save(root)
+                for _, d in ipairs(root:GetDescendants()) do save(d) end
+            end
+
+            local function fadeTree(root, targetAlpha, tInfo, isInstant)
+                local function apply(o)
+                    if o:IsA("GuiObject") then
+                        local bg = (targetAlpha == 1) and 1 or (o:GetAttribute("MDOrigBG") or o.BackgroundTransparency)
+                        local props = { BackgroundTransparency = bg }
+                        if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
+                            props.TextTransparency = (targetAlpha == 1) and 1 or (o:GetAttribute("MDOrigTxt") or 0)
+                        end
+                        if o:IsA("ImageLabel") or o:IsA("ImageButton") then
+                            props.ImageTransparency = (targetAlpha == 1) and 1 or (o:GetAttribute("MDOrigImg") or 0)
+                        end
+                        if isInstant then
+                            for k, v in pairs(props) do o[k] = v end
+                        else
+                            TweenService:Create(o, tInfo, props):Play()
+                        end
+                    elseif o:IsA("UIStroke") then
+                        local st = (targetAlpha == 1) and 1 or (o:GetAttribute("MDOrigStr") or 0.5)
+                        if isInstant then
+                            o.Transparency = st
+                        else
+                            TweenService:Create(o, tInfo, { Transparency = st }):Play()
+                        end
+                    end
+                end
+                apply(root)
+                for _, d in ipairs(root:GetDescendants()) do apply(d) end
+            end
+
             for _, child in ipairs(self._Children) do
                 local objFrame = nil
                 if typeof(child) == "Instance" then
@@ -9655,28 +9706,56 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 end
 
                 if objFrame and objFrame:IsA("GuiObject") and objFrame.Parent then
+                    snapshotOrigAlpha(objFrame)
+                    local origH = objFrame:GetAttribute("MDOrigH")
+                    if not origH or origH <= 0 then
+                        origH = (objFrame.Size.Y.Offset > 0) and objFrame.Size.Y.Offset or objFrame.AbsoluteSize.Y
+                        if origH > 0 then objFrame:SetAttribute("MDOrigH", origH) end
+                    end
+                    origH = (origH and origH > 0) and origH or 36
+
                     local tok = (objFrame:GetAttribute("MDVisTok") or 0) + 1
                     objFrame:SetAttribute("MDVisTok", tok)
                     local sc = objFrame:FindFirstChild("MDChildScale")
                     if not sc then
                         sc = Instance.new("UIScale")
                         sc.Name = "MDChildScale"
-                        sc.Scale = objFrame.Visible and 1 or 0.94
+                        sc.Scale = objFrame.Visible and 1 or 0.96
                         sc.Parent = objFrame
                     end
+
+                    local origXScale, origXOff = objFrame.Size.X.Scale, objFrame.Size.X.Offset
                     if instant then
-                        sc.Scale = show and 1 or 0.94
+                        objFrame.ClipsDescendants = not show
+                        objFrame.Size = UDim2.new(origXScale, origXOff, 0, show and origH or 0)
+                        sc.Scale = show and 1 or 0.96
+                        fadeTree(objFrame, show and 0 or 1, nil, true)
                         objFrame.Visible = show
                     elseif show then
+                        local tIn = TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+                        objFrame.ClipsDescendants = true
                         if not objFrame.Visible then
-                            sc.Scale = 0.94
+                            objFrame.Size = UDim2.new(origXScale, origXOff, 0, 0)
+                            sc.Scale = 0.96
+                            fadeTree(objFrame, 1, nil, true)
                             objFrame.Visible = true
                         end
-                        TweenService:Create(sc, TweenInfo.new(0.20, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+                        TweenService:Create(objFrame, tIn, { Size = UDim2.new(origXScale, origXOff, 0, origH) }):Play()
+                        TweenService:Create(sc, tIn, { Scale = 1 }):Play()
+                        fadeTree(objFrame, 0, tIn, false)
+                        task.delay(0.25, function()
+                            if objFrame and objFrame.Parent and objFrame:GetAttribute("MDVisTok") == tok then
+                                objFrame.ClipsDescendants = false
+                            end
+                        end)
                     else
                         if objFrame.Visible then
-                            TweenService:Create(sc, TweenInfo.new(0.15, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Scale = 0.94 }):Play()
-                            task.delay(0.16, function()
+                            local tOut = TweenInfo.new(0.20, Enum.EasingStyle.Quart, Enum.EasingDirection.InOut)
+                            objFrame.ClipsDescendants = true
+                            TweenService:Create(objFrame, tOut, { Size = UDim2.new(origXScale, origXOff, 0, 0) }):Play()
+                            TweenService:Create(sc, tOut, { Scale = 0.96 }):Play()
+                            fadeTree(objFrame, 1, tOut, false)
+                            task.delay(0.21, function()
                                 if objFrame and objFrame.Parent and objFrame:GetAttribute("MDVisTok") == tok then
                                     objFrame.Visible = false
                                 end
