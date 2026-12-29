@@ -10804,8 +10804,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     LeftFrame.Parent = MainContainer
 
     local LeftFrameNoise = AddNoise(LeftFrame)
-    -- LeftFrame: subtle inner right-edge depth fade + crisp vertical accent hairline
-    AddEdgeFade(LeftFrame, "LeftRightFade", UDim2.new(0, 14, 1, 0), UDim2.new(1, 0, 0, 0), Vector2.new(1, 0), 180, Color3.new(0, 0, 0), 0.86, 1.0, nil, false)
+    -- LeftFrame: crisp vertical accent hairline
     AddEdgeFade(LeftFrame, "LeftRightLine", UDim2.new(0, 1, 1, -20), UDim2.new(1, -1, 0.5, 0), Vector2.new(0, 0.5), 90, _initAccent, 0.80, 0.55, nil, true)
 
     -- Main content panel background (fills right column all the way to bottom edge)
@@ -10863,8 +10862,6 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
     -- Optional Noise Overlay on MainFrame
     local MainFrameNoise = AddNoise(MainFrame, { CornerRadii = {13, 0, 0, 13} })
-    -- MainFrame: soft top ambient fade melting cleanly into the matte content area
-    AddEdgeFade(MainFrame, "MainTopFade", UDim2.new(1, 0, 0, 32), UDim2.new(0, 0, 0, 0), Vector2.new(0, 0), 90, _initAccent, 0.92, 1.0, {13, 0, 0, 0}, false)
 
     -- Init Spiderweb Background at ZIndex 2 (Above LeftFrame & MainFrame panel backgrounds, below UI contents)
     InitSpiderwebBackground(MainContainer, ScriptUi)
@@ -10932,17 +10929,18 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 NumberSequenceKeypoint.new(1.0, 1.0),
             })
         end
-        local solidEnd = math.clamp(progress * 0.65, 0.0, 0.98)
-        local fadeEnd = math.clamp(progress, solidEnd + 0.01, 1.0)
-        local pts = {}
-        table.insert(pts, NumberSequenceKeypoint.new(0.0, baseAlpha))
+        local solidEnd = math.clamp(progress * 0.65, 0.0, 0.97)
+        local fadeEnd = math.clamp(progress, solidEnd + 0.01, 0.999)
+        local pts = {
+            NumberSequenceKeypoint.new(0.0, baseAlpha),
+        }
         if solidEnd > 0.005 then
             table.insert(pts, NumberSequenceKeypoint.new(solidEnd, baseAlpha))
         end
-        table.insert(pts, NumberSequenceKeypoint.new(fadeEnd, 1.0))
         if fadeEnd < 0.995 then
-            table.insert(pts, NumberSequenceKeypoint.new(1.0, 1.0))
+            table.insert(pts, NumberSequenceKeypoint.new(fadeEnd, 1.0))
         end
+        table.insert(pts, NumberSequenceKeypoint.new(1.0, 1.0))
         return NumberSequence.new(pts)
     end
 
@@ -11010,7 +11008,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         for tName, tObj in pairs(Window.Tabs) do
             if tObj and tObj.HoverGlow then
                 local isAct = (Window.ActiveTab == tName or Window.ActiveTab == tObj.Name)
-                ApplyTabGlowState(tObj, isAct and "active" or "none", true)
+                ApplyTabGlowState(tObj, isAct and "active" or "none", instant)
             end
         end
     end
@@ -16064,14 +16062,6 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 Callback = function(state)
                     Window:SetSpiderwebBackground(state)
                     Window:Notify("Settings", "Spiderweb background " .. (state and "enabled" or "disabled"), 2)
-                end
-            },
-            {
-                Title = "Background blur",
-                Default = Window.BackgroundBlurEnabled,
-                Callback = function(state)
-                    Window:SetBackgroundBlur(state)
-                    Window:Notify("Settings", "Background blur " .. (state and "enabled" or "disabled"), 2)
                 end
             },
             {
