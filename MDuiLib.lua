@@ -6480,7 +6480,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             local dark = GetThemedDarkColor(t)
             local menu = Instance.new("Frame")
             menu.Name = "MDKeybindModeMenu"
-            menu.Size = UDim2.new(0, 92, 0, 74)
+            menu.Size = UDim2.new(0, 158, 0, 28)
             menu.BackgroundColor3 = t.MainBG or dark
             menu.BackgroundTransparency = 1
             menu.BorderSizePixel = 0
@@ -6490,16 +6490,16 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             local mScale = Instance.new("UIScale"); mScale.Scale = 0.88; mScale.Parent = menu
             local mc = Instance.new("UICorner"); mc.Parent = menu
             local ms = Instance.new("UIStroke"); ms.Thickness = 1; ms.Color = br; ms.Transparency = 1; ms.Parent = menu
-            local mp = Instance.new("UIPadding"); mp.PaddingLeft = UDim.new(0, 4); mp.PaddingRight = UDim.new(0, 4); mp.PaddingTop = UDim.new(0, 4); mp.PaddingBottom = UDim.new(0, 4); mp.Parent = menu
-            local ml = Instance.new("UIListLayout"); ml.SortOrder = Enum.SortOrder.LayoutOrder; ml.Padding = UDim.new(0, 2); ml.Parent = menu
+            local mp = Instance.new("UIPadding"); mp.PaddingLeft = UDim.new(0, 3); mp.PaddingRight = UDim.new(0, 3); mp.PaddingTop = UDim.new(0, 3); mp.PaddingBottom = UDim.new(0, 3); mp.Parent = menu
+            local ml = Instance.new("UIListLayout"); ml.FillDirection = Enum.FillDirection.Horizontal; ml.SortOrder = Enum.SortOrder.LayoutOrder; ml.Padding = UDim.new(0, 3); ml.Parent = menu
 
             local vp = (workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize) or Vector2.new(1920, 1080)
             local bp, bs = BadgeContainer.AbsolutePosition, BadgeContainer.AbsoluteSize
-            local openAbove = (bp.Y + bs.Y + 4 + 74 > vp.Y - 8)
+            local openAbove = (bp.Y + bs.Y + 4 + 28 > vp.Y - 8)
             menu.AnchorPoint = openAbove and Vector2.new(1, 1) or Vector2.new(1, 0)
-            ApplyCornerRadii(mc, 8, openAbove and 8 or 0, 8, openAbove and 0 or 8)
-            local anchorX = math.clamp(bp.X + bs.X, 100, math.max(100, vp.X - 8))
-            local anchorY = openAbove and math.max(82, bp.Y - 4) or (bp.Y + bs.Y + 4)
+            ApplyCornerRadii(mc, 7, openAbove and 7 or 0, 7, openAbove and 0 or 7)
+            local anchorX = math.clamp(bp.X + bs.X, 166, math.max(166, vp.X - 8))
+            local anchorY = openAbove and math.max(36, bp.Y - 4) or (bp.Y + bs.Y + 4)
             local startX = anchorX + 3
             local startY = openAbove and (anchorY + 5) or (anchorY - 5)
             menu.Position = UDim2.new(0, startX, 0, startY)
@@ -6520,6 +6520,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 for _, ch in ipairs(menu:GetChildren()) do
                     if ch:IsA("TextButton") then
                         TweenService:Create(ch, tOut, { BackgroundTransparency = 1, TextTransparency = 1 }):Play()
+                        local cs = ch:FindFirstChildOfClass("UIStroke")
+                        if cs then TweenService:Create(cs, tOut, { Transparency = 1 }):Play() end
                     end
                 end
                 task.delay(0.16, function()
@@ -6537,12 +6539,12 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             for i, mDef in ipairs(modes) do
                 local isAct = (badgeData.Mode == mDef.Value)
                 local mb = Instance.new("TextButton")
-                mb.Size = UDim2.new(1, 0, 0, 20)
-                mb.BackgroundColor3 = isAct and dark:Lerp(t.ButtonBG or br, 0.22) or dark
+                mb.Size = UDim2.new(1 / 3, -2, 1, 0)
+                mb.BackgroundColor3 = dark
                 mb.BackgroundTransparency = 1
                 mb.BorderSizePixel = 0
-                mb.FontFace = isAct and FontBold or FontRegular
-                mb.Text = (isAct and "✓ " or "") .. mDef.Label
+                mb.FontFace = isAct and FontSemiBold or FontRegular
+                mb.Text = mDef.Label
                 mb.TextColor3 = isAct and br or t.Text
                 mb.TextTransparency = 1
                 mb.TextSize = 10
@@ -6550,7 +6552,13 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 mb.ZIndex = 10061
                 mb.Parent = menu
                 local mbc = Instance.new("UICorner"); mbc.CornerRadius = UDim.new(0, 5); mbc.Parent = mb
-                table.insert(btnsToFade, { Btn = mb, BgAlpha = isAct and 0.04 or 0.35 })
+                local mbs = Instance.new("UIStroke")
+                mbs.Thickness = 1
+                mbs.Color = isAct and br or (t.Divider or Color3.fromRGB(65, 70, 88))
+                mbs.Transparency = 1
+                mbs.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+                mbs.Parent = mb
+                table.insert(btnsToFade, { Btn = mb, Stroke = mbs, BgAlpha = isAct and 0.05 or 0.45, StrokeAlpha = isAct and 0.05 or 0.85 })
                 mb.MouseButton1Click:Connect(function()
                     PlayClickSFX()
                     badgeData.SetMode(mDef.Value)
@@ -6568,6 +6576,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             TweenService:Create(mScale, tIn, { Scale = 1 }):Play()
             for _, bf in ipairs(btnsToFade) do
                 TweenService:Create(bf.Btn, tIn, { BackgroundTransparency = bf.BgAlpha, TextTransparency = 0 }):Play()
+                if bf.Stroke then
+                    TweenService:Create(bf.Stroke, tIn, { Transparency = bf.StrokeAlpha }):Play()
+                end
             end
 
             closeConn = UserInputService.InputBegan:Connect(function(inp)
@@ -7510,30 +7521,6 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         HeaderLabel.ZIndex = 83
         HeaderLabel.Parent = HeaderBar
 
-        local CloseModalBtn = Instance.new("ImageButton")
-        CloseModalBtn.Name = "CloseBtn"
-        CloseModalBtn.Size = UDim2.new(0, 24, 0, 24)
-        CloseModalBtn.AnchorPoint = Vector2.new(1, 0.5)
-        CloseModalBtn.Position = UDim2.new(1, -10, 0.5, 0)
-        CloseModalBtn.BackgroundColor3 = GetThemedDarkColor(theme)
-        CloseModalBtn.BackgroundTransparency = 0.5
-        CloseModalBtn.Image = "rbxassetid://132261474823036"
-        CloseModalBtn.ImageColor3 = theme.SubText
-        CloseModalBtn.ZIndex = 84
-        CloseModalBtn.Parent = HeaderBar
-
-        local CloseBtnCorner = Instance.new("UICorner")
-        CloseBtnCorner.CornerRadius = UDim.new(0, 6)
-        CloseBtnCorner.Parent = CloseModalBtn
-
-        TrackModalConn(CloseModalBtn.MouseEnter:Connect(function()
-            PlayHoverSFX()
-            TweenService:Create(CloseModalBtn, TweenInfo.new(0.15), { ImageColor3 = theme.Text, BackgroundTransparency = 0.15 }):Play()
-        end))
-        TrackModalConn(CloseModalBtn.MouseLeave:Connect(function()
-            TweenService:Create(CloseModalBtn, TweenInfo.new(0.15), { ImageColor3 = theme.SubText, BackgroundTransparency = 0.5 }):Play()
-        end))
-
         local HeaderDivider = Instance.new("ImageLabel")
         HeaderDivider.Name = "HeaderDivider"
         HeaderDivider.Size = UDim2.new(1, -24, 0, 2)
@@ -7804,32 +7791,25 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         CancelBtn.Text = "Cancel"
         CancelBtn.TextColor3 = theme.Text
         CancelBtn.TextSize = 12
+        CancelBtn.AutoButtonColor = false
         CancelBtn.ZIndex = 83
         CancelBtn.Parent = FooterRow
-        local CancelCorner = Instance.new("UICorner")
-        CancelCorner.CornerRadius = UDim.new(0, 8)
-        CancelCorner.Parent = CancelBtn
-        local CancelStroke = Instance.new("UIStroke")
-        CancelStroke.Thickness = 1
-        CancelStroke.Color = theme.Divider or Color3.fromRGB(65, 70, 88)
-        CancelStroke.Transparency = 0.5
-        CancelStroke.Parent = CancelBtn
+        StyleStandaloneButton(CancelBtn, theme)
 
         local ApplyBtn = Instance.new("TextButton")
         ApplyBtn.Name = "ApplyButton"
         ApplyBtn.Size = UDim2.new(0.50, 0, 1, 0)
         ApplyBtn.Position = UDim2.new(0.50, 0, 0, 0)
-        ApplyBtn.BackgroundColor3 = theme.ButtonBG
+        ApplyBtn.BackgroundColor3 = GetThemedDarkColor(theme)
         ApplyBtn.BorderSizePixel = 0
         ApplyBtn.FontFace = FontTabBtn
         ApplyBtn.Text = "Apply color"
-        ApplyBtn.TextColor3 = GetOnAccent(theme.ButtonBG)
+        ApplyBtn.TextColor3 = GetBrightAccent(theme)
         ApplyBtn.TextSize = 12
+        ApplyBtn.AutoButtonColor = false
         ApplyBtn.ZIndex = 83
         ApplyBtn.Parent = FooterRow
-        local ApplyCorner = Instance.new("UICorner")
-        ApplyCorner.CornerRadius = UDim.new(0, 8)
-        ApplyCorner.Parent = ApplyBtn
+        StyleStandaloneButton(ApplyBtn, theme)
 
         local isDraggingSV = false
         local isDraggingHue = false
@@ -7999,7 +7979,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             CloseModal()
         end
 
-        TrackModalConn(CloseModalBtn.MouseButton1Click:Connect(CloseModal))
+
         TrackModalConn(CancelBtn.MouseButton1Click:Connect(CloseModal))
         TrackModalConn(ApplyBtn.MouseButton1Click:Connect(CommitColor))
         TrackModalConn(ModalBackdrop.InputBegan:Connect(function(input)
@@ -8198,6 +8178,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         BtnRow.Parent = ModalCard
 
         local CancelBtn = Instance.new("TextButton")
+        CancelBtn.Name = "CancelButton"
         CancelBtn.Size = UDim2.new(0.48, 0, 1, 0)
         CancelBtn.Position = UDim2.new(0, 0, 0, 0)
         CancelBtn.BackgroundColor3 = GetThemedDarkColor(theme)
@@ -8206,31 +8187,47 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         CancelBtn.Text = noText
         CancelBtn.TextColor3 = theme.Text
         CancelBtn.TextSize = 11
+        CancelBtn.AutoButtonColor = false
         CancelBtn.ZIndex = 123
         CancelBtn.Parent = BtnRow
-        local CancelCorner = Instance.new("UICorner")
-        CancelCorner.CornerRadius = UDim.new(0, 8)
-        CancelCorner.Parent = CancelBtn
-        local CancelStroke = Instance.new("UIStroke")
-        CancelStroke.Thickness = 1
-        CancelStroke.Color = theme.Divider or Color3.fromRGB(65, 70, 88)
-        CancelStroke.Transparency = 0.5
-        CancelStroke.Parent = CancelBtn
+        StyleStandaloneButton(CancelBtn, theme)
 
         local YesBtn = Instance.new("TextButton")
+        YesBtn.Name = "ConfirmButton"
         YesBtn.Size = UDim2.new(0.48, 0, 1, 0)
         YesBtn.Position = UDim2.new(0.52, 0, 0, 0)
-        YesBtn.BackgroundColor3 = actionColor
+        YesBtn.BackgroundColor3 = GetThemedDarkColor(theme)
+        YesBtn.BackgroundTransparency = 0.05
         YesBtn.BorderSizePixel = 0
         YesBtn.FontFace = FontTabBtn
         YesBtn.Text = yesText
-        YesBtn.TextColor3 = GetOnAccent(actionColor)
+        YesBtn.TextColor3 = isDestructive and Color3.fromRGB(235, 90, 105) or GetBrightAccent(theme)
         YesBtn.TextSize = 11
+        YesBtn.AutoButtonColor = false
         YesBtn.ZIndex = 123
         YesBtn.Parent = BtnRow
-        local YesCorner = Instance.new("UICorner")
-        YesCorner.CornerRadius = UDim.new(0, 8)
-        YesCorner.Parent = YesBtn
+        if isDestructive then
+            local YesCorner = Instance.new("UICorner")
+            YesCorner.CornerRadius = UDim.new(0, 7)
+            YesCorner.Parent = YesBtn
+            local YesStroke = Instance.new("UIStroke")
+            YesStroke.Thickness = 1
+            YesStroke.Color = Color3.fromRGB(228, 68, 88)
+            YesStroke.Transparency = 0.25
+            YesStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            YesStroke.Parent = YesBtn
+            local YesFade = Instance.new("UIGradient")
+            YesFade.Name = "MDStrokeFade"
+            YesFade.Rotation = 90
+            YesFade.Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0.0, 0.0),
+                NumberSequenceKeypoint.new(0.6, 0.35),
+                NumberSequenceKeypoint.new(1.0, 0.65),
+            })
+            YesFade.Parent = YesStroke
+        else
+            StyleStandaloneButton(YesBtn, theme)
+        end
 
         local isClosed = false
         local function Close(callback)
@@ -9155,12 +9152,12 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 rightPadding = rightPadding + 28
             end
             if toggleData.InfoButton then
-                local xOff = 62
-                if toggleData.Keybind then xOff = xOff + 32 end
+                local xOff = 68
+                if toggleData.Keybind then xOff = xOff + 34 end
                 if toggleData.PreviewButton then xOff = xOff + 28 end
                 local infoPos = isConnectedSlider and UDim2.new(1, -(xOff + 14), 0, 4) or UDim2.new(1, -(xOff + 14), 0, 4)
                 toggleData.InfoButton.Position = infoPos
-                rightPadding = rightPadding + 22
+                rightPadding = rightPadding + 26
             end
             TitleText.Size = UDim2.new(1, -rightPadding, 1, 0)
         end
@@ -18757,7 +18754,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             doneBtn.TextSize = 11
             doneBtn.ZIndex = 163
             doneBtn.Parent = card
-            local dcBtn = Instance.new("UICorner"); dcBtn.CornerRadius = UDim.new(0, 12); dcBtn.Parent = doneBtn
+            StyleStandaloneButton(doneBtn, theme)
 
             local framesHint = Instance.new("TextLabel")
             framesHint.Size = UDim2.new(1, -28, 0, 22)
@@ -18922,20 +18919,20 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             cancelBtn.FontFace = FontFingerPaintRegular
             cancelBtn.ZIndex = 141
             cancelBtn.Parent = toolbar
-            local ccB = Instance.new("UICorner"); ccB.CornerRadius = UDim.new(0, 7); ccB.Parent = cancelBtn
+            StyleStandaloneButton(cancelBtn, theme)
 
             local doneBtn = Instance.new("TextButton")
             doneBtn.Size = UDim2.new(0, 64, 0, 26)
             doneBtn.AnchorPoint = Vector2.new(1, 0.5)
             doneBtn.Position = UDim2.new(1, -8, 0.5, 0)
-            doneBtn.BackgroundColor3 = accent
+            doneBtn.BackgroundColor3 = dark
             doneBtn.Text = "Done"
-            doneBtn.TextColor3 = GetOnAccent(accent)
+            doneBtn.TextColor3 = GetBrightAccent(theme)
             doneBtn.TextSize = 11
             doneBtn.FontFace = FontTabBtn
             doneBtn.ZIndex = 141
             doneBtn.Parent = toolbar
-            local dcB = Instance.new("UICorner"); dcB.CornerRadius = UDim.new(0, 7); dcB.Parent = doneBtn
+            StyleStandaloneButton(doneBtn, theme)
 
             -- Editor gizmo box sitting on top of the live image (follows screen position, size, rotation)
             local gizmo = Instance.new("Frame")
@@ -19598,15 +19595,15 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
             local cancelB = Instance.new("TextButton")
             cancelB.Size = UDim2.new(0.46, -14, 0, 32); cancelB.Position = UDim2.new(0, 14, 1, -44)
-            cancelB.BackgroundColor3 = dark; cancelB.BorderSizePixel = 0; cancelB.FontFace = FontFingerPaintRegular
-            cancelB.Text = "Cancel"; cancelB.TextColor3 = theme.Text; cancelB.TextSize = 12; cancelB.ZIndex = 152; cancelB.Parent = card
-            local cbCr = Instance.new("UICorner"); cbCr.CornerRadius = UDim.new(0, 8); cbCr.Parent = cancelB
+            cancelB.BackgroundColor3 = dark; cancelB.BorderSizePixel = 0; cancelB.FontFace = FontTabBtn
+            cancelB.Text = "Cancel"; cancelB.TextColor3 = GetBrightAccent(theme); cancelB.TextSize = 12; cancelB.ZIndex = 152; cancelB.Parent = card
+            StyleStandaloneButton(cancelB, theme)
 
             local createB = Instance.new("TextButton")
             createB.Size = UDim2.new(0.50, -14, 0, 32); createB.Position = UDim2.new(0.50, 0, 1, -44)
-            createB.BackgroundColor3 = accent; createB.BorderSizePixel = 0; createB.FontFace = FontTabBtn
-            createB.Text = "Create & edit"; createB.TextColor3 = GetOnAccent(accent); createB.TextSize = 12; createB.ZIndex = 152; createB.Parent = card
-            local crBC = Instance.new("UICorner"); crBC.CornerRadius = UDim.new(0, 8); crBC.Parent = createB
+            createB.BackgroundColor3 = dark; createB.BorderSizePixel = 0; createB.FontFace = FontTabBtn
+            createB.Text = "Create & edit"; createB.TextColor3 = GetBrightAccent(theme); createB.TextSize = 12; createB.ZIndex = 152; createB.Parent = card
+            StyleStandaloneButton(createB, theme)
 
             local function closeNew()
                 clearN()
