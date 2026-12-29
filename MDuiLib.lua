@@ -123,13 +123,15 @@ Library.IsInsideSection = IsInsideSection
 
 Library.ActiveGuis = Library.ActiveGuis or {}
 
-local _MontserratFamily = Font.fromEnum(Enum.Font.Montserrat).Family
+local _GothamFamily = "rbxassetid://12187365364"
 
-local FontBold     = Font.new(_MontserratFamily, Enum.FontWeight.Bold,     Enum.FontStyle.Normal)
-local FontSemiBold = Font.new(_MontserratFamily, Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-local FontMedium   = Font.new(_MontserratFamily, Enum.FontWeight.Medium,   Enum.FontStyle.Normal)
-local FontRegular  = Font.new(_MontserratFamily, Enum.FontWeight.Regular,  Enum.FontStyle.Normal)
-local FontLight    = Font.new(_MontserratFamily, Enum.FontWeight.Light,    Enum.FontStyle.Normal)
+local FontBold     = Font.new(_GothamFamily, Enum.FontWeight.Bold,     Enum.FontStyle.Normal)
+local FontSemiBold = Font.new(_GothamFamily, Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
+local FontMedium   = Font.new(_GothamFamily, Enum.FontWeight.Medium,   Enum.FontStyle.Normal)
+local FontRegular  = Font.new(_GothamFamily, Enum.FontWeight.Regular,  Enum.FontStyle.Normal)
+local FontLight    = Font.new(_GothamFamily, Enum.FontWeight.Light,    Enum.FontStyle.Normal)
+local FontCode     = Font.fromEnum(Enum.Font.Code)
+Library.FontCode   = FontCode
 
 local FontTitle   = FontMedium
 local FontTabBtn  = FontSemiBold
@@ -1599,8 +1601,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         ThemePresetBtnMap = {},
         Tabs = {},
         ActiveTab = nil,
-        UnloadCallbacks = {}
+        UnloadCallbacks = {},
+        Flags = {},
+        RegisteredElements = {},
     }
+    Library.Flags = Window.Flags
     table.insert(Library.ActiveWindows, Window)
 
     local readyFlag = not (type(arg1) == "table" and arg1.WaitForReady == true)
@@ -1899,7 +1904,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         InputBox.TextColor3 = Window.CurrentTheme.Text
         InputBox.TextSize = 12
         InputBox.TextWrapped = true
-        InputBox.TextXAlignment = Enum.TextXAlignment.Left
+        InputBox.TextXAlignment = Enum.TextXAlignment.Center
         InputBox.ClipsDescendants = false
         InputBox.ClearTextOnFocus = false
         InputBox.ZIndex = 12
@@ -2086,11 +2091,6 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
         TrackConn(InputBox.FocusLost:Connect(function(enterPressed)
             PlayClickSFX()
-            TweenService:Create(InputStroke, TweenInfo.new(0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-                Color = Window.CurrentTheme.Divider or Color3.fromRGB(60, 65, 80),
-                Transparency = 0.5,
-                Thickness = 1
-            }):Play()
             if onSubmit then onSubmit(InputBox.Text, enterPressed) end
         end))
 
@@ -6557,6 +6557,10 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         return badgeData
     end
 
+    local function OffTrack(theme)
+        return GetThemedDarkColor(theme):Lerp((theme and theme.SubText) or Color3.fromRGB(160, 165, 180), 0.18)
+    end
+
     function Window:CreateMDToggle(parent, position, size, initialState, onToggle, identifier, keybindConfig)
         parent = ResolveParent(parent)
         size = size or UDim2.new(0, 54, 0, 23)
@@ -6565,7 +6569,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         ToggleFrame.Name = GenerateSafeName("Toggle")
         ToggleFrame.Size = size
         ToggleFrame.Position = position or UDim2.new(0, 0, 0, 0)
-        ToggleFrame.BackgroundColor3 = initialState and Window.CurrentTheme.ButtonBG or GetThemedDarkColor(Window.CurrentTheme)
+        ToggleFrame.BackgroundColor3 = initialState and Window.CurrentTheme.ButtonBG or OffTrack(Window.CurrentTheme)
         ToggleFrame.BackgroundTransparency = 0.05
         ToggleFrame.BorderSizePixel = 0
         ToggleFrame.ClipsDescendants = false
@@ -6619,12 +6623,13 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         ClickBtn.Parent = ToggleFrame
 
         local isToggled = initialState
+        local toggleData
 
         local function PerformToggle(newState, triggerCallback)
             isToggled = (newState == true)
             local targetKnobPos = isToggled and UDim2.new(1, -12, 0.5, 0) or UDim2.new(0, 12, 0.5, 0)
             local targetRotation = isToggled and 0 or 225
-            local targetBG = isToggled and Window.CurrentTheme.ButtonBG or GetThemedDarkColor(Window.CurrentTheme)
+            local targetBG = isToggled and Window.CurrentTheme.ButtonBG or OffTrack(Window.CurrentTheme)
             local targetBaseColor = isToggled and GetOnAccent(Window.CurrentTheme.ButtonBG) or Window.CurrentTheme.ButtonBG
             local targetOverlayColor = BrightenForKnob(targetBaseColor, 0.14)
 
@@ -6651,7 +6656,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
         local saveKey = (type(keybindConfig) == "table" and (keybindConfig.SaveKey or keybindConfig.saveKey or keybindConfig.Identifier or keybindConfig.identifier or keybindConfig.Id or keybindConfig.id)) or identifier or ("Toggle_" .. (#Window.RegisteredMDToggles + 1))
         local toggleName = saveKey
-        local toggleData = {
+        toggleData = {
             Name = toggleName,
             SaveKey = saveKey,
             Frame = ToggleFrame,
@@ -8657,7 +8662,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         ToggleFrame.Name = "TogglePill"
         ToggleFrame.Size = UDim2.new(0, 43, 0, 22)
         ToggleFrame.Position = UDim2.new(1, -53, 0.5, -11)
-        ToggleFrame.BackgroundColor3 = initialState and Window.CurrentTheme.ButtonBG or ((Window.CurrentTheme.CardBG == Color3.fromRGB(255, 255, 255)) and Color3.fromRGB(200, 205, 215) or Color3.fromRGB(35, 38, 48))
+        ToggleFrame.BackgroundColor3 = initialState and Window.CurrentTheme.ButtonBG or OffTrack(Window.CurrentTheme)
         ToggleFrame.BackgroundTransparency = 0.05
         ToggleFrame.BorderSizePixel = 0
         ToggleFrame.ClipsDescendants = false
@@ -8721,11 +8726,12 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         ClickBtn.ZIndex = 14
         ClickBtn.Parent = CardFrame
 
+        local toggleData
         local function PerformToggle(newState, triggerCallback)
             isToggled = (newState == true)
             local targetKnobPos = isToggled and UDim2.new(1, -11, 0.5, 0) or UDim2.new(0, 11, 0.5, 0)
             local targetRotation = isToggled and 0 or 225
-            local targetBG = isToggled and Window.CurrentTheme.ButtonBG or GetThemedDarkColor(Window.CurrentTheme)
+            local targetBG = isToggled and Window.CurrentTheme.ButtonBG or OffTrack(Window.CurrentTheme)
             local targetBaseColor = isToggled and GetOnAccent(Window.CurrentTheme.ButtonBG) or Window.CurrentTheme.ButtonBG
             local targetOverlayColor = BrightenForKnob(targetBaseColor, 0.14)
 
@@ -8773,7 +8779,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
         local saveKey = (type(keybindConfig) == "table" and (keybindConfig.SaveKey or keybindConfig.saveKey or keybindConfig.Identifier or keybindConfig.identifier or keybindConfig.Id or keybindConfig.id)) or (text and text ~= "" and text) or ("ToggleHalf_" .. (#Window.RegisteredMDToggles + 1))
         local toggleName = saveKey
-        local toggleData = {
+        toggleData = {
             Name = toggleName,
             SaveKey = saveKey,
             CardFrame = CardFrame,
@@ -11315,6 +11321,18 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
     Window._MDicon = MDicon
 
+    local MDUserIconFade = Instance.new("UIGradient")
+    MDUserIconFade.Name = "MDUserIconFade"
+    MDUserIconFade.Rotation = 90
+    MDUserIconFade.Transparency = NumberSequence.new({
+        NumberSequenceKeypoint.new(0.0, 0.0),
+        NumberSequenceKeypoint.new(0.62, 0.12),
+        NumberSequenceKeypoint.new(1.0, 0.92),
+    })
+    MDUserIconFade.Enabled = (playerProfileEnabled == true)
+    MDUserIconFade.Parent = MDicon
+    Window._MDUserIconFade = MDUserIconFade
+
     local MDiconCorner = Instance.new("UICorner")
     MDiconCorner.CornerRadius = playerProfileEnabled and UDim.new(1, 0) or UDim.new(0, 8)
     MDiconCorner.Parent = MDicon
@@ -11590,41 +11608,61 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     function Window:SetPlayerProfile(enabled)
         Window.PlayerProfileEnabled = (enabled == true)
         local pl = LocalPlayer or Players.LocalPlayer
-        if Window.PlayerProfileEnabled then
-            local uId = pl and pl.UserId or 0
-            local avatarUrl = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(uId) .. "&w=150&h=150"
-            if Window._MDicon then
-                Window._MDicon.Image = avatarUrl
-                Window._MDicon.ImageColor3 = Color3.fromRGB(255, 255, 255)
-            end
-            if Window._MDiconCorner then
-                Window._MDiconCorner.CornerRadius = UDim.new(1, 0)
-            end
-            if Window._MadebyText then
-                if Window.StreamerMode then
-                    Window._MadebyText.Text = Window.MaskedUsername or string.rep("*", math.random(7, 12))
-                else
-                    Window._MadebyText.Text = pl and pl.Name or "Player"
+        local icon = Window._MDicon
+        local fade = Window._MDUserIconFade
+        local function applySwap()
+            if Window.PlayerProfileEnabled then
+                local uId = pl and pl.UserId or 0
+                local avatarUrl = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(uId) .. "&w=150&h=150"
+                if icon then
+                    icon.BackgroundTransparency = 1
+                    icon.Image = avatarUrl
+                    icon.ImageColor3 = Color3.fromRGB(255, 255, 255)
+                end
+                if fade then fade.Enabled = true end
+                if Window._MDiconCorner then
+                    Window._MDiconCorner.CornerRadius = UDim.new(1, 0)
+                end
+                if Window._MadebyText then
+                    if Window.StreamerMode then
+                        Window._MadebyText.Text = Window.MaskedUsername or string.rep("*", math.random(7, 12))
+                    else
+                        Window._MadebyText.Text = pl and pl.Name or "Player"
+                    end
+                end
+                if Window.MDHUBNAME then
+                    Window.MDHUBNAME.Text = Window.ScriptName or hubTitle or "script name"
+                    Window.MDHUBNAME.Visible = true
+                end
+            else
+                if icon then
+                    icon.BackgroundTransparency = 1
+                    icon.Image = Window.IconAsset or iconAsset
+                    icon.ImageColor3 = GetIconColorForTheme(Window.CurrentTheme)
+                end
+                if fade then fade.Enabled = false end
+                if Window._MDiconCorner then
+                    Window._MDiconCorner.CornerRadius = UDim.new(0, 8)
+                end
+                if Window._MadebyText then
+                    Window._MadebyText.Text = (Window.ScriptName and Window.ScriptName ~= "" and Window.ScriptName) or (hubTitle and hubTitle ~= "" and hubTitle) or "script name"
+                end
+                if Window.MDHUBNAME then
+                    Window.MDHUBNAME.Visible = false
                 end
             end
-            if Window.MDHUBNAME then
-                Window.MDHUBNAME.Text = Window.ScriptName or hubTitle or "script name"
-                Window.MDHUBNAME.Visible = true
-            end
+        end
+        if icon and icon.Parent then
+            local tFade = TweenInfo.new(0.14, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+            TweenService:Create(icon, tFade, { ImageTransparency = 1 }):Play()
+            task.delay(0.14, function()
+                if icon and icon.Parent then
+                    applySwap()
+                    TweenService:Create(icon, tFade, { ImageTransparency = 0 }):Play()
+                end
+            end)
         else
-            if Window._MDicon then
-                Window._MDicon.Image = Window.IconAsset or iconAsset
-                Window._MDicon.ImageColor3 = GetIconColorForTheme(Window.CurrentTheme)
-            end
-            if Window._MDiconCorner then
-                Window._MDiconCorner.CornerRadius = UDim.new(0, 8)
-            end
-            if Window._MadebyText then
-                Window._MadebyText.Text = (Window.ScriptName and Window.ScriptName ~= "" and Window.ScriptName) or (hubTitle and hubTitle ~= "" and hubTitle) or "script name"
-            end
-            if Window.MDHUBNAME then
-                Window.MDHUBNAME.Visible = false
-            end
+            applySwap()
         end
     end
 
@@ -16117,6 +16155,946 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             end)
         end
 
+    -- Shared Callback Runner & Element API (Oasis-compatible options & methods)
+    local function SafeRunCallback(fn, ...)
+        if type(fn) ~= "function" then return end
+        local co = coroutine.create(fn)
+        local ok, err = coroutine.resume(co, ...)
+        if not ok then
+            warn("[MDuiLib callback error]: " .. tostring(err))
+        end
+    end
+    Window.SafeRunCallback = SafeRunCallback
+
+    local function AttachSharedElementAPI(el, frame, opts, getFn, setFn, defaultVal, titleLbl, descLbl)
+        opts = (type(opts) == "table") and opts or {}
+        el._ChangedCbs = el._ChangedCbs or {}
+        el._DependsList = el._DependsList or {}
+        el._Flag = opts.Flag or opts.flag or opts.Id or opts.id or opts.SaveKey
+        el._Default = defaultVal
+        el._Locked = (opts.Locked == true)
+        el._LockedReason = opts.LockedReason
+        el._Destroyed = false
+
+        local lockOverlay = nil
+        local function applyLockVisual()
+            if not frame or not frame.Parent then return end
+            if el._Locked then
+                if not lockOverlay then
+                    lockOverlay = Instance.new("TextButton")
+                    lockOverlay.Name = "MDLockOverlay"
+                    lockOverlay.Size = UDim2.new(1, 0, 1, 0)
+                    lockOverlay.BackgroundColor3 = Color3.new(0, 0, 0)
+                    lockOverlay.BackgroundTransparency = 0.58
+                    lockOverlay.BorderSizePixel = 0
+                    lockOverlay.Text = ""
+                    lockOverlay.AutoButtonColor = false
+                    lockOverlay.Active = true
+                    lockOverlay.ZIndex = (frame.ZIndex or 10) + 20
+                    lockOverlay.Parent = frame
+                    local lc = Instance.new("UICorner")
+                    local fc = frame:FindFirstChildOfClass("UICorner")
+                    lc.CornerRadius = fc and fc.CornerRadius or UDim.new(0, 8)
+                    lc.Parent = lockOverlay
+                end
+                lockOverlay.Visible = true
+                if el._LockedReason and el._LockedReason ~= "" and Window.AttachTooltip then
+                    Window:AttachTooltip(lockOverlay, tostring(el._LockedReason))
+                end
+            elseif lockOverlay then
+                lockOverlay.Visible = false
+            end
+        end
+
+        if opts.Risky and titleLbl and titleLbl:IsA("TextLabel") then
+            titleLbl.TextColor3 = Color3.fromRGB(240, 88, 104)
+        end
+        -- Auto-render muted description line on non-section elements when Description/Desc is passed
+        local _descText = opts.Description or opts.Desc
+        if _descText and _descText ~= "" and not descLbl and frame and frame:IsA("GuiObject") and not frame.Name:find("Section") then
+            descLbl = Instance.new("TextLabel")
+            descLbl.Name = "Desc"
+            descLbl.Size = UDim2.new(1, -24, 0, 14)
+            descLbl.Position = UDim2.new(0, 12, 0, 22)
+            descLbl.BackgroundTransparency = 1
+            descLbl.FontFace = FontRegular
+            descLbl.Text = tostring(_descText)
+            descLbl.TextColor3 = (Window.CurrentTheme and Window.CurrentTheme.SubText) or Color3.fromRGB(170, 175, 190)
+            descLbl.TextSize = 10
+            descLbl.TextTruncate = Enum.TextTruncate.AtEnd
+            descLbl.TextXAlignment = Enum.TextXAlignment.Left
+            descLbl.ZIndex = (frame.ZIndex or 10) + 1
+            descLbl.Parent = frame
+            if titleLbl and titleLbl:IsA("TextLabel") then
+                titleLbl.Position = UDim2.new(titleLbl.Position.X.Scale, titleLbl.Position.X.Offset, 0, 4)
+                titleLbl.Size = UDim2.new(titleLbl.Size.X.Scale, titleLbl.Size.X.Offset, 0, 18)
+            end
+            if frame.AutomaticSize == Enum.AutomaticSize.None and frame.Size.Y.Offset > 0 and frame.Size.Y.Offset < 42 then
+                frame.Size = UDim2.new(frame.Size.X.Scale, frame.Size.X.Offset, 0, 42)
+            end
+        end
+        if opts.Tooltip and frame and Window.AttachTooltip then
+            Window:AttachTooltip(frame, opts.Tooltip)
+        end
+        if opts.Visible == false and frame then
+            frame.Visible = false
+        end
+
+        el.Get = el.Get or function()
+            if getFn then return getFn() end
+            return nil
+        end
+        el.Set = el.Set or function(selfOrVal, maybeVal, silent)
+            local v, s
+            if selfOrVal == el then v, s = maybeVal, silent else v, s = selfOrVal, maybeVal end
+            if el._Flag then Window.Flags[el._Flag] = v end
+            if setFn then setFn(v, s == true) end
+            if not s then
+                for _, cb in ipairs(el._ChangedCbs) do SafeRunCallback(cb, v) end
+            end
+            return el
+        end
+        el.Reset = el.Reset or function()
+            return el:Set(el._Default, false)
+        end
+        el.OnChanged = el.OnChanged or function(self, fn)
+            if type(fn) == "function" then table.insert(self._ChangedCbs, fn) end
+            return self
+        end
+        el.SetTitle = el.SetTitle or function(self, txt)
+            if titleLbl and titleLbl.Parent then titleLbl.Text = tostring(txt or "") end
+            return self
+        end
+        el.SetDescription = el.SetDescription or function(self, txt)
+            if descLbl and descLbl.Parent then
+                descLbl.Text = tostring(txt or "")
+                descLbl.Visible = (descLbl.Text ~= "")
+            end
+            return self
+        end
+        el.SetLocked = el.SetLocked or function(self, locked, reason)
+            self._Locked = (locked == true)
+            if reason ~= nil then self._LockedReason = reason end
+            applyLockVisual()
+            return self
+        end
+        el.SetVisible = el.SetVisible or function(self, vis)
+            if frame and frame.Parent then frame.Visible = (vis == true) end
+            return self
+        end
+        el.DependsOn = el.DependsOn or function(self, targetEl, predicate, mode)
+            if not targetEl then return self end
+            mode = (mode == "Lock") and "Lock" or "Hide"
+            local function eval()
+                local cur = (type(targetEl) == "table" and targetEl.Get and targetEl:Get())
+                    or (type(targetEl) == "table" and targetEl.GetState and targetEl:GetState())
+                    or (type(targetEl) == "table" and targetEl.GetValue and targetEl:GetValue())
+                local ok = predicate and predicate(cur) or (cur == true or (cur ~= nil and cur ~= false and cur ~= ""))
+                if mode == "Lock" then
+                    self:SetLocked(not ok)
+                else
+                    self:SetVisible(ok)
+                end
+            end
+            if type(targetEl) == "table" and targetEl.OnChanged then
+                targetEl:OnChanged(eval)
+            end
+            task.defer(eval)
+            return self
+        end
+        el.Destroy = el.Destroy or function(self)
+            self._Destroyed = true
+            if self._Flag then Window.Flags[self._Flag] = nil; Window.RegisteredElements[self._Flag] = nil end
+            if frame and frame.Parent then frame:Destroy() end
+        end
+
+        if el._Flag then
+            Window.Flags[el._Flag] = el.Get()
+            Window.RegisteredElements[el._Flag] = el
+        end
+        if el._Locked then applyLockVisual() end
+        return el
+    end
+    Window.AttachSharedElementAPI = AttachSharedElementAPI
+
+    -- =========================================================================
+    -- ADDITIONAL / MISSING ELEMENTS (Range, Keybind, Segmented, Paragraph,
+    -- Spacer, Image, Log, List, Chat, Media, Code)
+    -- =========================================================================
+
+    function TabObj:AddSpacer(heightOrConfig)
+        local h = (type(heightOrConfig) == "table" and (heightOrConfig.Height or heightOrConfig.Size)) or tonumber(heightOrConfig) or 8
+        local targetParent = TabObj.CurrentSectionContainer or ContentFrame
+        local sp = Instance.new("Frame")
+        sp.Name = "MDSpacer"
+        sp.Size = UDim2.new(1, 0, 0, math.max(1, h))
+        sp.BackgroundTransparency = 1
+        sp.BorderSizePixel = 0
+        sp.Parent = targetParent
+        UpdateCanvasSize()
+        return AttachSharedElementAPI({ Frame = sp }, sp, type(heightOrConfig) == "table" and heightOrConfig or {})
+    end
+
+    function TabObj:AddParagraph(cfg)
+        cfg = (type(cfg) == "table") and cfg or { Content = tostring(cfg or "") }
+        local targetParent = ResolveParent(cfg.Parent) or TabObj.CurrentSectionContainer or ContentFrame
+        local isInside = (targetParent ~= ContentFrame)
+        local card = Instance.new("Frame")
+        card.Name = "MDParagraphCard"
+        card:SetAttribute("MDCard", true)
+        card.Size = isInside and UDim2.new(1, 0, 0, 0) or UDim2.new(1, -10, 0, 0)
+        card.AutomaticSize = Enum.AutomaticSize.Y
+        card.BackgroundColor3 = Window.CurrentTheme.CardBG
+        card.BackgroundTransparency = (isInside and Window.SectionsTransparent) and 1 or (Window.ElementsTransparency or 0.33)
+        card.BorderSizePixel = 0
+        card.Parent = targetParent
+        local cc = Instance.new("UICorner"); cc.CornerRadius = UDim.new(0, 9); cc.Parent = card
+        local pad = Instance.new("UIPadding")
+        pad.PaddingLeft = UDim.new(0, 12); pad.PaddingRight = UDim.new(0, 12)
+        pad.PaddingTop = UDim.new(0, 8); pad.PaddingBottom = UDim.new(0, 8)
+        pad.Parent = card
+        local lay = Instance.new("UIListLayout"); lay.SortOrder = Enum.SortOrder.LayoutOrder; lay.Padding = UDim.new(0, 3); lay.Parent = card
+
+        local titleLbl = nil
+        if cfg.Title and cfg.Title ~= "" then
+            titleLbl = Instance.new("TextLabel")
+            titleLbl.Size = UDim2.new(1, 0, 0, 0); titleLbl.AutomaticSize = Enum.AutomaticSize.Y
+            titleLbl.BackgroundTransparency = 1; titleLbl.FontFace = FontFingerPaintBold
+            titleLbl.Text = tostring(cfg.Title); titleLbl.TextColor3 = Window.CurrentTheme.Text
+            titleLbl.TextSize = 13; titleLbl.TextWrapped = true; titleLbl.RichText = true
+            titleLbl.TextXAlignment = Enum.TextXAlignment.Left; titleLbl.LayoutOrder = 1
+            titleLbl.Parent = card
+        end
+        local bodyLbl = Instance.new("TextLabel")
+        bodyLbl.Name = "Desc"
+        bodyLbl.Size = UDim2.new(1, 0, 0, 0); bodyLbl.AutomaticSize = Enum.AutomaticSize.Y
+        bodyLbl.BackgroundTransparency = 1; bodyLbl.FontFace = FontFingerPaintRegular
+        bodyLbl.Text = tostring(cfg.Content or ""); bodyLbl.TextColor3 = Window.CurrentTheme.SubText
+        bodyLbl.TextSize = 11; bodyLbl.TextWrapped = true; bodyLbl.RichText = true
+        bodyLbl.TextXAlignment = Enum.TextXAlignment.Left; bodyLbl.LayoutOrder = 2
+        bodyLbl.Parent = card
+
+        local el = {
+            Frame = card, CardFrame = card, TitleLabel = titleLbl, ContentLabel = bodyLbl,
+            SetContent = function(self, txt) bodyLbl.Text = tostring(txt or ""); return self end,
+        }
+        UpdateCanvasSize()
+        return AttachSharedElementAPI(el, card, cfg, function() return bodyLbl.Text end, function(v) bodyLbl.Text = tostring(v or "") end, cfg.Content or "", titleLbl, bodyLbl)
+    end
+
+    function TabObj:AddImage(cfg)
+        cfg = (type(cfg) == "table") and cfg or { Image = tostring(cfg or "") }
+        local targetParent = ResolveParent(cfg.Parent) or TabObj.CurrentSectionContainer or ContentFrame
+        local h = tonumber(cfg.Height) or 140
+        local card = Instance.new("Frame")
+        card.Name = "MDImageCard"
+        card.Size = UDim2.new(1, 0, 0, h)
+        card.BackgroundTransparency = 1
+        card.BorderSizePixel = 0
+        card.Parent = targetParent
+        local img = Instance.new("ImageLabel")
+        img.Size = UDim2.new(1, 0, 1, 0)
+        img.BackgroundTransparency = 1
+        local raw = tostring(cfg.Image or "")
+        img.Image = (raw:find("://") or raw == "") and raw or ("rbxassetid://" .. raw)
+        img.ScaleType = cfg.ScaleType or Enum.ScaleType.Fit
+        img.Parent = card
+        local ic = Instance.new("UICorner"); ic.CornerRadius = UDim.new(0, tonumber(cfg.Radius) or 9); ic.Parent = img
+        if cfg.AspectRatio then
+            local ar = Instance.new("UIAspectRatioConstraint"); ar.AspectRatio = tonumber(cfg.AspectRatio) or 1.77; ar.Parent = img
+        end
+        local el = { Frame = card, ImageLabel = img }
+        UpdateCanvasSize()
+        return AttachSharedElementAPI(el, card, cfg, function() return img.Image end, function(v)
+            local s = tostring(v or "")
+            img.Image = (s:find("://") or s == "") and s or ("rbxassetid://" .. s)
+        end, img.Image)
+    end
+
+    function TabObj:AddSegmented(cfg)
+        cfg = (type(cfg) == "table") and cfg or {}
+        local vals = cfg.Values or cfg.Options or { "A", "B" }
+        local curVal = cfg.Default or vals[1]
+        local targetParent = ResolveParent(cfg.Parent) or TabObj.CurrentSectionContainer or ContentFrame
+        local wrap = Instance.new("Frame")
+        wrap.Name = "MDSegmented"
+        wrap.Size = UDim2.new(1, 0, 0, 30)
+        wrap.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme)
+        wrap.BackgroundTransparency = 0.08
+        wrap.BorderSizePixel = 0
+        wrap.Parent = targetParent
+        local wc = Instance.new("UICorner"); wc.CornerRadius = UDim.new(0, 8); wc.Parent = wrap
+        local ws = Instance.new("UIStroke"); ws.Thickness = 1; ws.Color = Window.CurrentTheme.Divider or Color3.fromRGB(65, 70, 88); ws.Transparency = 0.55; ws.Parent = wrap
+        local pad = Instance.new("UIPadding"); pad.PaddingLeft = UDim.new(0, 3); pad.PaddingRight = UDim.new(0, 3); pad.PaddingTop = UDim.new(0, 3); pad.PaddingBottom = UDim.new(0, 3); pad.Parent = wrap
+        local lay = Instance.new("UIListLayout"); lay.FillDirection = Enum.FillDirection.Horizontal; lay.Padding = UDim.new(0, 3); lay.Parent = wrap
+
+        local btns = {}
+        local function repaint()
+            local acc = Window.CurrentTheme.ButtonBG or Color3.fromRGB(110, 150, 255)
+            local onAcc = GetOnAccent(acc)
+            for v, b in pairs(btns) do
+                local act = (v == curVal)
+                TweenService:Create(b, TweenInfo.new(0.16, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+                    BackgroundColor3 = act and acc or Color3.fromRGB(0, 0, 0),
+                    BackgroundTransparency = act and 0 or 1,
+                    TextColor3 = act and onAcc or Window.CurrentTheme.SubText,
+                }):Play()
+            end
+        end
+        local el = { Frame = wrap }
+        local n = math.max(1, #vals)
+        for _, v in ipairs(vals) do
+            local b = Instance.new("TextButton")
+            b.Size = UDim2.new(1 / n, -math.ceil(3 * (n - 1) / n), 1, 0)
+            b.BorderSizePixel = 0; b.FontFace = FontFingerPaintBold; b.Text = tostring(v); b.TextSize = 11
+            b.AutoButtonColor = false; b.Parent = wrap
+            local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(0, 6); bc.Parent = b
+            btns[v] = b
+            TrackConn(b.MouseButton1Click:Connect(function()
+                if el._Locked then return end
+                PlayClickSFX()
+                curVal = v
+                repaint()
+                if el._Flag then Window.Flags[el._Flag] = v end
+                if cfg.Callback then SafeRunCallback(cfg.Callback, v) end
+                for _, cb in ipairs(el._ChangedCbs or {}) do SafeRunCallback(cb, v) end
+            end))
+        end
+        repaint()
+        UpdateCanvasSize()
+        return AttachSharedElementAPI(el, wrap, cfg, function() return curVal end, function(v, silent)
+            curVal = v; repaint()
+            if not silent and cfg.Callback then SafeRunCallback(cfg.Callback, curVal) end
+        end, curVal)
+    end
+
+    function TabObj:AddRange(cfg)
+        cfg = (type(cfg) == "table") and cfg or {}
+        local minV = tonumber(cfg.Min) or 0
+        local maxV = tonumber(cfg.Max) or 100
+        local minGap = tonumber(cfg.MinGap) or 0
+        local step = tonumber(cfg.Step) or (cfg.Rounding and (10 ^ (-cfg.Rounding)) or 1)
+        local def = (type(cfg.Default) == "table") and cfg.Default or { minV, maxV }
+        local lo, hi = math.clamp(tonumber(def[1]) or minV, minV, maxV), math.clamp(tonumber(def[2]) or maxV, minV, maxV)
+        if lo > hi then lo, hi = hi, lo end
+        local prefix, suffix = tostring(cfg.Prefix or ""), tostring(cfg.Suffix or "")
+        local fmt = cfg.Format or function(v) return prefix .. tostring(v) .. suffix end
+
+        local targetParent = ResolveParent(cfg.Parent) or TabObj.CurrentSectionContainer or ContentFrame
+        local card = Instance.new("Frame")
+        card.Name = "MDRangeCard"
+        card:SetAttribute("MDCard", true)
+        card.Size = UDim2.new(1, 0, 0, 48)
+        card.BackgroundColor3 = Window.CurrentTheme.CardBG
+        card.BackgroundTransparency = Window.ElementsTransparency or 0.33
+        card.BorderSizePixel = 0
+        card.Parent = targetParent
+        local cc = Instance.new("UICorner"); cc.CornerRadius = UDim.new(0, 9); cc.Parent = card
+
+        local titleLbl = Instance.new("TextLabel")
+        titleLbl.Size = UDim2.new(0.6, -12, 0, 18); titleLbl.Position = UDim2.new(0, 12, 0, 5)
+        titleLbl.BackgroundTransparency = 1; titleLbl.FontFace = FontFingerPaintRegular
+        titleLbl.Text = tostring(cfg.Title or "Range"); titleLbl.TextColor3 = Window.CurrentTheme.Text
+        titleLbl.TextSize = 12; titleLbl.TextXAlignment = Enum.TextXAlignment.Left; titleLbl.Parent = card
+
+        local valLbl = Instance.new("TextLabel")
+        valLbl.Size = UDim2.new(0.4, -12, 0, 18); valLbl.Position = UDim2.new(0.6, 0, 0, 5)
+        valLbl.BackgroundTransparency = 1; valLbl.FontFace = FontFingerPaintBold
+        valLbl.TextColor3 = Window.CurrentTheme.SubText; valLbl.TextSize = 11
+        valLbl.TextXAlignment = Enum.TextXAlignment.Right; valLbl.Parent = card
+
+        local track = Instance.new("Frame")
+        track.Size = UDim2.new(1, -24, 0, 6); track.Position = UDim2.new(0, 12, 0, 31)
+        track.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme); track.BorderSizePixel = 0; track.Parent = card
+        local tc = Instance.new("UICorner"); tc.CornerRadius = UDim.new(1, 0); tc.Parent = track
+
+        local fill = Instance.new("Frame")
+        fill.BackgroundColor3 = Window.CurrentTheme.ButtonBG; fill.BorderSizePixel = 0; fill.Parent = track
+        local fc = Instance.new("UICorner"); fc.CornerRadius = UDim.new(1, 0); fc.Parent = fill
+
+        local function makeThumb()
+            local th = Instance.new("TextButton")
+            th.Size = UDim2.new(0, 12, 0, 12); th.AnchorPoint = Vector2.new(0.5, 0.5)
+            th.BackgroundColor3 = GetBrightAccent(Window.CurrentTheme); th.BorderSizePixel = 0
+            th.Text = ""; th.AutoButtonColor = false; th.ZIndex = 12; th.Parent = track
+            local thc = Instance.new("UICorner"); thc.CornerRadius = UDim.new(1, 0); thc.Parent = th
+            return th
+        end
+        local thumbLo, thumbHi = makeThumb(), makeThumb()
+
+        local function snap(v)
+            if step > 0 then v = math.floor(v / step + 0.5) * step end
+            return math.clamp(v, minV, maxV)
+        end
+        local function render()
+            local span = math.max(1e-6, maxV - minV)
+            local a = (lo - minV) / span
+            local b = (hi - minV) / span
+            fill.Position = UDim2.new(a, 0, 0, 0)
+            fill.Size = UDim2.new(math.max(0, b - a), 0, 1, 0)
+            thumbLo.Position = UDim2.new(a, 0, 0.5, 0)
+            thumbHi.Position = UDim2.new(b, 0, 0.5, 0)
+            valLbl.Text = fmt(lo) .. " – " .. fmt(hi)
+        end
+        render()
+
+        local el = {
+            Frame = card, CardFrame = card,
+            SetMin = function(self, m) minV = tonumber(m) or minV; lo = math.max(lo, minV); hi = math.max(hi, minV); render(); return self end,
+            SetMax = function(self, m) maxV = tonumber(m) or maxV; lo = math.min(lo, maxV); hi = math.min(hi, maxV); render(); return self end,
+        }
+        local dragging = nil
+        TrackConn(thumbLo.InputBegan:Connect(function(inp)
+            if not el._Locked and (inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch) then dragging = "lo" end
+        end))
+        TrackConn(thumbHi.InputBegan:Connect(function(inp)
+            if not el._Locked and (inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch) then dragging = "hi" end
+        end))
+        TrackConn(UserInputService.InputEnded:Connect(function(inp)
+            if dragging and (inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch) then
+                if cfg.Live == false and cfg.Callback then SafeRunCallback(cfg.Callback, lo, hi) end
+                dragging = nil
+            end
+        end))
+        TrackConn(UserInputService.InputChanged:Connect(function(inp)
+            if not dragging then return end
+            if inp.UserInputType ~= Enum.UserInputType.MouseMovement and inp.UserInputType ~= Enum.UserInputType.Touch then return end
+            local rel = math.clamp((inp.Position.X - track.AbsolutePosition.X) / math.max(1, track.AbsoluteSize.X), 0, 1)
+            local v = snap(minV + rel * (maxV - minV))
+            if dragging == "lo" then lo = math.min(v, hi - minGap) else hi = math.max(v, lo + minGap) end
+            render()
+            if el._Flag then Window.Flags[el._Flag] = { lo, hi } end
+            if cfg.Live ~= false and cfg.Callback then SafeRunCallback(cfg.Callback, lo, hi) end
+        end))
+
+        UpdateCanvasSize()
+        return AttachSharedElementAPI(el, card, cfg, function() return { lo, hi } end, function(val, silent)
+            if type(val) == "table" then
+                lo = snap(tonumber(val[1]) or lo); hi = snap(tonumber(val[2]) or hi)
+                if lo > hi then lo, hi = hi, lo end
+                render()
+                if not silent and cfg.Callback then SafeRunCallback(cfg.Callback, lo, hi) end
+            end
+        end, { lo, hi }, titleLbl)
+    end
+
+    function TabObj:AddKeybind(cfg)
+        cfg = (type(cfg) == "table") and cfg or {}
+        local targetParent = ResolveParent(cfg.Parent) or TabObj.CurrentSectionContainer or ContentFrame
+        local mode = cfg.Mode or "Toggle"
+        local isActive = (mode == "Always")
+        local isDown = false
+        local card = Instance.new("Frame")
+        card.Name = "MDKeybindCard"
+        card:SetAttribute("MDCard", true)
+        card.Size = UDim2.new(1, 0, 0, 38)
+        card.BackgroundColor3 = Window.CurrentTheme.CardBG
+        card.BackgroundTransparency = Window.ElementsTransparency or 0.33
+        card.BorderSizePixel = 0
+        card.Parent = targetParent
+        local cc = Instance.new("UICorner"); cc.CornerRadius = UDim.new(0, 9); cc.Parent = card
+
+        local titleLbl = Instance.new("TextLabel")
+        titleLbl.Size = UDim2.new(1, -110, 1, 0); titleLbl.Position = UDim2.new(0, 12, 0, 0)
+        titleLbl.BackgroundTransparency = 1; titleLbl.FontFace = FontFingerPaintRegular
+        titleLbl.Text = tostring(cfg.Title or "Keybind"); titleLbl.TextColor3 = Window.CurrentTheme.Text
+        titleLbl.TextSize = 12; titleLbl.TextXAlignment = Enum.TextXAlignment.Left; titleLbl.Parent = card
+
+        local badge = Window:CreateKeybindBadge(card, UDim2.new(1, -76, 0.5, -11), UDim2.new(0, 64, 0, 22), cfg.Default, function()
+            if cfg.Pressed then SafeRunCallback(cfg.Pressed) end
+            if mode == "Toggle" then
+                isActive = not isActive
+                if cfg.Callback then SafeRunCallback(cfg.Callback, isActive) end
+            end
+        end, cfg.Title or "Keybind")
+
+        if cfg.NeedsKeys ~= false and not UserInputService.KeyboardEnabled then
+            card.Visible = false
+        end
+
+        TrackConn(UserInputService.InputBegan:Connect(function(inp, gpe)
+            if gpe then return end
+            local k = badge.CurrentKey
+            if k and inp.KeyCode == k then
+                isDown = true
+                if mode == "Hold" then isActive = true; if cfg.Callback then SafeRunCallback(cfg.Callback, true) end end
+            end
+        end))
+        TrackConn(UserInputService.InputEnded:Connect(function(inp)
+            local k = badge.CurrentKey
+            if k and inp.KeyCode == k then
+                isDown = false
+                if mode == "Hold" then isActive = false; if cfg.Callback then SafeRunCallback(cfg.Callback, false) end end
+            end
+        end))
+
+        local el = {
+            Frame = card, CardFrame = card, Badge = badge,
+            GetKey = function() return badge.CurrentKey end,
+            SetKey = function(self, k, fire) if badge.SetKey then badge.SetKey(k, fire == true) end; if cfg.ChangedCallback then SafeRunCallback(cfg.ChangedCallback, k) end; return self end,
+            SetMode = function(self, m) mode = tostring(m or "Toggle"); isActive = (mode == "Always"); return self end,
+            IsDown = function() return isDown end,
+        }
+        UpdateCanvasSize()
+        return AttachSharedElementAPI(el, card, cfg, function() return badge.CurrentKey end, function(k) el:SetKey(k, false) end, cfg.Default, titleLbl)
+    end
+
+    function TabObj:AddLog(cfg)
+        cfg = (type(cfg) == "table") and cfg or {}
+        local h = tonumber(cfg.Height) or 140
+        local maxLines = tonumber(cfg.MaxLines) or 120
+        local timestamps = (cfg.Timestamps == true)
+        local autoScroll = (cfg.AutoScroll ~= false)
+        local targetParent = ResolveParent(cfg.Parent) or TabObj.CurrentSectionContainer or ContentFrame
+        local lines = {}
+
+        local box = Instance.new("ScrollingFrame")
+        box.Name = "MDLogFrame"
+        box.Size = UDim2.new(1, 0, 0, h)
+        box.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme)
+        box.BackgroundTransparency = 0.08
+        box.BorderSizePixel = 0
+        box.ScrollBarThickness = 3
+        box.AutomaticCanvasSize = Enum.AutomaticSize.Y
+        box.CanvasSize = UDim2.new(0, 0, 0, 0)
+        box.Parent = targetParent
+        local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(0, 9); bc.Parent = box
+        local bs = Instance.new("UIStroke"); bs.Thickness = 1; bs.Color = Window.CurrentTheme.Divider or Color3.fromRGB(65, 70, 88); bs.Transparency = 0.55; bs.Parent = box
+        local pad = Instance.new("UIPadding"); pad.PaddingLeft = UDim.new(0, 8); pad.PaddingRight = UDim.new(0, 8); pad.PaddingTop = UDim.new(0, 6); pad.PaddingBottom = UDim.new(0, 6); pad.Parent = box
+        local lay = Instance.new("UIListLayout"); lay.SortOrder = Enum.SortOrder.LayoutOrder; lay.Padding = UDim.new(0, 2); lay.Parent = box
+
+        local labels = {}
+        local function addLine(txt, colorToken)
+            local s = (timestamps and ("[" .. os.date("%H:%M:%S") .. "] ") or "") .. tostring(txt or "")
+            local l = Instance.new("TextLabel")
+            l.Size = UDim2.new(1, 0, 0, 0); l.AutomaticSize = Enum.AutomaticSize.Y
+            l.BackgroundTransparency = 1
+            l.Font = cfg.Monospace and Enum.Font.Code or Enum.Font.Gotham
+            l.Text = s; l.TextSize = 11; l.TextWrapped = true; l.TextXAlignment = Enum.TextXAlignment.Left
+            local col = (typeof(colorToken) == "Color3" and colorToken) or (colorToken and Window.CurrentTheme[colorToken]) or Window.CurrentTheme.Text
+            l.TextColor3 = col
+            l.LayoutOrder = #labels + 1
+            l.Parent = box
+            table.insert(lines, s); table.insert(labels, l)
+            while #labels > maxLines do
+                local old = table.remove(labels, 1)
+                if old and old.Parent then old:Destroy() end
+                table.remove(lines, 1)
+            end
+            if autoScroll then
+                task.defer(function()
+                    if box and box.Parent then
+                        box.CanvasPosition = Vector2.new(0, math.max(0, box.AbsoluteCanvasSize.Y))
+                    end
+                end)
+            end
+        end
+        local el = {
+            Frame = box,
+            Add = function(self, txt, col) addLine(txt, col); return self end,
+            Clear = function(self)
+                for _, l in ipairs(labels) do if l and l.Parent then l:Destroy() end end
+                table.clear(labels); table.clear(lines); return self
+            end,
+            Set = function(self, list)
+                self:Clear()
+                if type(list) == "table" then for _, ln in ipairs(list) do addLine(ln) end end
+                return self
+            end,
+        }
+        UpdateCanvasSize()
+        return AttachSharedElementAPI(el, box, cfg, function() return table.clone(lines) end, function(v) el:Set(v) end, {})
+    end
+
+    function TabObj:AddList(cfg)
+        cfg = (type(cfg) == "table") and cfg or {}
+        local items = cfg.Items or {}
+        local selectedId = cfg.Selected
+        local maxH = tonumber(cfg.MaxHeight) or 240
+        local fixedH = tonumber(cfg.Height)
+        local targetParent = ResolveParent(cfg.Parent) or TabObj.CurrentSectionContainer or ContentFrame
+
+        local host = Instance.new("ScrollingFrame")
+        host.Name = "MDListFrame"
+        host.Size = UDim2.new(1, 0, 0, fixedH or math.min(maxH, 120))
+        host.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme)
+        host.BackgroundTransparency = 0.25
+        host.BorderSizePixel = 0
+        host.ScrollBarThickness = 3
+        host.AutomaticCanvasSize = Enum.AutomaticSize.Y
+        host.CanvasSize = UDim2.new(0, 0, 0, 0)
+        host.Parent = targetParent
+        local hc = Instance.new("UICorner"); hc.CornerRadius = UDim.new(0, 9); hc.Parent = host
+        local pad = Instance.new("UIPadding"); pad.PaddingLeft = UDim.new(0, 6); pad.PaddingRight = UDim.new(0, 6); pad.PaddingTop = UDim.new(0, 6); pad.PaddingBottom = UDim.new(0, 6); pad.Parent = host
+        local lay = Instance.new("UIListLayout"); lay.SortOrder = Enum.SortOrder.LayoutOrder; lay.Padding = UDim.new(0, 4); lay.Parent = host
+
+        local openRowId = nil
+        local canReorder = (type(cfg.Reorder) == "function")
+        local dragFromIdx = nil
+        local dragStartY = 0
+        local dragRowRefs = {}
+        local el = { Frame = host }
+        local function rebuild()
+            table.clear(dragRowRefs)
+            for _, ch in ipairs(host:GetChildren()) do
+                if ch:IsA("GuiObject") then ch:Destroy() end
+            end
+            if #items == 0 then
+                local emp = Instance.new("TextLabel")
+                emp.Size = UDim2.new(1, 0, 0, 32); emp.BackgroundTransparency = 1
+                emp.FontFace = FontFingerPaintRegular; emp.Text = tostring(cfg.Empty or "No items")
+                emp.TextColor3 = Window.CurrentTheme.SubText; emp.TextSize = 11; emp.Parent = host
+                if not fixedH then host.Size = UDim2.new(1, 0, 0, 44) end
+                return
+            end
+            local totalH = 12
+            local leftPad = canReorder and 42 or 10
+            for idx, it in ipairs(items) do
+                local id = it.Id or it.Title or idx
+                local isSel = (id == selectedId)
+                local row = Instance.new("TextButton")
+                row.Size = UDim2.new(1, 0, 0, 36); row.AutomaticSize = Enum.AutomaticSize.Y
+                row.BackgroundColor3 = isSel and Window.CurrentTheme.ButtonBG:Lerp(GetThemedDarkColor(Window.CurrentTheme), 0.72) or Window.CurrentTheme.CardBG
+                row.BackgroundTransparency = 0.08; row.BorderSizePixel = 0; row.Text = ""
+                row.AutoButtonColor = false; row.LayoutOrder = idx; row.Parent = host
+                local rc = Instance.new("UICorner"); rc.CornerRadius = UDim.new(0, 7); rc.Parent = row
+                local rs = Instance.new("UIStroke"); rs.Thickness = 1; rs.Color = isSel and GetBrightAccent(Window.CurrentTheme) or (Window.CurrentTheme.Divider or Color3.fromRGB(65, 70, 88)); rs.Transparency = isSel and 0.15 or 0.65; rs.Parent = row
+                dragRowRefs[idx] = { Row = row, Stroke = rs }
+
+                if canReorder then
+                    local grip = Instance.new("TextButton")
+                    grip.Name = "ReorderGrip"
+                    grip.Size = UDim2.new(0, 18, 1, 0)
+                    grip.Position = UDim2.new(0, 2, 0, 0)
+                    grip.BackgroundTransparency = 1
+                    grip.FontFace = FontRegular
+                    grip.Text = "⋮⋮"
+                    grip.TextColor3 = Window.CurrentTheme.SubText
+                    grip.TextSize = 12
+                    grip.AutoButtonColor = false
+                    grip.ZIndex = row.ZIndex + 2
+                    grip.Parent = row
+
+                    local numLbl = Instance.new("TextLabel")
+                    numLbl.Size = UDim2.new(0, 18, 1, 0)
+                    numLbl.Position = UDim2.new(0, 20, 0, 0)
+                    numLbl.BackgroundTransparency = 1
+                    numLbl.FontFace = FontBold
+                    numLbl.Text = tostring(idx)
+                    numLbl.TextColor3 = GetBrightAccent(Window.CurrentTheme)
+                    numLbl.TextSize = 10
+                    numLbl.ZIndex = row.ZIndex + 1
+                    numLbl.Parent = row
+
+                    grip.InputBegan:Connect(function(inp)
+                        if inp.UserInputType == Enum.UserInputType.Touch or inp.UserInputType == Enum.UserInputType.MouseButton1 then
+                            dragFromIdx = idx
+                            dragStartY = inp.Position.Y
+                            rs.Color = GetBrightAccent(Window.CurrentTheme)
+                            rs.Transparency = 0.0
+                        end
+                    end)
+                    row.InputBegan:Connect(function(inp)
+                        if inp.UserInputType == Enum.UserInputType.MouseButton1 then
+                            dragFromIdx = idx
+                            dragStartY = inp.Position.Y
+                        end
+                    end)
+                end
+
+                local ttl = Instance.new("TextLabel")
+                ttl.Size = UDim2.new(1, -(leftPad + 8), 0, 18); ttl.Position = UDim2.new(0, leftPad, 0, it.Subtitle and 3 or 9)
+                ttl.BackgroundTransparency = 1; ttl.FontFace = FontFingerPaintBold; ttl.Text = tostring(it.Title or id)
+                ttl.TextColor3 = Window.CurrentTheme.Text; ttl.TextSize = 11; ttl.TextXAlignment = Enum.TextXAlignment.Left; ttl.TextTruncate = Enum.TextTruncate.AtEnd; ttl.Parent = row
+                if it.Subtitle and it.Subtitle ~= "" then
+                    local sub = Instance.new("TextLabel")
+                    sub.Size = UDim2.new(1, -(leftPad + 8), 0, 14); sub.Position = UDim2.new(0, leftPad, 0, 19)
+                    sub.BackgroundTransparency = 1; sub.FontFace = FontFingerPaintRegular; sub.Text = tostring(it.Subtitle)
+                    sub.TextColor3 = Window.CurrentTheme.SubText; sub.TextSize = 10; sub.TextXAlignment = Enum.TextXAlignment.Left; sub.TextTruncate = Enum.TextTruncate.AtEnd; sub.Parent = row
+                end
+                if cfg.Expand and openRowId == id and type(cfg.Actions) == "table" and #cfg.Actions > 0 then
+                    local actBar = Instance.new("Frame")
+                    actBar.Size = UDim2.new(1, -16, 0, 24); actBar.Position = UDim2.new(0, 8, 0, 38)
+                    actBar.BackgroundTransparency = 1; actBar.Parent = row
+                    local al = Instance.new("UIListLayout"); al.FillDirection = Enum.FillDirection.Horizontal; al.Padding = UDim.new(0, 4); al.Parent = actBar
+                    for _, act in ipairs(cfg.Actions) do
+                        local vis = (act.Visible == nil) or (type(act.Visible) == "function" and act.Visible(it)) or (act.Visible == true)
+                        if vis then
+                            local ab = Instance.new("TextButton")
+                            ab.Size = UDim2.new(0, 68, 1, 0); ab.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme)
+                            ab.BorderSizePixel = 0; ab.FontFace = FontFingerPaintRegular; ab.Text = tostring(act.Title or "Run")
+                            ab.TextColor3 = GetBrightAccent(Window.CurrentTheme); ab.TextSize = 10; ab.Parent = actBar
+                            local abc = Instance.new("UICorner"); abc.CornerRadius = UDim.new(0, 5); abc.Parent = ab
+                            TrackConn(ab.MouseButton1Click:Connect(function()
+                                PlayClickSFX()
+                                if act.Callback then SafeRunCallback(act.Callback, it) end
+                            end))
+                        end
+                    end
+                    local sp = Instance.new("Frame"); sp.Size = UDim2.new(1, 0, 0, 66); sp.BackgroundTransparency = 1; sp.Parent = row
+                end
+                TrackConn(row.MouseButton1Click:Connect(function()
+                    PlayClickSFX()
+                    selectedId = id
+                    if cfg.Expand then openRowId = (openRowId == id) and nil or id end
+                    rebuild()
+                    if cfg.Callback then SafeRunCallback(cfg.Callback, it) end
+                end))
+                totalH = totalH + 40
+            end
+            if not fixedH then host.Size = UDim2.new(1, 0, 0, math.min(maxH, totalH)) end
+        end
+        if canReorder then
+            TrackConn(UserInputService.InputEnded:Connect(function(inp)
+                if not dragFromIdx then return end
+                if inp.UserInputType ~= Enum.UserInputType.MouseButton1 and inp.UserInputType ~= Enum.UserInputType.Touch then return end
+                local fromIdx = dragFromIdx
+                dragFromIdx = nil
+                local dropY = inp.Position.Y
+                if math.abs(dropY - dragStartY) < 6 then return end
+                local toIdx = fromIdx
+                for idx, ref in pairs(dragRowRefs) do
+                    if ref.Row and ref.Row.Parent then
+                        local midY = ref.Row.AbsolutePosition.Y + ref.Row.AbsoluteSize.Y * 0.5
+                        if dropY >= midY then
+                            toIdx = idx
+                        end
+                    end
+                end
+                if toIdx ~= fromIdx and fromIdx >= 1 and fromIdx <= #items and toIdx >= 1 and toIdx <= #items then
+                    local moved = table.remove(items, fromIdx)
+                    table.insert(items, toIdx, moved)
+                    rebuild()
+                    SafeRunCallback(cfg.Reorder, items)
+                else
+                    rebuild()
+                end
+            end))
+        end
+
+        el.SetItems = function(self, newItems) items = newItems or {}; rebuild(); return self end
+        el.Select = function(self, id, silent)
+            selectedId = id; rebuild()
+            if not silent and cfg.Callback then
+                local found = self:Find(id)
+                if found then SafeRunCallback(cfg.Callback, found) end
+            end
+            return self
+        end
+        el.Find = function(self, id)
+            for i, it in ipairs(items) do if (it.Id or it.Title or i) == id then return it end end
+            return nil
+        end
+        el.Refresh = function(self) rebuild(); return self end
+        rebuild()
+        UpdateCanvasSize()
+        return AttachSharedElementAPI(el, host, cfg, function() return selectedId end, function(v, s) el:Select(v, s) end, selectedId)
+    end
+
+    function TabObj:AddChat(cfg)
+        cfg = (type(cfg) == "table") and cfg or {}
+        local h = tonumber(cfg.Height) or 260
+        local maxMsgs = tonumber(cfg.MaxMessages) or 100
+        local targetParent = ResolveParent(cfg.Parent) or TabObj.CurrentSectionContainer or ContentFrame
+        local msgs = {}
+
+        local wrap = Instance.new("Frame")
+        wrap.Name = "MDChatFrame"
+        wrap.Size = UDim2.new(1, 0, 0, h)
+        wrap.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme)
+        wrap.BackgroundTransparency = 0.08
+        wrap.BorderSizePixel = 0
+        wrap.Parent = targetParent
+        local wc = Instance.new("UICorner"); wc.CornerRadius = UDim.new(0, 10); wc.Parent = wrap
+
+        local feed = Instance.new("ScrollingFrame")
+        feed.Size = UDim2.new(1, -12, 1, -46); feed.Position = UDim2.new(0, 6, 0, 6)
+        feed.BackgroundTransparency = 1; feed.BorderSizePixel = 0; feed.ScrollBarThickness = 3
+        feed.AutomaticCanvasSize = Enum.AutomaticSize.Y; feed.CanvasSize = UDim2.new(0, 0, 0, 0)
+        feed.Parent = wrap
+        local fl = Instance.new("UIListLayout"); fl.SortOrder = Enum.SortOrder.LayoutOrder; fl.Padding = UDim.new(0, 6); fl.Parent = feed
+
+        local inputBar = Instance.new("Frame")
+        inputBar.Size = UDim2.new(1, -12, 0, 30); inputBar.Position = UDim2.new(0, 6, 1, -36)
+        inputBar.BackgroundColor3 = Window.CurrentTheme.CardBG; inputBar.BorderSizePixel = 0; inputBar.Parent = wrap
+        local ibc = Instance.new("UICorner"); ibc.CornerRadius = UDim.new(0, 7); ibc.Parent = inputBar
+
+        local box = Instance.new("TextBox")
+        box.Size = UDim2.new(1, -64, 1, 0); box.Position = UDim2.new(0, 10, 0, 0)
+        box.BackgroundTransparency = 1; box.FontFace = FontFingerPaintRegular
+        box.PlaceholderText = tostring(cfg.Placeholder or "Type a message..."); box.PlaceholderColor3 = Window.CurrentTheme.SubText
+        box.Text = ""; box.TextColor3 = Window.CurrentTheme.Text; box.TextSize = 11
+        box.TextXAlignment = Enum.TextXAlignment.Left; box.ClearTextOnFocus = false; box.Parent = inputBar
+
+        local sendBtn = Instance.new("TextButton")
+        sendBtn.Size = UDim2.new(0, 48, 0, 22); sendBtn.AnchorPoint = Vector2.new(1, 0.5); sendBtn.Position = UDim2.new(1, -4, 0.5, 0)
+        sendBtn.BackgroundColor3 = Window.CurrentTheme.ButtonBG; sendBtn.BorderSizePixel = 0
+        sendBtn.FontFace = FontFingerPaintBold; sendBtn.Text = "Send"; sendBtn.TextColor3 = GetOnAccent(Window.CurrentTheme.ButtonBG)
+        sendBtn.TextSize = 10; sendBtn.Parent = inputBar
+        local sbc = Instance.new("UICorner"); sbc.CornerRadius = UDim.new(0, 6); sbc.Parent = sendBtn
+
+        local isBusy = false
+        local function addMsg(role, text)
+            local bub = Instance.new("Frame")
+            bub.Size = UDim2.new(1, -4, 0, 0); bub.AutomaticSize = Enum.AutomaticSize.Y
+            bub.BackgroundColor3 = (role == "user") and Window.CurrentTheme.ButtonBG:Lerp(GetThemedDarkColor(Window.CurrentTheme), 0.72) or Window.CurrentTheme.CardBG
+            bub.BorderSizePixel = 0; bub.LayoutOrder = #msgs + 1; bub.Parent = feed
+            local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(0, 7); bc.Parent = bub
+            local bp = Instance.new("UIPadding"); bp.PaddingLeft = UDim.new(0, 8); bp.PaddingRight = UDim.new(0, 8); bp.PaddingTop = UDim.new(0, 5); bp.PaddingBottom = UDim.new(0, 5); bp.Parent = bub
+            local lbl = Instance.new("TextLabel")
+            lbl.Size = UDim2.new(1, 0, 0, 0); lbl.AutomaticSize = Enum.AutomaticSize.Y; lbl.BackgroundTransparency = 1
+            lbl.FontFace = FontFingerPaintRegular; lbl.Text = tostring(text or ""); lbl.TextColor3 = Window.CurrentTheme.Text
+            lbl.TextSize = 11; lbl.TextWrapped = true; lbl.TextXAlignment = Enum.TextXAlignment.Left; lbl.Parent = bub
+            local m = {
+                Role = role, Text = tostring(text or ""), Frame = bub,
+                Set = function(self, nt) self.Text = tostring(nt or ""); lbl.Text = self.Text; return self end,
+                Remove = function(self)
+                    if bub and bub.Parent then bub:Destroy() end
+                    local idx = table.find(msgs, self); if idx then table.remove(msgs, idx) end
+                end,
+            }
+            table.insert(msgs, m)
+            while #msgs > maxMsgs do msgs[1]:Remove() end
+            task.defer(function() if feed and feed.Parent then feed.CanvasPosition = Vector2.new(0, math.max(0, feed.AbsoluteCanvasSize.Y)) end end)
+            return m
+        end
+        local function submit()
+            if isBusy then if cfg.OnStop then SafeRunCallback(cfg.OnStop) end return end
+            local txt = box.Text:gsub("^%s+", ""):gsub("%s+$", "")
+            if txt == "" then return end
+            box.Text = ""
+            if cfg.Callback then SafeRunCallback(cfg.Callback, txt) end
+        end
+        TrackConn(sendBtn.MouseButton1Click:Connect(function() PlayClickSFX(); submit() end))
+        TrackConn(box.FocusLost:Connect(function(ep) if ep then submit() end end))
+
+        local el = {
+            Frame = wrap,
+            Add = function(self, role, text) return addMsg(role, text) end,
+            Clear = function(self) for i = #msgs, 1, -1 do msgs[i]:Remove() end; return self end,
+            SetBusy = function(self, busy) isBusy = (busy == true); sendBtn.Text = isBusy and "Stop" or "Send"; return self end,
+            Messages = function() return msgs end,
+        }
+        UpdateCanvasSize()
+        return AttachSharedElementAPI(el, wrap, cfg)
+    end
+
+    function TabObj:AddMedia(cfg)
+        cfg = (type(cfg) == "table") and cfg or {}
+        local targetParent = ResolveParent(cfg.Parent) or TabObj.CurrentSectionContainer or ContentFrame
+        local playing = false
+        local card = Instance.new("Frame")
+        card.Name = "MDMediaCard"
+        card:SetAttribute("MDCard", true)
+        card.Size = UDim2.new(1, 0, 0, 74)
+        card.BackgroundColor3 = Window.CurrentTheme.CardBG
+        card.BackgroundTransparency = Window.ElementsTransparency or 0.33
+        card.BorderSizePixel = 0; card.Parent = targetParent
+        local cc = Instance.new("UICorner"); cc.CornerRadius = UDim.new(0, 10); cc.Parent = card
+        local titleLbl = Instance.new("TextLabel")
+        titleLbl.Size = UDim2.new(1, -24, 0, 18); titleLbl.Position = UDim2.new(0, 12, 0, 8)
+        titleLbl.BackgroundTransparency = 1; titleLbl.FontFace = FontFingerPaintBold
+        titleLbl.Text = tostring(cfg.Title or cfg.Empty or "No media playing"); titleLbl.TextColor3 = Window.CurrentTheme.Text
+        titleLbl.TextSize = 12; titleLbl.TextXAlignment = Enum.TextXAlignment.Left; titleLbl.Parent = card
+
+        local ctrl = Instance.new("Frame")
+        ctrl.Size = UDim2.new(1, -24, 0, 28); ctrl.Position = UDim2.new(0, 12, 0, 34)
+        ctrl.BackgroundTransparency = 1; ctrl.Parent = card
+        local cl = Instance.new("UIListLayout"); cl.FillDirection = Enum.FillDirection.Horizontal; cl.Padding = UDim.new(0, 6); cl.HorizontalAlignment = Enum.HorizontalAlignment.Center; cl.Parent = ctrl
+        local function mkBtn(txt, cb)
+            local b = Instance.new("TextButton")
+            b.Size = UDim2.new(0, 56, 1, 0); b.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme)
+            b.BorderSizePixel = 0; b.FontFace = FontFingerPaintBold; b.Text = txt
+            b.TextColor3 = GetBrightAccent(Window.CurrentTheme); b.TextSize = 11; b.Parent = ctrl
+            local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(0, 6); bc.Parent = b
+            TrackConn(b.MouseButton1Click:Connect(function() PlayClickSFX(); if cb then cb(b) end end))
+            return b
+        end
+        mkBtn("Prev", function() if cfg.OnPrevious then SafeRunCallback(cfg.OnPrevious) end end)
+        mkBtn("Play", function(b) playing = not playing; b.Text = playing and "Pause" or "Play"; if cfg.OnPlay then SafeRunCallback(cfg.OnPlay, playing) end end)
+        mkBtn("Next", function() if cfg.OnNext then SafeRunCallback(cfg.OnNext) end end)
+        UpdateCanvasSize()
+        return AttachSharedElementAPI({ Frame = card, CardFrame = card }, card, cfg, function() return playing end, nil, false, titleLbl)
+    end
+
+    function TabObj:AddCode(cfg)
+        cfg = (type(cfg) == "table") and cfg or { Code = tostring(cfg or "") }
+        local codeStr = tostring(cfg.Code or "")
+        local previewLines = tonumber(cfg.Lines) or 6
+        local targetParent = ResolveParent(cfg.Parent) or TabObj.CurrentSectionContainer or ContentFrame
+
+        local card = Instance.new("Frame")
+        card.Name = "MDCodeCard"
+        card:SetAttribute("MDCard", true)
+        card.Size = UDim2.new(1, 0, 0, math.max(54, previewLines * 15 + 34))
+        card.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme)
+        card.BackgroundTransparency = 0.06; card.BorderSizePixel = 0; card.Parent = targetParent
+        local cc = Instance.new("UICorner"); cc.CornerRadius = UDim.new(0, 9); cc.Parent = card
+        local cs = Instance.new("UIStroke"); cs.Thickness = 1; cs.Color = Window.CurrentTheme.Divider or Color3.fromRGB(65, 70, 88); cs.Transparency = 0.55; cs.Parent = card
+
+        local codeLbl = Instance.new("TextLabel")
+        codeLbl.Size = UDim2.new(1, -16, 1, -34); codeLbl.Position = UDim2.new(0, 8, 0, 6)
+        codeLbl.BackgroundTransparency = 1; codeLbl.Font = Enum.Font.Code
+        codeLbl.Text = codeStr; codeLbl.TextColor3 = Window.CurrentTheme.Text; codeLbl.TextSize = 11
+        codeLbl.TextXAlignment = Enum.TextXAlignment.Left; codeLbl.TextYAlignment = Enum.TextYAlignment.Top
+        codeLbl.TextWrapped = false; codeLbl.ClipsDescendants = true; codeLbl.Parent = card
+
+        local copyBtn = Instance.new("TextButton")
+        copyBtn.Size = UDim2.new(0, 56, 0, 22); copyBtn.AnchorPoint = Vector2.new(1, 1); copyBtn.Position = UDim2.new(1, -8, 1, -6)
+        copyBtn.BackgroundColor3 = Window.CurrentTheme.CardBG; copyBtn.BorderSizePixel = 0
+        copyBtn.FontFace = FontFingerPaintBold; copyBtn.Text = "Copy"; copyBtn.TextColor3 = GetBrightAccent(Window.CurrentTheme); copyBtn.TextSize = 10; copyBtn.Parent = card
+        local cbc = Instance.new("UICorner"); cbc.CornerRadius = UDim.new(0, 6); cbc.Parent = copyBtn
+        TrackConn(copyBtn.MouseButton1Click:Connect(function()
+            PlayClickSFX()
+            pcall(function() if setclipboard then setclipboard(codeStr) elseif toclipboard then toclipboard(codeStr) end end)
+            if cfg.OnCopy then SafeRunCallback(cfg.OnCopy) end
+            Window:Notify("Code", "Copied to clipboard.", 2)
+        end))
+
+        local function openEditor()
+            local bd = Instance.new("Frame"); bd.Size = UDim2.new(1, 0, 1, 0); bd.BackgroundColor3 = Color3.new(0, 0, 0); bd.BackgroundTransparency = 0.55; bd.Active = true; bd.ZIndex = 170; bd.Parent = ScriptUi
+            local m = Instance.new("Frame"); m.Size = UDim2.new(0, 420, 0, 300); m.AnchorPoint = Vector2.new(0.5, 0.5); m.Position = UDim2.new(0.5, 0, 0.5, 0)
+            m.BackgroundColor3 = Window.CurrentTheme.MainBG; m.BorderSizePixel = 0; m.ZIndex = 171; m.Parent = bd
+            local mc = Instance.new("UICorner"); mc.CornerRadius = UDim.new(0, 12); mc.Parent = m
+            local tb = Instance.new("TextBox"); tb.Size = UDim2.new(1, -20, 1, -56); tb.Position = UDim2.new(0, 10, 0, 10)
+            tb.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme); tb.BorderSizePixel = 0; tb.Font = Enum.Font.Code
+            tb.Text = codeStr; tb.TextColor3 = Window.CurrentTheme.Text; tb.TextSize = 11; tb.MultiLine = true; tb.ClearTextOnFocus = false
+            tb.TextXAlignment = Enum.TextXAlignment.Left; tb.TextYAlignment = Enum.TextYAlignment.Top; tb.ZIndex = 172; tb.Parent = m
+            local tbc = Instance.new("UICorner"); tbc.CornerRadius = UDim.new(0, 8); tbc.Parent = tb
+            local saveB = Instance.new("TextButton"); saveB.Size = UDim2.new(0, 74, 0, 26); saveB.AnchorPoint = Vector2.new(1, 1); saveB.Position = UDim2.new(1, -10, 1, -10)
+            saveB.BackgroundColor3 = Window.CurrentTheme.ButtonBG; saveB.BorderSizePixel = 0; saveB.FontFace = FontFingerPaintBold; saveB.Text = "Save"; saveB.TextColor3 = GetOnAccent(Window.CurrentTheme.ButtonBG); saveB.TextSize = 11; saveB.ZIndex = 172; saveB.Parent = m
+            local sbc = Instance.new("UICorner"); sbc.CornerRadius = UDim.new(0, 6); sbc.Parent = saveB
+            local cancelB = Instance.new("TextButton"); cancelB.Size = UDim2.new(0, 74, 0, 26); cancelB.AnchorPoint = Vector2.new(1, 1); cancelB.Position = UDim2.new(1, -92, 1, -10)
+            cancelB.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme); cancelB.BorderSizePixel = 0; cancelB.FontFace = FontFingerPaintBold; cancelB.Text = "Close"; cancelB.TextColor3 = Window.CurrentTheme.Text; cancelB.TextSize = 11; cancelB.ZIndex = 172; cancelB.Parent = m
+            local cbc2 = Instance.new("UICorner"); cbc2.CornerRadius = UDim.new(0, 6); cbc2.Parent = cancelB
+            cancelB.MouseButton1Click:Connect(function() PlayClickSFX(); bd:Destroy() end)
+            saveB.MouseButton1Click:Connect(function()
+                PlayClickSFX()
+                if cfg.OnSave then
+                    local ok, msg = cfg.OnSave(tb.Text)
+                    if ok == false then
+                        if msg then Window:Notify("Code", tostring(msg), 3) end
+                        return
+                    end
+                end
+                codeStr = tb.Text; codeLbl.Text = codeStr; bd:Destroy()
+            end)
+        end
+
+        if cfg.Editable then
+            local editB = Instance.new("TextButton")
+            editB.Size = UDim2.new(0, 56, 0, 22); editB.AnchorPoint = Vector2.new(1, 1); editB.Position = UDim2.new(1, -70, 1, -6)
+            editB.BackgroundColor3 = Window.CurrentTheme.CardBG; editB.BorderSizePixel = 0
+            editB.FontFace = FontFingerPaintBold; editB.Text = "Edit"; editB.TextColor3 = GetBrightAccent(Window.CurrentTheme); editB.TextSize = 10; editB.Parent = card
+            local ebc = Instance.new("UICorner"); ebc.CornerRadius = UDim.new(0, 6); ebc.Parent = editB
+            TrackConn(editB.MouseButton1Click:Connect(function() PlayClickSFX(); openEditor() end))
+        end
+
+        local el = { Frame = card, CardFrame = card, Open = function() openEditor() end }
+        UpdateCanvasSize()
+        return AttachSharedElementAPI(el, card, cfg, function() return codeStr end, function(v) codeStr = tostring(v or ""); codeLbl.Text = codeStr end, codeStr)
+    end
+
         return TabObj
     end
 
@@ -16242,14 +17220,22 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                     Window:SetStreamerMode(state)
                     Window:Notify("Settings", "Streamer mode " .. (state and "enabled" or "disabled"), 2)
                 end
+            },
+            {
+                Title = "Show user profile",
+                Default = Window.PlayerProfileEnabled == true,
+                Callback = function(state)
+                    Window:SetPlayerProfile(state)
+                    Window:Notify("Settings", state and "Showing user profile" or "Showing script icon & name", 2)
+                end
             }
         })
         Window.RegisteredToggles["SpiderwebBG"]           = bgToggles[1]
-        Window.RegisteredToggles["BackgroundBlur"]        = bgToggles[2]
-        Window.RegisteredToggles["Shadows"]               = bgToggles[3]
-        Window.RegisteredToggles["SectionBGTransparent"]  = bgToggles[4]
-        Window.RegisteredToggles["BackgroundNoise"]       = bgToggles[5]
-        Window.RegisteredToggles["StreamerMode"]          = bgToggles[6]
+        Window.RegisteredToggles["Shadows"]               = bgToggles[2]
+        Window.RegisteredToggles["SectionBGTransparent"]  = bgToggles[3]
+        Window.RegisteredToggles["BackgroundNoise"]       = bgToggles[4]
+        Window.RegisteredToggles["StreamerMode"]          = bgToggles[5]
+        Window.RegisteredToggles["PlayerProfile"]         = bgToggles[6]
 
         local noiseSizeSlider = SettingsTab:AddSlider({
             Title = "Noise tile size",
