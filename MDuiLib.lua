@@ -125,20 +125,22 @@ Library.ActiveGuis = Library.ActiveGuis or {}
 
 local _GothamFamily = "rbxassetid://12187365364"
 
-local FontBold     = Font.new(_GothamFamily, Enum.FontWeight.Bold,     Enum.FontStyle.Normal)
-local FontSemiBold = Font.new(_GothamFamily, Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-local FontMedium   = Font.new(_GothamFamily, Enum.FontWeight.Medium,   Enum.FontStyle.Normal)
-local FontRegular  = Font.new(_GothamFamily, Enum.FontWeight.Regular,  Enum.FontStyle.Normal)
-local FontLight    = Font.new(_GothamFamily, Enum.FontWeight.Light,    Enum.FontStyle.Normal)
+local FontHeavy    = Font.new(_GothamFamily, Enum.FontWeight.ExtraBold, Enum.FontStyle.Normal)
+local FontBold     = Font.new(_GothamFamily, Enum.FontWeight.Bold,      Enum.FontStyle.Normal)
+local FontSemiBold = Font.new(_GothamFamily, Enum.FontWeight.Bold,      Enum.FontStyle.Normal)
+local FontMedium   = Font.new(_GothamFamily, Enum.FontWeight.Bold,      Enum.FontStyle.Normal)
+local FontRegular  = Font.new(_GothamFamily, Enum.FontWeight.Regular,   Enum.FontStyle.Normal)
+local FontLight    = Font.new(_GothamFamily, Enum.FontWeight.Light,     Enum.FontStyle.Normal)
 local FontCode     = Font.fromEnum(Enum.Font.Code)
 Library.FontCode   = FontCode
+Library.FontHeavy  = FontHeavy
 
-local FontTitle   = FontMedium
-local FontTabBtn  = FontSemiBold
-local FontFingerPaintBold = FontMedium
+local FontTitle              = FontHeavy
+local FontTabBtn             = FontBold
+local FontFingerPaintBold    = FontBold
 local FontFingerPaintRegular = FontRegular
-local FontFingerPaintHeavy = FontMedium
-local FontFingerPaintMedium = FontMedium
+local FontFingerPaintHeavy   = FontHeavy
+local FontFingerPaintMedium  = FontBold
 
 Library.FontBold = FontBold
 Library.FontTitle = FontTitle
