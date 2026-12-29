@@ -6480,71 +6480,96 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             local dark = GetThemedDarkColor(t)
             local menu = Instance.new("Frame")
             menu.Name = "MDKeybindModeMenu"
-            menu.Size = UDim2.new(0, 108, 0, 104)
+            menu.Size = UDim2.new(0, 92, 0, 74)
             menu.BackgroundColor3 = t.MainBG or dark
-            menu.BackgroundTransparency = 0.04
+            menu.BackgroundTransparency = 1
             menu.BorderSizePixel = 0
             menu.ZIndex = 10060
             menu.Parent = ScriptUi
             Window._KBModeMenu = menu
-            local mc = Instance.new("UICorner"); mc.CornerRadius = UDim.new(0, 8); mc.Parent = menu
-            local ms = Instance.new("UIStroke"); ms.Thickness = 1; ms.Color = br; ms.Transparency = 0.3; ms.Parent = menu
+            local mScale = Instance.new("UIScale"); mScale.Scale = 0.88; mScale.Parent = menu
+            local mc = Instance.new("UICorner"); mc.Parent = menu
+            local ms = Instance.new("UIStroke"); ms.Thickness = 1; ms.Color = br; ms.Transparency = 1; ms.Parent = menu
             local mp = Instance.new("UIPadding"); mp.PaddingLeft = UDim.new(0, 4); mp.PaddingRight = UDim.new(0, 4); mp.PaddingTop = UDim.new(0, 4); mp.PaddingBottom = UDim.new(0, 4); mp.Parent = menu
-            local ml = Instance.new("UIListLayout"); ml.SortOrder = Enum.SortOrder.LayoutOrder; ml.Padding = UDim.new(0, 3); ml.Parent = menu
+            local ml = Instance.new("UIListLayout"); ml.SortOrder = Enum.SortOrder.LayoutOrder; ml.Padding = UDim.new(0, 2); ml.Parent = menu
 
             local vp = (workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize) or Vector2.new(1920, 1080)
             local bp, bs = BadgeContainer.AbsolutePosition, BadgeContainer.AbsoluteSize
-            menu.Position = UDim2.new(0, math.clamp(bp.X + bs.X - 108, 8, math.max(8, vp.X - 116)), 0, math.clamp(bp.Y + bs.Y + 4, 8, math.max(8, vp.Y - 112)))
+            local openAbove = (bp.Y + bs.Y + 4 + 74 > vp.Y - 8)
+            menu.AnchorPoint = openAbove and Vector2.new(1, 1) or Vector2.new(1, 0)
+            ApplyCornerRadii(mc, 8, openAbove and 8 or 0, 8, openAbove and 0 or 8)
+            local anchorX = math.clamp(bp.X + bs.X, 100, math.max(100, vp.X - 8))
+            local anchorY = openAbove and math.max(82, bp.Y - 4) or (bp.Y + bs.Y + 4)
+            local startX = anchorX + 3
+            local startY = openAbove and (anchorY + 5) or (anchorY - 5)
+            menu.Position = UDim2.new(0, startX, 0, startY)
+
+            local closing = false
+            local closeConn
+            local function closeMenu()
+                if closing then return end
+                closing = true
+                if closeConn then closeConn:Disconnect(); closeConn = nil end
+                local tOut = TweenInfo.new(0.15, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+                TweenService:Create(menu, tOut, {
+                    Position = UDim2.new(0, startX, 0, startY),
+                    BackgroundTransparency = 1
+                }):Play()
+                TweenService:Create(ms, tOut, { Transparency = 1 }):Play()
+                TweenService:Create(mScale, tOut, { Scale = 0.88 }):Play()
+                for _, ch in ipairs(menu:GetChildren()) do
+                    if ch:IsA("TextButton") then
+                        TweenService:Create(ch, tOut, { BackgroundTransparency = 1, TextTransparency = 1 }):Play()
+                    end
+                end
+                task.delay(0.16, function()
+                    if menu and menu.Parent then menu:Destroy() end
+                    if Window._KBModeMenu == menu then Window._KBModeMenu = nil end
+                end)
+            end
 
             local modes = {
                 { Label = "Toggle", Value = "Toggle" },
                 { Label = "Hold",   Value = "Hold"   },
                 { Label = "Always", Value = "Always" },
             }
+            local btnsToFade = {}
             for i, mDef in ipairs(modes) do
                 local isAct = (badgeData.Mode == mDef.Value)
                 local mb = Instance.new("TextButton")
-                mb.Size = UDim2.new(1, 0, 0, 21)
-                mb.BackgroundColor3 = isAct and dark:Lerp(t.ButtonBG or br, 0.25) or dark
-                mb.BackgroundTransparency = isAct and 0.02 or 0.25
+                mb.Size = UDim2.new(1, 0, 0, 20)
+                mb.BackgroundColor3 = isAct and dark:Lerp(t.ButtonBG or br, 0.22) or dark
+                mb.BackgroundTransparency = 1
                 mb.BorderSizePixel = 0
                 mb.FontFace = isAct and FontBold or FontRegular
                 mb.Text = (isAct and "✓ " or "") .. mDef.Label
                 mb.TextColor3 = isAct and br or t.Text
-                mb.TextSize = 11
+                mb.TextTransparency = 1
+                mb.TextSize = 10
                 mb.LayoutOrder = i
                 mb.ZIndex = 10061
                 mb.Parent = menu
                 local mbc = Instance.new("UICorner"); mbc.CornerRadius = UDim.new(0, 5); mbc.Parent = mb
+                table.insert(btnsToFade, { Btn = mb, BgAlpha = isAct and 0.04 or 0.35 })
                 mb.MouseButton1Click:Connect(function()
                     PlayClickSFX()
                     badgeData.SetMode(mDef.Value)
                     Window:Notify("Keybind", (badgeData.Identifier or "Keybind") .. " mode: " .. mDef.Label, 1.8)
-                    if menu and menu.Parent then menu:Destroy() end
-                    Window._KBModeMenu = nil
+                    closeMenu()
                 end)
             end
-            local clr = Instance.new("TextButton")
-            clr.Size = UDim2.new(1, 0, 0, 21)
-            clr.BackgroundColor3 = Color3.fromRGB(220, 62, 82)
-            clr.BackgroundTransparency = 0.35
-            clr.BorderSizePixel = 0
-            clr.FontFace = FontBold
-            clr.Text = "Clear"
-            clr.TextColor3 = Color3.new(1, 1, 1)
-            clr.TextSize = 10
-            clr.LayoutOrder = 4
-            clr.ZIndex = 10061
-            clr.Parent = menu
-            local cc = Instance.new("UICorner"); cc.CornerRadius = UDim.new(0, 5); cc.Parent = clr
-            clr.MouseButton1Click:Connect(function()
-                PlayClickSFX()
-                badgeData.ClearKey(true)
-                if menu and menu.Parent then menu:Destroy() end
-                Window._KBModeMenu = nil
-            end)
 
-            local closeConn
+            local tIn = TweenInfo.new(0.20, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+            TweenService:Create(menu, tIn, {
+                Position = UDim2.new(0, anchorX, 0, anchorY),
+                BackgroundTransparency = 0.04
+            }):Play()
+            TweenService:Create(ms, tIn, { Transparency = 0.28 }):Play()
+            TweenService:Create(mScale, tIn, { Scale = 1 }):Play()
+            for _, bf in ipairs(btnsToFade) do
+                TweenService:Create(bf.Btn, tIn, { BackgroundTransparency = bf.BgAlpha, TextTransparency = 0 }):Play()
+            end
+
             closeConn = UserInputService.InputBegan:Connect(function(inp)
                 if not menu or not menu.Parent then
                     if closeConn then closeConn:Disconnect() end
@@ -6556,14 +6581,10 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                     local mx, my = m.X, m.Y - ins.Y
                     local p, s = menu.AbsolutePosition, menu.AbsoluteSize
                     if not (mx >= p.X and mx <= p.X + s.X and my >= p.Y and my <= p.Y + s.Y) then
-                        menu:Destroy()
-                        Window._KBModeMenu = nil
-                        if closeConn then closeConn:Disconnect() end
+                        closeMenu()
                     end
                 elseif inp.KeyCode == Enum.KeyCode.Escape then
-                    menu:Destroy()
-                    Window._KBModeMenu = nil
-                    if closeConn then closeConn:Disconnect() end
+                    closeMenu()
                 end
             end)
             TrackConn(closeConn)
@@ -9120,26 +9141,26 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             local isConnectedSlider = (toggleData.ConnectedSlider ~= nil or CardFrame.Size.Y.Offset > 50)
             local rightPadding = 65
             if toggleData.Keybind then
-                local kbPos = isConnectedSlider and UDim2.new(1, -96, 0, 11) or UDim2.new(1, -96, 0.5, -11)
+                local kbPos = isConnectedSlider and UDim2.new(1, -86, 0, 11) or UDim2.new(1, -86, 0.5, -11)
                 if toggleData.Keybind.Badge then
                     toggleData.Keybind.Badge.Position = kbPos
                 end
-                rightPadding = rightPadding + 39
+                rightPadding = rightPadding + 30
             end
             if toggleData.PreviewButton then
                 local eyePos = (toggleData.Keybind)
-                    and (isConnectedSlider and UDim2.new(1, -124, 0, 11) or UDim2.new(1, -124, 0.5, -11))
+                    and (isConnectedSlider and UDim2.new(1, -114, 0, 11) or UDim2.new(1, -114, 0.5, -11))
                     or (isConnectedSlider and UDim2.new(1, -82, 0, 11) or UDim2.new(1, -82, 0.5, -11))
                 toggleData.PreviewButton.Position = eyePos
                 rightPadding = rightPadding + 28
             end
             if toggleData.InfoButton then
-                local xOff = 56
-                if toggleData.Keybind then xOff = xOff + 39 end
+                local xOff = 62
+                if toggleData.Keybind then xOff = xOff + 32 end
                 if toggleData.PreviewButton then xOff = xOff + 28 end
                 local infoPos = isConnectedSlider and UDim2.new(1, -(xOff + 14), 0, 4) or UDim2.new(1, -(xOff + 14), 0, 4)
                 toggleData.InfoButton.Position = infoPos
-                rightPadding = rightPadding + 20
+                rightPadding = rightPadding + 22
             end
             TitleText.Size = UDim2.new(1, -rightPadding, 1, 0)
         end
@@ -9157,7 +9178,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 end
                 local defaultKey = kbProp
                 local keyPos = (self.ConnectedSlider or CardFrame.Size.Y.Offset > 50) and UDim2.new(1, -96, 0, 11) or UDim2.new(1, -96, 0.5, -11)
-                self.Keybind = Window:CreateKeybindBadge(CardFrame, keyPos, UDim2.new(0, 36, 0, 22), defaultKey, function()
+                self.Keybind = Window:CreateKeybindBadge(CardFrame, keyPos, UDim2.new(0, 24, 0, 22), defaultKey, function()
                     self.SetState(not isToggled, true)
                     if cb then pcall(cb, isToggled) end
                 end, toggleName)
@@ -9810,7 +9831,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         if hasKeybind then
             local defaultKey = keybindProp
             local keyPos = (toggleData.ConnectedSlider or CardFrame.Size.Y.Offset > 50) and UDim2.new(1, -96, 0, 11) or UDim2.new(1, -96, 0.5, -11)
-            toggleData.Keybind = Window:CreateKeybindBadge(CardFrame, keyPos, UDim2.new(0, 36, 0, 22), defaultKey, function()
+            toggleData.Keybind = Window:CreateKeybindBadge(CardFrame, keyPos, UDim2.new(0, 24, 0, 22), defaultKey, function()
                 toggleData.SetState(not isToggled, true)
             end, toggleName)
         end
@@ -19750,15 +19771,16 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                     editBtn.Size = UDim2.new(0, 56, 0, 26)
                     editBtn.AnchorPoint = Vector2.new(1, 0.5)
                     editBtn.Position = UDim2.new(1, -38, 0.5, 0)
-                    editBtn.BackgroundColor3 = accent
+                    editBtn.BackgroundColor3 = dark
+                    editBtn.BackgroundTransparency = 0.05
                     editBtn.BorderSizePixel = 0
                     editBtn.FontFace = FontTabBtn
                     editBtn.Text = "Edit"
-                    editBtn.TextColor3 = GetOnAccent(accent)
+                    editBtn.TextColor3 = brightAcc
                     editBtn.TextSize = 11
                     editBtn.ZIndex = 9
                     editBtn.Parent = row
-                    local ec = Instance.new("UICorner"); ec.CornerRadius = UDim.new(0, 6); ec.Parent = editBtn
+                    StyleStandaloneButton(editBtn, theme)
                     local eName = entry.Name
                     editBtn.MouseButton1Click:Connect(function()
                         PlayClickSFX()
@@ -19769,20 +19791,21 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                     delBtn.Size = UDim2.new(0, 26, 0, 26)
                     delBtn.AnchorPoint = Vector2.new(1, 0.5)
                     delBtn.Position = UDim2.new(1, -8, 0.5, 0)
-                    delBtn.BackgroundColor3 = Color3.fromRGB(228, 68, 88)
-                    delBtn.BackgroundTransparency = 0.25
+                    delBtn.BackgroundColor3 = dark
+                    delBtn.BackgroundTransparency = 0.05
                     delBtn.BorderSizePixel = 0
                     delBtn.Text = ""
                     delBtn.ZIndex = 9
                     delBtn.Parent = row
-                    local dc = Instance.new("UICorner"); dc.CornerRadius = UDim.new(0, 6); dc.Parent = delBtn
+                    local dc = Instance.new("UICorner"); dc.CornerRadius = UDim.new(0, 7); dc.Parent = delBtn
+                    local ds = Instance.new("UIStroke"); ds.Thickness = 1; ds.Color = Color3.fromRGB(228, 68, 88); ds.Transparency = 0.35; ds.ApplyStrokeMode = Enum.ApplyStrokeMode.Border; ds.Parent = delBtn
                     local delIcon = Instance.new("ImageLabel")
                     delIcon.Size = UDim2.new(0, 14, 0, 14)
                     delIcon.AnchorPoint = Vector2.new(0.5, 0.5)
                     delIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
                     delIcon.BackgroundTransparency = 1
                     delIcon.Image = Library:GetIcon("trash-2") or "rbxassetid://10747362393"
-                    delIcon.ImageColor3 = Color3.new(1, 1, 1)
+                    delIcon.ImageColor3 = Color3.fromRGB(240, 88, 104)
                     delIcon.ScaleType = Enum.ScaleType.Fit
                     delIcon.ZIndex = 10
                     delIcon.Parent = delBtn
