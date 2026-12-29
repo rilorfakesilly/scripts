@@ -9932,6 +9932,7 @@ local function _buildScriptUI()
     Tabs.Autofarm:AddToggle("AutofarmEnabled", {
         Title = "Autofarm",
         Default = false,
+        DefaultBind = Enum.KeyCode.Unknown,
         Slider = {
             Title = "Tween speed",
             Min = 5,
@@ -9940,6 +9941,7 @@ local function _buildScriptUI()
             Increment = 0.5,
             Rounding = 1,
             Suffix = " studs/s",
+            AllowCustomValue = true,
             Callback = function(val)
                 state.autofarmTweenSpeed = val
             end
@@ -10009,6 +10011,7 @@ local function _buildScriptUI()
     Tabs.Autofarm:AddToggle("AvoidMurderer", {
         Title = "Avoid murderer",
         Default = false,
+        DefaultBind = Enum.KeyCode.Unknown,
         Slider = {
             Title = "Avoid distance",
             Min = 10,
@@ -10024,6 +10027,7 @@ local function _buildScriptUI()
     Tabs.Autofarm:AddToggle("AutoOpenCratesEnabled", {
         Title = "Auto open crates",
         Default = false,
+        DefaultBind = Enum.KeyCode.Unknown,
         Callback = function(v)
             state.autoOpenCratesEnabled = v
             log("Auto open crates: " .. (v and "Enabled" or "Disabled"))
@@ -10044,6 +10048,7 @@ local function _buildScriptUI()
     Tabs.Autofarm:AddToggle("AutoServerHopEnabled", {
         Title = "Auto server hop",
         Default = false,
+        DefaultBind = Enum.KeyCode.Unknown,
         Slider = {
             Title = "Hop timer",
             Min = 1,
@@ -10066,6 +10071,7 @@ local function _buildScriptUI()
     Tabs.Autofarm:AddToggle("AutoServerHopWaitForRound", {
         Title = "Wait for round end",
         Default = true,
+        DefaultBind = Enum.KeyCode.Unknown,
         Callback = function(v)
             state.autoServerHopWaitForRound = v
         end
@@ -12072,6 +12078,7 @@ local function _buildScriptUI()
             Max = 250,
             Default = 16,
             Suffix = " studs/s",
+            AllowCustomValue = true,
             Callback = function(v)
                 state.speedValue = v
                 if state.speedEnabled and state.speedMode == "WalkSpeed" then
@@ -12117,12 +12124,14 @@ local function _buildScriptUI()
     Tabs.Player:AddToggle("BhopEnabled", {
         Title = "Bunnyhop",
         Default = false,
+        DefaultBind = Enum.KeyCode.Unknown,
         Slider = {
             Title = "Bhop speed",
             Min = 16,
             Max = 250,
             Default = 30,
             Suffix = " studs/s",
+            AllowCustomValue = true,
             Callback = function(v)
                 state.bhopSpeed = v
             end
@@ -12243,6 +12252,7 @@ local function _buildScriptUI()
             Max = 2000,
             Default = 50,
             Suffix = " studs/s",
+            AllowCustomValue = true,
             Callback = function(v)
                 state.flightSpeed = v
             end
@@ -12260,12 +12270,14 @@ local function _buildScriptUI()
     Tabs.Player:AddToggle("JumpPowerEnabled", {
         Title = "Jump power",
         Default = false,
+        DefaultBind = Enum.KeyCode.Unknown,
         Slider = {
             Title = "Jump power",
             Min = 50,
             Max = 400,
             Default = 50,
             Suffix = " power",
+            AllowCustomValue = true,
             Callback = function(v)
                 state.jumpPowerValue = v
                 if state.jumpPowerEnabled then
@@ -12296,6 +12308,7 @@ local function _buildScriptUI()
             Type = "Toggle",
             Title = "Auto take dropped gun",
             Default = false,
+            DefaultBind = Enum.KeyCode.Unknown,
             Callback = function(v)
                 state.autoTakeGun = v
                 log("Auto take gun: " .. (v and "Enabled" or "Disabled"))
@@ -12317,6 +12330,7 @@ local function _buildScriptUI()
             Type = "Toggle",
             Title = "Anti fling",
             Default = false,
+            DefaultBind = Enum.KeyCode.Unknown,
             Callback = function(v)
                 state.antiFlingEnabled = v
                 updateAntiFling()
@@ -12333,7 +12347,7 @@ local function _buildScriptUI()
             Title = "Camlock",
             Info = "Locks your camera onto the nearest player in view. Press the keybind to toggle on/off.",
             Default = false,
-            DefaultBind = Enum.KeyCode.Q,
+            DefaultBind = Enum.KeyCode.Unknown,
             Slider = {
                 Title = "Camlock smoothness",
                 Min = 0,
@@ -12373,6 +12387,7 @@ local function _buildScriptUI()
             Description = "Automatically snaps camera to weapon holder (murderer/sheriff)",
             Info = "Snaps your camera toward the murderer or sheriff whenever they are visible on screen.",
             Default = false,
+            DefaultBind = Enum.KeyCode.Unknown,
             Callback = function(v)
                 state.aimbotEnabled = v
                 if Options and Options.CameraAimbotSnapEnabled and Options.CameraAimbotSnapEnabled.Value ~= v then
@@ -12547,6 +12562,7 @@ local function _buildScriptUI()
     Tabs.Player:AddToggle("SpectateTarget", {
         Title = "Spectate target",
         Default = false,
+        DefaultBind = Enum.KeyCode.Unknown,
         Callback = function(v)
             state.spectateTarget = v
             if spectateConn then
@@ -12741,12 +12757,14 @@ local function _buildScriptUI()
             Id = "KillAuraEnabled",
             Title = "Kill aura",
             Default = false,
+            DefaultBind = Enum.KeyCode.Unknown,
             Slider = {
                 Title = "Kill aura range",
                 Min = 5,
                 Max = 30,
                 Default = 15,
                 Suffix = " studs",
+                AllowCustomValue = true,
                 Callback = function(v)
                     state.killAuraRange = v
                 end
@@ -12763,6 +12781,7 @@ local function _buildScriptUI()
             Title = "Kill aura zone visible",
             Info = "Shows the exact red range disc around your character so you can see who is in range.",
             Default = true,
+            DefaultBind = Enum.KeyCode.Unknown,
             Callback = function(v)
                 state.killAuraVisible = v
             end
@@ -12793,6 +12812,7 @@ local function _buildScriptUI()
         Title = "Kill aura circle",
         Info = "can be used as visual decor or to mark the zone",
         Default = false,
+        DefaultBind = Enum.KeyCode.Unknown,
         Callback = function(v)
             state.killAuraParticleEnabled = v
             if v then
@@ -13110,6 +13130,7 @@ local function _buildScriptUI()
             Info = "Redirects sheriff gun shots toward the murderer automatically when you fire.",
             Description = "Always hits murderer with gun (no FOV needed)",
             Default = false,
+            DefaultBind = Enum.KeyCode.Unknown,
             Callback = function(v)
                 state.autoAimEnabled = v
                 log("Auto aim: " .. (v and "on" or "off"))
@@ -13121,6 +13142,7 @@ local function _buildScriptUI()
             Title = "Wallbang",
             Description = "Shoots through walls with infinite map range",
             Default = false,
+            DefaultBind = Enum.KeyCode.Unknown,
             Callback = function(v)
                 state.autoAimWallbang = v
                 silentAimConfig.wallbang = v
@@ -13133,6 +13155,7 @@ local function _buildScriptUI()
             Title = "Raycast tracer",
             Description = "Stretches a red 0.5 transparency part from start to aim point",
             Default = false,
+            DefaultBind = Enum.KeyCode.Unknown,
             Callback = function(v)
                 state.autoAimRaycast = v
                 if state.updateAutoAimRaycast then
@@ -13207,6 +13230,7 @@ local function _buildScriptUI()
             Title = "Silent aim",
             Info = "Aims your gun or knife toward the target without visibly snapping your camera.",
             Default = false,
+            DefaultBind = Enum.KeyCode.Unknown,
             Callback = function(v)
                 silentAimConfig.enabled = v
                 if not v then removeFOVCircle() end
@@ -13328,6 +13352,7 @@ local function _buildScriptUI()
     Tabs.Player:AddToggle("SilentAimFOVVisible", {
         Title = "Fov circle",
         Default = true,
+        DefaultBind = Enum.KeyCode.Unknown,
         Slider = {
             Title = "Fov radius",
             Min = 20,
@@ -13412,6 +13437,7 @@ local function _buildScriptUI()
     Tabs.Player:AddToggle("SilentAimShadow", {
         Title = "Fov drop shadow",
         Default = false,
+        DefaultBind = Enum.KeyCode.Unknown,
         Slider = {
             Title = "Fov shadow transparency",
             Min = 0,
@@ -15639,6 +15665,7 @@ end))
         Title = "Trade & inventory values",
         Info = "partly broken",
         Default = true,
+        DefaultBind = Enum.KeyCode.Unknown,
         Callback = function(v)
             state.valueCalculatorEnabled = v
         end
@@ -15648,13 +15675,13 @@ end))
 
     -- group visual tracking checkboxes (parent/child: sub-options hide while Enable ESP is off)
     Tabs.Visuals:AddToggleGroup({
-        { Name = "Enable ESP", Default = false, Callback = function(v) state.espEnabled = v end },
-        { Name = "Esp chams", Default = true, ParentToggle = "Enable ESP", Callback = function(v) state.chamsEnabled = v end },
-        { Name = "Esp box", Default = false, ParentToggle = "Enable ESP", Callback = function(v) state.boxEspEnabled = v end },
-        { Name = "Esp skeleton", Default = false, ParentToggle = "Enable ESP", Callback = function(v) state.skeletonEspEnabled = v end },
-        { Name = "Esp name", Default = true, ParentToggle = "Enable ESP", Callback = function(v) state.nameEspEnabled = v end },
-        { Name = "Esp role", Default = true, ParentToggle = "Enable ESP", Callback = function(v) state.roleEspEnabled = v end },
-        { Name = "Gun ESP", Default = true, ParentToggle = "Enable ESP", Callback = function(v) state.gunEspEnabled = v end }
+        { Name = "Enable ESP", Default = false, DefaultBind = Enum.KeyCode.Unknown, Callback = function(v) state.espEnabled = v end },
+        { Name = "Esp chams", Default = true, DefaultBind = Enum.KeyCode.Unknown, ParentToggle = "Enable ESP", Callback = function(v) state.chamsEnabled = v end },
+        { Name = "Esp box", Default = false, DefaultBind = Enum.KeyCode.Unknown, ParentToggle = "Enable ESP", Callback = function(v) state.boxEspEnabled = v end },
+        { Name = "Esp skeleton", Default = false, DefaultBind = Enum.KeyCode.Unknown, ParentToggle = "Enable ESP", Callback = function(v) state.skeletonEspEnabled = v end },
+        { Name = "Esp name", Default = true, DefaultBind = Enum.KeyCode.Unknown, ParentToggle = "Enable ESP", Callback = function(v) state.nameEspEnabled = v end },
+        { Name = "Esp role", Default = true, DefaultBind = Enum.KeyCode.Unknown, ParentToggle = "Enable ESP", Callback = function(v) state.roleEspEnabled = v end },
+        { Name = "Gun ESP", Default = true, DefaultBind = Enum.KeyCode.Unknown, ParentToggle = "Enable ESP", Callback = function(v) state.gunEspEnabled = v end }
     })
 
     local skelColorDrop = Tabs.Visuals:AddDropdown("SkeletonColorMode", {
@@ -15676,6 +15703,7 @@ end))
     attachToEsp(Tabs.Visuals:AddToggle("SkeletonUseRoleColor", {
         Title = "Skeleton use role color",
         Default = true,
+        DefaultBind = Enum.KeyCode.Unknown,
         Callback = function(v)
             state.skeletonUseRoleColor = v
         end
@@ -16080,6 +16108,7 @@ end))
     Tabs.Visuals:AddToggle("CrosshairEnabled", {
         Title = "Custom crosshair",
         Default = false,
+        DefaultBind = Enum.KeyCode.Unknown,
         Callback = function(v)
             crosshairConfig.enabled = v
             if v then
@@ -16266,6 +16295,7 @@ end))
     Tabs.Visuals:AddToggle("TrailEnabled", {
         Title = "Character trail",
         Default = false,
+        DefaultBind = Enum.KeyCode.Unknown,
         Callback = function(v)
             trailConfig.enabled = v
             if v then applyTrail() else removeAllTrails() end
@@ -16488,6 +16518,7 @@ end))
             Id = "ChinaHatAlwaysOnTop",
             Title = "Hat always on top",
             Default = false,
+            DefaultBind = Enum.KeyCode.Unknown,
             Callback = function(v)
                 chinaHatConfig.alwaysOnTop = v
                 updateHatProps()
@@ -16563,6 +16594,7 @@ end))
     Tabs.Visuals:AddToggle("WingsEnabled", {
         Title = "Neon wings cosmetic",
         Default = false,
+        DefaultBind = Enum.KeyCode.Unknown,
         Callback = function(v)
             wingsConfig.enabled = v
             if v then startWings() else stopWings() end
@@ -16702,6 +16734,7 @@ end))
     Tabs.Visuals:AddToggle("JumpRingEnabled", {
         Title = "Jump ring",
         Default = false,
+        DefaultBind = Enum.KeyCode.Unknown,
         Callback = function(v)
             jumpRingConfig.enabled = v
         end
@@ -16780,6 +16813,7 @@ end))
     Tabs.Visuals:AddToggle("SpinbotEnabled", {
         Title = "Spinbot",
         Default = false,
+        DefaultBind = Enum.KeyCode.Unknown,
         Slider = {
             Title = "Spinbot rotation speed",
             Min = 5,
@@ -17000,6 +17034,7 @@ end))
     Tabs.Visuals:AddToggle("GunTracerEnabled", {
         Title    = "Gun ray",
         Default  = false,
+        DefaultBind = Enum.KeyCode.Unknown,
         Callback = function(v)
             tracerConfig.enabled = v
             if v then pcall(connectGunFiredRemote) end
@@ -17353,6 +17388,7 @@ Tabs.World:AddSection("Skybox")
     Tabs.World:AddToggle("WorldCustomTime", {
         Title = "Custom time",
         Default = false,
+        DefaultBind = Enum.KeyCode.Unknown,
         Callback = function(v)
             worldState.timeEnabled = v
             if not v then
@@ -17375,6 +17411,7 @@ Tabs.World:AddSection("Skybox")
     Tabs.World:AddToggle("WorldCustomBrightness", {
         Title = "Custom brightness",
         Default = false,
+        DefaultBind = Enum.KeyCode.Unknown,
         Callback = function(v)
             worldState.brightnessEnabled = v
             if not v then
@@ -17397,6 +17434,7 @@ Tabs.World:AddSection("Skybox")
     Tabs.World:AddToggle("WorldCustomFog", {
         Title = "Custom fog",
         Default = false,
+        DefaultBind = Enum.KeyCode.Unknown,
         Callback = function(v)
             worldState.customFog = v
             if not v then
@@ -17430,6 +17468,7 @@ Tabs.World:AddSection("Skybox")
     Tabs.World:AddToggle("WorldColorCorrection", {
         Title = "Color correction",
         Default = false,
+        DefaultBind = Enum.KeyCode.Unknown,
         Callback = function(v)
             worldState.colorCorrectionEnabled = v
             updateWorldVisuals()
@@ -17487,6 +17526,7 @@ Tabs.World:AddSection("Skybox")
     Tabs.World:AddToggle("WorldBloom", {
         Title = "Bloom effect",
         Default = false,
+        DefaultBind = Enum.KeyCode.Unknown,
         Callback = function(v)
             worldState.bloomEnabled = v
             updateWorldVisuals()
@@ -17521,6 +17561,7 @@ Tabs.World:AddSection("Skybox")
     Tabs.World:AddToggle("WorldSunRays", {
         Title = "Sun rays",
         Default = false,
+        DefaultBind = Enum.KeyCode.Unknown,
         Callback = function(v)
             worldState.sunRaysEnabled = v
             updateWorldVisuals()
@@ -17543,6 +17584,7 @@ Tabs.World:AddSection("Skybox")
     Tabs.World:AddToggle("WorldFullbright", {
         Title = "Fullbright",
         Default = false,
+        DefaultBind = Enum.KeyCode.Unknown,
         Callback = function(v)
             worldState.fullbrightEnabled = v
             updateWorldVisuals()
@@ -17552,6 +17594,7 @@ Tabs.World:AddSection("Skybox")
     Tabs.World:AddToggle("WorldGlobalShadows", {
         Title = "Global shadows",
         Default = true,
+        DefaultBind = Enum.KeyCode.Unknown,
         Callback = function(v)
             worldState.shadowsEnabled = v
             updateWorldVisuals()
@@ -17564,6 +17607,7 @@ Tabs.World:AddSection("Skybox")
     Tabs.Camera:AddToggle("CameraEnableStretch", {
         Title = "Enable stretch",
         Default = false,
+        DefaultBind = Enum.KeyCode.Unknown,
         Callback = function(v)
             stretchSettings.enabled = v
         end
@@ -17594,6 +17638,7 @@ Tabs.World:AddSection("Skybox")
     Tabs.Camera:AddToggle("CameraCustomFOV", {
         Title = "Custom field of view",
         Default = false,
+        DefaultBind = Enum.KeyCode.Unknown,
         Callback = function(v)
             stretchSettings.fovModifierEnabled = v
             if not v then
@@ -17610,6 +17655,7 @@ Tabs.World:AddSection("Skybox")
         Max = 120,
         Default = 70,
         Suffix = "°",
+        AllowCustomValue = true,
         Callback = function(val)
             stretchSettings.customFov = val
             if stretchSettings.fovModifierEnabled then
@@ -17623,6 +17669,7 @@ Tabs.World:AddSection("Skybox")
     Tabs.Camera:AddToggle("CameraBlur", {
         Title = "Camera blur",
         Default = false,
+        DefaultBind = Enum.KeyCode.Unknown,
         Callback = function(v)
             cameraVisualSettings.blurEnabled = v
             updateCameraVisuals()
@@ -17644,6 +17691,7 @@ Tabs.World:AddSection("Skybox")
     Tabs.Camera:AddToggle("CameraDepthOfField", {
         Title = "Depth of field",
         Default = false,
+        DefaultBind = Enum.KeyCode.Unknown,
         Callback = function(v)
             cameraVisualSettings.dofEnabled = v
             updateCameraVisuals()
@@ -17707,6 +17755,7 @@ Tabs.World:AddSection("Skybox")
     Tabs.Camera:AddToggle("CameraCustomZoom", {
         Title = "Custom zoom distance",
         Default = false,
+        DefaultBind = Enum.KeyCode.Unknown,
         Callback = function(v)
             cameraVisualSettings.customZoomEnabled = v
             updateCameraVisuals()
@@ -17720,6 +17769,7 @@ Tabs.World:AddSection("Skybox")
         Default = 128,
         Suffix = " studs",
         Rounding = 0,
+        AllowCustomValue = true,
         Callback = function(val)
             cameraVisualSettings.maxZoomDistance = val
             updateCameraVisuals()
@@ -17743,6 +17793,7 @@ Tabs.World:AddSection("Skybox")
     Tabs.Camera:AddToggle("CameraOffsetEnabled", {
         Title = "Camera offset",
         Default = false,
+        DefaultBind = Enum.KeyCode.Unknown,
         Callback = function(v)
             cameraVisualSettings.cameraOffsetEnabled = v
             updateCameraVisuals()
