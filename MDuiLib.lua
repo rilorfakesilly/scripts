@@ -6570,6 +6570,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             if triggerCallback and onToggle then
                 pcall(onToggle, isToggled)
             end
+            if toggleData and toggleData.SyncChildren then
+                toggleData:SyncChildren()
+            end
         end
 
         TrackConn(ClickBtn.MouseButton1Click:Connect(function()
@@ -8671,6 +8674,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             if triggerCallback and onToggle then
                 pcall(onToggle, isToggled)
             end
+            if toggleData and toggleData.SyncChildren then
+                toggleData:SyncChildren()
+            end
         end
 
         TrackConn(ClickBtn.MouseButton1Click:Connect(function()
@@ -8941,12 +8947,12 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 rightPadding = rightPadding + 28
             end
             if toggleData.InfoButton then
-                local xOff = 60
+                local xOff = 56
                 if toggleData.Keybind then xOff = xOff + 39 end
                 if toggleData.PreviewButton then xOff = xOff + 28 end
-                local infoPos = isConnectedSlider and UDim2.new(1, -(xOff + 16), 0, 7) or UDim2.new(1, -(xOff + 16), 0.5, -10)
+                local infoPos = isConnectedSlider and UDim2.new(1, -(xOff + 14), 0, 4) or UDim2.new(1, -(xOff + 14), 0, 4)
                 toggleData.InfoButton.Position = infoPos
-                rightPadding = rightPadding + 22
+                rightPadding = rightPadding + 20
             end
             TitleText.Size = UDim2.new(1, -rightPadding, 1, 0)
         end
@@ -9203,14 +9209,14 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
             local infoBtn = Instance.new("TextButton")
             infoBtn.Name = "InfoBtn"
-            infoBtn.Size = UDim2.new(0, 16, 0, 16)
+            infoBtn.Size = UDim2.new(0, 14, 0, 14)
             infoBtn.BackgroundColor3 = GetThemedDarkColor(theme)
             infoBtn.BackgroundTransparency = 0.08
             infoBtn.BorderSizePixel = 0
             infoBtn.FontFace = FontFingerPaintBold
             infoBtn.Text = "i"
             infoBtn.TextColor3 = bright
-            infoBtn.TextSize = 10
+            infoBtn.TextSize = 9
             infoBtn.AutoButtonColor = false
             infoBtn.ZIndex = 16
             infoBtn.Parent = CardFrame
@@ -9441,6 +9447,58 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
             return self
         end
+        toggleData._Children = {}
+        toggleData.SetVisible = toggleData.SetVisible or function(self, vis)
+            if CardFrame and CardFrame.Parent then
+                CardFrame.Visible = (vis == true)
+            end
+            return self
+        end
+        toggleData.SyncChildren = function(self)
+            local show = (isToggled == true)
+            if self.CardFrame and not self.CardFrame.Visible then
+                show = false
+            end
+            for _, child in ipairs(self._Children) do
+                if typeof(child) == "Instance" then
+                    if child.Parent then child.Visible = show end
+                elseif type(child) == "table" then
+                    if child.SetVisible then
+                        pcall(child.SetVisible, child, show)
+                    elseif child.CardFrame and child.CardFrame.Parent then
+                        child.CardFrame.Visible = show
+                    elseif child.Frame and child.Frame.Parent then
+                        child.Frame.Visible = show
+                    elseif child.Container and child.Container.Parent then
+                        child.Container.Visible = show
+                    end
+                    if child.SyncChildren then
+                        pcall(child.SyncChildren, child)
+                    end
+                end
+            end
+            return self
+        end
+        toggleData.AddChild = function(self, childObj)
+            if childObj then
+                table.insert(self._Children, childObj)
+                -- Visually indent child card slightly if it is a GuiObject/Frame
+                local f = (typeof(childObj) == "Instance" and childObj) or childObj.CardFrame or childObj.Frame
+                if f and f:IsA("GuiObject") then
+                    f:SetAttribute("MDChildOf", toggleName)
+                end
+                self:SyncChildren()
+            end
+            return self
+        end
+        toggleData.SetChildOf = function(self, parentToggleOrKey)
+            local parentObj = (type(parentToggleOrKey) == "table") and parentToggleOrKey or (Window.RegisteredToggles and Window.RegisteredToggles[parentToggleOrKey])
+            if parentObj and parentObj.AddChild then
+                parentObj:AddChild(self)
+            end
+            return self
+        end
+
         toggleData.WithSaveKey = function(self, key)
             if key and key ~= "" then
                 Window.RegisteredToggles[key] = self
@@ -9478,6 +9536,12 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             local ttProp = keybindConfig.Tooltip or keybindConfig.tooltip
             if ttProp and ttProp ~= "" then
                 toggleData:WithTooltip(ttProp)
+            end
+            local parentRef = keybindConfig.ParentToggle or keybindConfig.DependsOn
+            if parentRef then
+                task.defer(function()
+                    toggleData:SetChildOf(parentRef)
+                end)
             end
         end
 
@@ -11779,6 +11843,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     local function GetCollapsedBoxSize(mult)
         local b = math.floor(COLLAPSED_BOX_BASE * mult + 0.5)
         local ic = math.floor(COLLAPSED_ICON_BASE * mult + 0.5)
+        if (b - ic) % 2 ~= 0 then ic = ic - 1 end
         return UDim2.new(0, b, 0, b), UDim2.new(0, ic, 0, ic)
     end
     UpdateCollapsedIconSize = function(tab, isHovered, animated)
@@ -12019,6 +12084,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             TabIcon.BackgroundTransparency = 1
             TabIcon.Image = tabIcon
             TabIcon.ImageColor3 = GetMutedAccent(Window.CurrentTheme)
+            TabIcon.ScaleType = Enum.ScaleType.Fit
             TabIcon.Visible = true
             TabIcon.ZIndex = 6
             TabIcon.Parent = TabIconBox
@@ -16145,16 +16211,6 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             Callback = function(val, pct) Window:SetTopBottomTransparency(val / 100) end
         })
         Window.RegisteredSliders["TopBottomTransparency"] = topBottomTransSlider
-
-        local blurIntensitySlider = SettingsTab:AddSlider({
-            Title = "Blur intensity",
-            Min = 0,
-            Max = 100,
-            Default = math.floor((Window.BlurIntensity or 0.5) * 100),
-            Suffix = "%",
-            Callback = function(val, pct) Window:SetBlurIntensity(val / 100) end
-        })
-        Window.RegisteredSliders["BlurIntensity"] = blurIntensitySlider
 
         local shadowIntensitySlider = SettingsTab:AddSlider({
             Title = "Shadow intensity",
