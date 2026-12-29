@@ -1890,7 +1890,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         InputBox.Size = isNarrow and UDim2.new(0.52, -8, 0, 26) or ((size and size.Y.Offset <= 44) and UDim2.new(0, boxWidth, 0, 26) or UDim2.new(0, boxWidth, 0, 28))
         InputBox.Position = UDim2.new(1, -10, 0.5, 0)
         InputBox.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme)
-        InputBox.BackgroundTransparency = 0.2
+        InputBox.BackgroundTransparency = 1
         InputBox.BorderSizePixel = 0
         InputBox.FontFace = FontFingerPaintRegular
         InputBox.PlaceholderText = placeholder or "Type here..."
@@ -1899,10 +1899,61 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         InputBox.TextColor3 = Window.CurrentTheme.Text
         InputBox.TextSize = 12
         InputBox.TextWrapped = true
-        InputBox.ClipsDescendants = true
+        InputBox.TextXAlignment = Enum.TextXAlignment.Left
+        InputBox.ClipsDescendants = false
         InputBox.ClearTextOnFocus = false
         InputBox.ZIndex = 12
         InputBox.Parent = BoxFrame
+
+        -- Underline + Soft Fade visuals
+        local BaseLine = Instance.new("Frame")
+        BaseLine.Name = "BaseUnderline"
+        BaseLine.Size = UDim2.new(1, 0, 0, 1)
+        BaseLine.AnchorPoint = Vector2.new(0.5, 1)
+        BaseLine.Position = UDim2.new(0.5, 0, 1, 0)
+        BaseLine.BackgroundColor3 = Window.CurrentTheme.Divider or Color3.fromRGB(65, 70, 88)
+        BaseLine.BackgroundTransparency = 0
+        BaseLine.BorderSizePixel = 0
+        BaseLine.ZIndex = 13
+        BaseLine.Parent = InputBox
+        local baseGrad = Instance.new("UIGradient")
+        baseGrad.Rotation = 0
+        baseGrad.Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0.0, 0.85),
+            NumberSequenceKeypoint.new(0.15, 0.25),
+            NumberSequenceKeypoint.new(0.85, 0.25),
+            NumberSequenceKeypoint.new(1.0, 0.85),
+        })
+        baseGrad.Parent = BaseLine
+
+        local ActiveLine = Instance.new("Frame")
+        ActiveLine.Name = "ActiveUnderline"
+        ActiveLine.Size = UDim2.new(0, 0, 0, 1.5)
+        ActiveLine.AnchorPoint = Vector2.new(0.5, 1)
+        ActiveLine.Position = UDim2.new(0.5, 0, 1, 0)
+        ActiveLine.BackgroundColor3 = Window.CurrentTheme.ButtonBG or Color3.fromRGB(110, 150, 255)
+        ActiveLine.BackgroundTransparency = 0
+        ActiveLine.BorderSizePixel = 0
+        ActiveLine.ZIndex = 14
+        ActiveLine.Parent = InputBox
+
+        local FocusBloom = Instance.new("Frame")
+        FocusBloom.Name = "FocusBloom"
+        FocusBloom.Size = UDim2.new(1, 0, 0, 14)
+        FocusBloom.AnchorPoint = Vector2.new(0.5, 1)
+        FocusBloom.Position = UDim2.new(0.5, 0, 1, -1)
+        FocusBloom.BackgroundColor3 = Window.CurrentTheme.ButtonBG or Color3.fromRGB(110, 150, 255)
+        FocusBloom.BackgroundTransparency = 1
+        FocusBloom.BorderSizePixel = 0
+        FocusBloom.ZIndex = 11
+        FocusBloom.Parent = InputBox
+        local bloomGrad = Instance.new("UIGradient")
+        bloomGrad.Rotation = 270
+        bloomGrad.Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0.0, 0.78),
+            NumberSequenceKeypoint.new(1.0, 1.0),
+        })
+        bloomGrad.Parent = FocusBloom
 
         local function UpdateTextboxResponsiveLayout()
             local totalW = BoxFrame.AbsoluteSize.X
@@ -1934,18 +1985,23 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         InputCorner.Parent = InputBox
 
         local InputStroke = Instance.new("UIStroke")
-        InputStroke.Thickness = 1
+        InputStroke.Thickness = 0
         InputStroke.Color = Window.CurrentTheme.Divider or Color3.fromRGB(60, 65, 80)
-        InputStroke.Transparency = 0.5
+        InputStroke.Transparency = 1
         InputStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
         InputStroke.Parent = InputBox
 
+        local tLine = TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
         TrackConn(InputBox.Focused:Connect(function()
-            TweenService:Create(InputStroke, TweenInfo.new(0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-                Color = Window.CurrentTheme.ButtonBG,
-                Transparency = 0,
-                Thickness = 1.5
-            }):Play()
+            local acc = (Window.CurrentTheme and Window.CurrentTheme.ButtonBG) or Color3.fromRGB(110, 150, 255)
+            ActiveLine.BackgroundColor3 = acc
+            FocusBloom.BackgroundColor3 = acc
+            TweenService:Create(ActiveLine, tLine, { Size = UDim2.new(1, 0, 0, 1.5) }):Play()
+            TweenService:Create(FocusBloom, tLine, { BackgroundTransparency = 0 }):Play()
+        end))
+        TrackConn(InputBox.FocusLost:Connect(function()
+            TweenService:Create(ActiveLine, tLine, { Size = UDim2.new(0, 0, 0, 1.5) }):Play()
+            TweenService:Create(FocusBloom, tLine, { BackgroundTransparency = 1 }):Play()
         end))
 
         TrackConn(BoxFrame.MouseEnter:Connect(function()
@@ -1991,8 +2047,13 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 InputBox.TextColor3 = theme.Text
                 InputBox.PlaceholderColor3 = theme.SubText
                 InputBox.BackgroundColor3 = GetThemedDarkColor(theme)
+                InputBox.BackgroundTransparency = 1
+                if BaseLine then BaseLine.BackgroundColor3 = theme.Divider or Color3.fromRGB(65, 70, 88) end
+                if ActiveLine then ActiveLine.BackgroundColor3 = theme.ButtonBG or Color3.fromRGB(110, 150, 255) end
+                if FocusBloom then FocusBloom.BackgroundColor3 = theme.ButtonBG or Color3.fromRGB(110, 150, 255) end
                 if InputStroke then
                     InputStroke.Color = theme.Divider or Color3.fromRGB(60, 65, 80)
+                    InputStroke.Transparency = 1
                 end
             end
         }
@@ -5836,11 +5897,19 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             })
             isGrad.Parent = IconStroke
 
+            local ibPad = Instance.new("UIPadding")
+            local pAll = math.max(3, math.floor((iconBoxSize - iconSize) * 0.5))
+            ibPad.PaddingLeft = UDim.new(0, pAll)
+            ibPad.PaddingRight = UDim.new(0, pAll)
+            ibPad.PaddingTop = UDim.new(0, pAll)
+            ibPad.PaddingBottom = UDim.new(0, pAll)
+            ibPad.Parent = IconBox
+
             Icon = Instance.new("ImageLabel")
             Icon.Name = "BtnIcon"
-            Icon.Size = UDim2.new(0, iconSize, 0, iconSize)
-            Icon.AnchorPoint = Vector2.new(0.5, 0.5)
-            Icon.Position = UDim2.new(0.5, 0, 0.5, 0)
+            Icon.Size = UDim2.new(1, 0, 1, 0)
+            Icon.AnchorPoint = Vector2.new(0, 0)
+            Icon.Position = UDim2.new(0, 0, 0, 0)
             Icon.BackgroundTransparency = 1
             Icon.Image = iconAsset
             Icon.ImageColor3 = brightAccent
@@ -11851,18 +11920,20 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         local isAct = (Window.ActiveTab == tab.Name)
         -- Non-stacking: active always wins (1.0x), else hover (0.93x), else idle (0.85x)
         local mult = isAct and 1.0 or (isHovered and 0.93 or 0.85)
-        local boxSz, iconSz = GetCollapsedBoxSize(mult)
+        local boxSz = GetCollapsedBoxSize(mult)
         local boxPos = UDim2.new(0.5, 0, 0.5, 0)
+        local padPx = math.max(4, math.floor(boxSz.X.Offset * 0.21))
+        local padObj = tab.IconBox:FindFirstChild("IconCenterPad")
+        if padObj then
+            local u = UDim.new(0, padPx)
+            padObj.PaddingLeft = u; padObj.PaddingRight = u; padObj.PaddingTop = u; padObj.PaddingBottom = u
+        end
         if animated then
             local tw = TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
             TweenService:Create(tab.IconBox, tw, { Size = boxSz, Position = boxPos }):Play()
-            if tab.Icon then
-                TweenService:Create(tab.Icon, tw, { Size = iconSz }):Play()
-            end
         else
             tab.IconBox.Size = boxSz
             tab.IconBox.Position = boxPos
-            if tab.Icon then tab.Icon.Size = iconSz end
         end
     end
 
@@ -11933,13 +12004,15 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                     tab.Button.Visible = true
                     if tab.IconBox then
                         tab.IconBox.Visible = true
+                        local padObj = tab.IconBox:FindFirstChild("IconCenterPad")
+                        if padObj then
+                            local u = UDim.new(0, 6)
+                            padObj.PaddingLeft = u; padObj.PaddingRight = u; padObj.PaddingTop = u; padObj.PaddingBottom = u
+                        end
                         TweenService:Create(tab.IconBox, ease, {
                             Size = UDim2.new(0, 28, 0, 28),
                             Position = UDim2.new(0, 20, 0.5, 0)
                         }):Play()
-                        if tab.Icon then
-                            TweenService:Create(tab.Icon, ease, {Size = UDim2.new(0, 16, 0, 16)}):Play()
-                        end
                         tab.Button.Position = UDim2.new(0, 42, 0, 0)
                         tab.Button.Size = UDim2.new(1, -48, 1, 0)
                         tab.Button.TextXAlignment = Enum.TextXAlignment.Left
@@ -12076,11 +12149,19 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             TabIconStrokeGrad.Enabled = false
             TabIconStrokeGrad.Parent = TabIconStroke
 
+            local iconBoxPad = Instance.new("UIPadding")
+            iconBoxPad.Name = "IconCenterPad"
+            iconBoxPad.PaddingLeft = UDim.new(0, 6)
+            iconBoxPad.PaddingRight = UDim.new(0, 6)
+            iconBoxPad.PaddingTop = UDim.new(0, 6)
+            iconBoxPad.PaddingBottom = UDim.new(0, 6)
+            iconBoxPad.Parent = TabIconBox
+
             TabIcon = Instance.new("ImageLabel")
             TabIcon.Name = "TabIcon"
-            TabIcon.Size = UDim2.new(0, 16, 0, 16)
-            TabIcon.AnchorPoint = Vector2.new(0.5, 0.5)
-            TabIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
+            TabIcon.Size = UDim2.new(1, 0, 1, 0)
+            TabIcon.AnchorPoint = Vector2.new(0, 0)
+            TabIcon.Position = UDim2.new(0, 0, 0, 0)
             TabIcon.BackgroundTransparency = 1
             TabIcon.Image = tabIcon
             TabIcon.ImageColor3 = GetMutedAccent(Window.CurrentTheme)
