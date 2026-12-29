@@ -10059,62 +10059,63 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     ApplyCornerRadii(TopCorner, 13, 13, 0, 0)
     TopCorner.Parent = TopFrame
 
-    -- Subtle glossy glass sheen overlay helper (child Frame so theme_manager won't overwrite/destroy it)
-    local _glossOverlays = {}
-    local function ApplyMainFrameGloss(frame, radii, rot, topCol, topAlpha, botAlpha)
-        if not frame then return end
-        local gloss = Instance.new("Frame")
-        gloss.Name = "MDGlossOverlay"
-        gloss.Size = UDim2.new(1, 0, 1, 0)
-        gloss.Position = UDim2.new(0, 0, 0, 0)
-        gloss.BackgroundColor3 = Color3.new(1, 1, 1)
-        gloss.BackgroundTransparency = 0
-        gloss.BorderSizePixel = 0
-        gloss.Active = false
-        gloss.ZIndex = frame.ZIndex
-        gloss.Parent = frame
+    -- Targeted edge fades & hairline dividers per panel (child Frames so theme_manager won't strip them)
+    local _panelFadeEntries = {}
+    local function AddEdgeFade(parent, name, size, pos, anchor, rot, color, alphaStart, alphaEnd, radii, isHairline)
+        if not parent then return end
+        local f = Instance.new("Frame")
+        f.Name = name
+        f.Size = size
+        f.Position = pos
+        f.AnchorPoint = anchor or Vector2.new(0, 0)
+        f.BackgroundColor3 = color
+        f.BackgroundTransparency = 0
+        f.BorderSizePixel = 0
+        f.Active = false
+        f.ZIndex = parent.ZIndex + 1
+        f.Parent = parent
         if radii then
-            local gc = Instance.new("UICorner")
-            ApplyCornerRadii(gc, radii[1], radii[2], radii[3], radii[4])
-            gc.Parent = gloss
+            local c = Instance.new("UICorner")
+            ApplyCornerRadii(c, radii[1], radii[2], radii[3], radii[4])
+            c.Parent = f
         end
-        local gg = Instance.new("UIGradient")
-        gg.Name = "MDGlossGrad"
-        gg.Rotation = rot or 90
-        gg.Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0.0, topCol or Color3.fromRGB(220, 230, 255)),
-            ColorSequenceKeypoint.new(0.45, Color3.fromRGB(255, 255, 255)),
-            ColorSequenceKeypoint.new(1.0, Color3.fromRGB(0, 0, 0)),
-        })
-        gg.Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0.0, topAlpha or 0.91),
-            NumberSequenceKeypoint.new(0.38, 0.97),
-            NumberSequenceKeypoint.new(0.72, 0.98),
-            NumberSequenceKeypoint.new(1.0, botAlpha or 0.90),
-        })
-        gg.Parent = gloss
-        table.insert(_glossOverlays, { Grad = gg, TopAlpha = topAlpha or 0.91, BotAlpha = botAlpha or 0.90 })
-        return gloss
+        local g = Instance.new("UIGradient")
+        g.Rotation = rot
+        if isHairline then
+            g.Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0.0, 1.0),
+                NumberSequenceKeypoint.new(0.25, alphaStart),
+                NumberSequenceKeypoint.new(0.5, alphaEnd),
+                NumberSequenceKeypoint.new(0.75, alphaStart),
+                NumberSequenceKeypoint.new(1.0, 1.0),
+            })
+        else
+            g.Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0.0, alphaStart),
+                NumberSequenceKeypoint.new(1.0, alphaEnd),
+            })
+        end
+        g.Parent = f
+        table.insert(_panelFadeEntries, { Frame = f, IsAccent = (color ~= Color3.new(0, 0, 0)) })
+        return f
     end
 
     table.insert(Window.RegisteredCustom, {
         RefreshTheme = function(t)
-            local bright = GetBrightAccent(t)
-            local tint = bright:Lerp(Color3.new(1, 1, 1), 0.45)
-            for _, entry in ipairs(_glossOverlays) do
-                if entry.Grad and entry.Grad.Parent then
-                    entry.Grad.Color = ColorSequence.new({
-                        ColorSequenceKeypoint.new(0.0, tint),
-                        ColorSequenceKeypoint.new(0.45, Color3.fromRGB(255, 255, 255)),
-                        ColorSequenceKeypoint.new(1.0, Color3.fromRGB(0, 0, 0)),
-                    })
+            local accentCol = GetBrightAccent(t):Lerp(Color3.new(1, 1, 1), 0.2)
+            for _, e in ipairs(_panelFadeEntries) do
+                if e.IsAccent and e.Frame and e.Frame.Parent then
+                    e.Frame.BackgroundColor3 = accentCol
                 end
             end
         end
     })
 
+    local _initAccent = GetBrightAccent(Window.CurrentTheme):Lerp(Color3.new(1, 1, 1), 0.2)
     local TopFrameNoise = AddNoise(TopFrame, { CornerRadii = {13, 13, 0, 0} })
-    ApplyMainFrameGloss(TopFrame, {13, 13, 0, 0}, 90, GetBrightAccent(Window.CurrentTheme):Lerp(Color3.new(1, 1, 1), 0.45), 0.87, 0.93)
+    -- TopFrame: subtle top rim fade + bottom hairline divider
+    AddEdgeFade(TopFrame, "TopRimFade", UDim2.new(1, 0, 0, 10), UDim2.new(0, 0, 0, 0), Vector2.new(0, 0), 90, _initAccent, 0.88, 1.0, {13, 13, 0, 0}, false)
+    AddEdgeFade(TopFrame, "TopBottomLine", UDim2.new(1, -24, 0, 1), UDim2.new(0.5, 0, 1, -1), Vector2.new(0.5, 0), 0, _initAccent, 0.72, 0.45, nil, true)
 
     local MDTextFolder = Instance.new("Folder")
     MDTextFolder.Name = "Text"
@@ -10744,7 +10745,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     LeftFrame.Parent = MainContainer
 
     local LeftFrameNoise = AddNoise(LeftFrame)
-    ApplyMainFrameGloss(LeftFrame, nil, 15, GetBrightAccent(Window.CurrentTheme):Lerp(Color3.new(1, 1, 1), 0.45), 0.91, 0.88)
+    -- LeftFrame: subtle inner right-edge depth fade + crisp vertical accent hairline
+    AddEdgeFade(LeftFrame, "LeftRightFade", UDim2.new(0, 14, 1, 0), UDim2.new(1, 0, 0, 0), Vector2.new(1, 0), 180, Color3.new(0, 0, 0), 0.86, 1.0, nil, false)
+    AddEdgeFade(LeftFrame, "LeftRightLine", UDim2.new(0, 1, 1, -20), UDim2.new(1, -1, 0.5, 0), Vector2.new(0, 0.5), 90, _initAccent, 0.80, 0.55, nil, true)
 
     -- Main content panel background (fills right column all the way to bottom edge)
     local MainFrame = Instance.new("Frame")
@@ -10801,7 +10804,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
     -- Optional Noise Overlay on MainFrame
     local MainFrameNoise = AddNoise(MainFrame, { CornerRadii = {13, 0, 0, 13} })
-    ApplyMainFrameGloss(MainFrame, {13, 0, 0, 13}, 125, GetBrightAccent(Window.CurrentTheme):Lerp(Color3.new(1, 1, 1), 0.45), 0.89, 0.88)
+    -- MainFrame: soft top ambient fade melting cleanly into the matte content area
+    AddEdgeFade(MainFrame, "MainTopFade", UDim2.new(1, 0, 0, 32), UDim2.new(0, 0, 0, 0), Vector2.new(0, 0), 90, _initAccent, 0.92, 1.0, {13, 0, 0, 0}, false)
 
     -- Init Spiderweb Background at ZIndex 2 (Above LeftFrame & MainFrame panel backgrounds, below UI contents)
     InitSpiderwebBackground(MainContainer, ScriptUi)
@@ -11026,7 +11030,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     BottomCorner.Parent = BottomFrame
 
     local BottomFrameNoise = AddNoise(BottomFrame, { CornerRadii = {0, 0, 13, 0} })
-    ApplyMainFrameGloss(BottomFrame, {0, 0, 13, 0}, 90, GetBrightAccent(Window.CurrentTheme):Lerp(Color3.new(1, 1, 1), 0.45), 0.90, 0.86)
+    -- BottomFrame: subtle top hairline separator + gentle bottom depth fade
+    AddEdgeFade(BottomFrame, "BottomTopLine", UDim2.new(1, -24, 0, 1), UDim2.new(0.5, 0, 0, 0), Vector2.new(0.5, 0), 0, _initAccent, 0.82, 0.60, nil, true)
+    AddEdgeFade(BottomFrame, "BottomDepthFade", UDim2.new(1, 0, 0, 14), UDim2.new(0, 0, 1, 0), Vector2.new(0, 1), 270, Color3.new(0, 0, 0), 0.84, 1.0, {0, 0, 13, 0}, false)
 
     local lp = LocalPlayer or Players.LocalPlayer
     local uId = lp and lp.UserId or 0
