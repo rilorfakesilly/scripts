@@ -6461,8 +6461,129 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             CurrentKey = initialKey,
             OnTrigger = onTrigger,
             Identifier = identifier or "Toggle",
-            IsListening = false
+            Mode = "Toggle",
+            IsListening = false,
+            _HeldDown = false,
         }
+
+        function badgeData.GetMode()
+            return badgeData.Mode or "Toggle"
+        end
+        function badgeData.SetMode(newMode)
+            if newMode ~= "Toggle" and newMode ~= "Hold" and newMode ~= "Always" then
+                newMode = "Toggle"
+            end
+            badgeData.Mode = newMode
+            badgeData._HeldDown = false
+            if newMode == "Always" and badgeData.OnTrigger and not badgeData._AlwaysFired then
+                badgeData._AlwaysFired = true
+                if badgeData.Identifier and Window.RegisteredToggles and Window.RegisteredToggles[badgeData.Identifier] then
+                    local tObj = Window.RegisteredToggles[badgeData.Identifier]
+                    if tObj.SetState then pcall(tObj.SetState, true, true) end
+                end
+            elseif newMode ~= "Always" then
+                badgeData._AlwaysFired = false
+            end
+        end
+
+        local function OpenModeMenu()
+            if Window._KBModeMenu and Window._KBModeMenu.Parent then
+                Window._KBModeMenu:Destroy()
+                Window._KBModeMenu = nil
+            end
+            local t = Window.CurrentTheme or Library.ThemePresets.Dark
+            local br = GetBrightAccent(t)
+            local dark = GetThemedDarkColor(t)
+            local menu = Instance.new("Frame")
+            menu.Name = "MDKeybindModeMenu"
+            menu.Size = UDim2.new(0, 108, 0, 104)
+            menu.BackgroundColor3 = t.MainBG or dark
+            menu.BackgroundTransparency = 0.04
+            menu.BorderSizePixel = 0
+            menu.ZIndex = 10060
+            menu.Parent = ScriptUi
+            Window._KBModeMenu = menu
+            local mc = Instance.new("UICorner"); mc.CornerRadius = UDim.new(0, 8); mc.Parent = menu
+            local ms = Instance.new("UIStroke"); ms.Thickness = 1; ms.Color = br; ms.Transparency = 0.3; ms.Parent = menu
+            local mp = Instance.new("UIPadding"); mp.PaddingLeft = UDim.new(0, 4); mp.PaddingRight = UDim.new(0, 4); mp.PaddingTop = UDim.new(0, 4); mp.PaddingBottom = UDim.new(0, 4); mp.Parent = menu
+            local ml = Instance.new("UIListLayout"); ml.SortOrder = Enum.SortOrder.LayoutOrder; ml.Padding = UDim.new(0, 3); ml.Parent = menu
+
+            local vp = (workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize) or Vector2.new(1920, 1080)
+            local bp, bs = BadgeContainer.AbsolutePosition, BadgeContainer.AbsoluteSize
+            menu.Position = UDim2.new(0, math.clamp(bp.X + bs.X - 108, 8, math.max(8, vp.X - 116)), 0, math.clamp(bp.Y + bs.Y + 4, 8, math.max(8, vp.Y - 112)))
+
+            local modes = {
+                { Label = "Toggle", Value = "Toggle" },
+                { Label = "Hold",   Value = "Hold"   },
+                { Label = "Always", Value = "Always" },
+            }
+            for i, mDef in ipairs(modes) do
+                local isAct = (badgeData.Mode == mDef.Value)
+                local mb = Instance.new("TextButton")
+                mb.Size = UDim2.new(1, 0, 0, 21)
+                mb.BackgroundColor3 = isAct and dark:Lerp(t.ButtonBG or br, 0.25) or dark
+                mb.BackgroundTransparency = isAct and 0.02 or 0.25
+                mb.BorderSizePixel = 0
+                mb.FontFace = isAct and FontBold or FontRegular
+                mb.Text = (isAct and "✓ " or "") .. mDef.Label
+                mb.TextColor3 = isAct and br or t.Text
+                mb.TextSize = 11
+                mb.LayoutOrder = i
+                mb.ZIndex = 10061
+                mb.Parent = menu
+                local mbc = Instance.new("UICorner"); mbc.CornerRadius = UDim.new(0, 5); mbc.Parent = mb
+                mb.MouseButton1Click:Connect(function()
+                    PlayClickSFX()
+                    badgeData.SetMode(mDef.Value)
+                    Window:Notify("Keybind", (badgeData.Identifier or "Keybind") .. " mode: " .. mDef.Label, 1.8)
+                    if menu and menu.Parent then menu:Destroy() end
+                    Window._KBModeMenu = nil
+                end)
+            end
+            local clr = Instance.new("TextButton")
+            clr.Size = UDim2.new(1, 0, 0, 21)
+            clr.BackgroundColor3 = Color3.fromRGB(220, 62, 82)
+            clr.BackgroundTransparency = 0.35
+            clr.BorderSizePixel = 0
+            clr.FontFace = FontBold
+            clr.Text = "Clear"
+            clr.TextColor3 = Color3.new(1, 1, 1)
+            clr.TextSize = 10
+            clr.LayoutOrder = 4
+            clr.ZIndex = 10061
+            clr.Parent = menu
+            local cc = Instance.new("UICorner"); cc.CornerRadius = UDim.new(0, 5); cc.Parent = clr
+            clr.MouseButton1Click:Connect(function()
+                PlayClickSFX()
+                badgeData.ClearKey(true)
+                if menu and menu.Parent then menu:Destroy() end
+                Window._KBModeMenu = nil
+            end)
+
+            local closeConn
+            closeConn = UserInputService.InputBegan:Connect(function(inp)
+                if not menu or not menu.Parent then
+                    if closeConn then closeConn:Disconnect() end
+                    return
+                end
+                if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+                    local m = UserInputService:GetMouseLocation()
+                    local ins = GuiService:GetGuiInset()
+                    local mx, my = m.X, m.Y - ins.Y
+                    local p, s = menu.AbsolutePosition, menu.AbsoluteSize
+                    if not (mx >= p.X and mx <= p.X + s.X and my >= p.Y and my <= p.Y + s.Y) then
+                        menu:Destroy()
+                        Window._KBModeMenu = nil
+                        if closeConn then closeConn:Disconnect() end
+                    end
+                elseif inp.KeyCode == Enum.KeyCode.Escape then
+                    menu:Destroy()
+                    Window._KBModeMenu = nil
+                    if closeConn then closeConn:Disconnect() end
+                end
+            end)
+            TrackConn(closeConn)
+        end
 
         local function UpdateUI()
             BadgeText.Text = GetKeyDisplayName(badgeData.CurrentKey)
@@ -6543,6 +6664,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             else
                 badgeData.StartListening()
             end
+        end))
+
+        TrackConn(TriggerBtn.MouseButton2Click:Connect(function()
+            PlayClickSFX()
+            OpenModeMenu()
         end))
 
         TrackConn(DeleteBtn.MouseButton1Click:Connect(function()
@@ -20242,12 +20368,42 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 return
             end
 
-            -- Trigger active keybinds
+            -- Trigger active keybinds (supports Toggle / Hold / Always modes)
             local boundBadge = Window.KeybindMap and Window.KeybindMap[input.KeyCode]
             if boundBadge and boundBadge.OnTrigger then
-                local now = os.clock()
-                if (now - (boundBadge._lastTrigger or 0)) >= 0.22 then
-                    boundBadge._lastTrigger = now
+                local mode = boundBadge.Mode or "Toggle"
+                if mode == "Always" then
+                    return
+                elseif mode == "Hold" then
+                    if not boundBadge._HeldDown then
+                        boundBadge._HeldDown = true
+                        local tObj = boundBadge.Identifier and Window.RegisteredToggles and Window.RegisteredToggles[boundBadge.Identifier]
+                        if tObj and tObj.SetState then
+                            pcall(tObj.SetState, true, true)
+                        else
+                            boundBadge.OnTrigger()
+                        end
+                    end
+                else
+                    local now = os.clock()
+                    if (now - (boundBadge._lastTrigger or 0)) >= 0.22 then
+                        boundBadge._lastTrigger = now
+                        boundBadge.OnTrigger()
+                    end
+                end
+            end
+        end
+    end))
+
+    TrackConn(UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Keyboard then
+            local boundBadge = Window.KeybindMap and Window.KeybindMap[input.KeyCode]
+            if boundBadge and boundBadge.Mode == "Hold" and boundBadge._HeldDown then
+                boundBadge._HeldDown = false
+                local tObj = boundBadge.Identifier and Window.RegisteredToggles and Window.RegisteredToggles[boundBadge.Identifier]
+                if tObj and tObj.SetState then
+                    pcall(tObj.SetState, false, true)
+                elseif boundBadge.OnTrigger then
                     boundBadge.OnTrigger()
                 end
             end
