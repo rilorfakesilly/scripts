@@ -123,14 +123,14 @@ Library.IsInsideSection = IsInsideSection
 
 Library.ActiveGuis = Library.ActiveGuis or {}
 
-local _GothamFamily = "rbxassetid://12187365364"
+local _BuilderSansFamily = Font.fromEnum(Enum.Font.BuilderSans).Family
 
-local FontHeavy    = Font.new(_GothamFamily, Enum.FontWeight.ExtraBold, Enum.FontStyle.Normal)
-local FontBold     = Font.new(_GothamFamily, Enum.FontWeight.Bold,      Enum.FontStyle.Normal)
-local FontSemiBold = Font.new(_GothamFamily, Enum.FontWeight.Bold,      Enum.FontStyle.Normal)
-local FontMedium   = Font.new(_GothamFamily, Enum.FontWeight.Bold,      Enum.FontStyle.Normal)
-local FontRegular  = Font.new(_GothamFamily, Enum.FontWeight.Regular,   Enum.FontStyle.Normal)
-local FontLight    = Font.new(_GothamFamily, Enum.FontWeight.Light,     Enum.FontStyle.Normal)
+local FontHeavy    = Font.new(_BuilderSansFamily, Enum.FontWeight.ExtraBold, Enum.FontStyle.Normal)
+local FontBold     = Font.new(_BuilderSansFamily, Enum.FontWeight.Bold,      Enum.FontStyle.Normal)
+local FontSemiBold = Font.new(_BuilderSansFamily, Enum.FontWeight.Bold,      Enum.FontStyle.Normal)
+local FontMedium   = Font.new(_BuilderSansFamily, Enum.FontWeight.Bold,      Enum.FontStyle.Normal)
+local FontRegular  = Font.new(_BuilderSansFamily, Enum.FontWeight.Regular,   Enum.FontStyle.Normal)
+local FontLight    = Font.new(_BuilderSansFamily, Enum.FontWeight.Light,     Enum.FontStyle.Normal)
 local FontCode     = Font.fromEnum(Enum.Font.Code)
 Library.FontCode   = FontCode
 Library.FontHeavy  = FontHeavy
@@ -10334,7 +10334,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     MDHUBNAME.TextTruncate = Enum.TextTruncate.AtEnd
     MDHUBNAME.TextXAlignment = Enum.TextXAlignment.Left
     MDHUBNAME.TextYAlignment = Enum.TextYAlignment.Center
-    MDHUBNAME.Visible = Window.PlayerProfileEnabled == true
+    MDHUBNAME.Visible = false
     MDHUBNAME.ZIndex = 6
     MDHUBNAME.Parent = MDTextFolder
 
@@ -11633,8 +11633,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                     end
                 end
                 if Window.MDHUBNAME then
-                    Window.MDHUBNAME.Text = Window.ScriptName or hubTitle or "script name"
-                    Window.MDHUBNAME.Visible = true
+                    Window.MDHUBNAME.Visible = false
                 end
             else
                 if icon then
@@ -14560,7 +14559,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                         local entry = list[i]
                         if not entry.Card or not entry.Card.Parent then
                             table.remove(list, i)
-                        elseif entry.ContentFrame and entry.ContentFrame.Visible and entry.Card.Visible and entry.Card.AbsoluteSize.Y > 40 then
+                        elseif entry.ContentFrame and entry.ContentFrame.Visible and entry.Card.Visible then
                             if entry.Gradient and entry.Gradient.Parent then
                                 entry.Gradient.Rotation = _strokeRot
                             end
