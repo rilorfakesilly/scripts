@@ -10614,11 +10614,15 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
         local matches = {}
         for _, item in ipairs(Window.SearchableItems) do
+            local nameTr = (Window.Translate and Window:Translate(item.Name)) or item.Name
+            local tabTr  = (Window.Translate and Window:Translate(item.TabName)) or item.TabName
             local nameMatch = item.Name:lower():find(query, 1, true)
-            local idMatch = item.Id and item.Id:lower():find(query, 1, true)
-            local descMatch = item.Desc:lower():find(query, 1, true)
+                or nameTr:lower():find(query, 1, true)
+                or (item.Id and item.Id:lower():find(query, 1, true))
+                or item.Desc:lower():find(query, 1, true)
             local tabMatch = item.TabName:lower():find(query, 1, true)
-            if nameMatch or idMatch or descMatch or tabMatch then
+                or tabTr:lower():find(query, 1, true)
+            if nameMatch or tabMatch then
                 table.insert(matches, item)
             end
         end
@@ -10696,6 +10700,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             end
 
             local badgeText = subTabName and subTabName or item.TabName
+            badgeText = (Window.Translate and Window:Translate(badgeText)) or badgeText
             local tabBadge = Instance.new("TextLabel")
             tabBadge.Size = UDim2.new(0, 62, 0, 16)
             tabBadge.AnchorPoint = Vector2.new(1, 0.5)
@@ -10716,7 +10721,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             titleLbl.Position = UDim2.new(0, 9, 0, 0)
             titleLbl.BackgroundTransparency = 1
             titleLbl.FontFace = FontFingerPaintBold
-            titleLbl.Text = item.Name
+            titleLbl.Text = (Window.Translate and Window:Translate(item.Name)) or item.Name
             titleLbl.TextColor3 = Window.CurrentTheme.Text
             titleLbl.TextSize = 11
             titleLbl.TextXAlignment = Enum.TextXAlignment.Left
@@ -15110,6 +15115,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 Window:RegisterLocalizedElement(SectionObj, title, function(newText)
                     SectionObj:SetTitle(newText)
                 end)
+            end
+            if Window.Translate and Window.CurrentLanguage and Window.CurrentLanguage ~= "English" then
+                pcall(function() SectionObj:SetTitle(Window:Translate(title)) end)
             end
 
             return SectionObj
