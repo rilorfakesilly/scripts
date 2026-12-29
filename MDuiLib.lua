@@ -125,10 +125,10 @@ Library.ActiveGuis = Library.ActiveGuis or {}
 
 local _BuilderSansFamily = Font.fromEnum(Enum.Font.BuilderSans).Family
 
-local FontHeavy    = Font.new(_BuilderSansFamily, Enum.FontWeight.ExtraBold, Enum.FontStyle.Normal)
-local FontBold     = Font.new(_BuilderSansFamily, Enum.FontWeight.Bold,      Enum.FontStyle.Normal)
-local FontSemiBold = Font.new(_BuilderSansFamily, Enum.FontWeight.Bold,      Enum.FontStyle.Normal)
-local FontMedium   = Font.new(_BuilderSansFamily, Enum.FontWeight.Bold,      Enum.FontStyle.Normal)
+local FontHeavy    = Font.new(_BuilderSansFamily, Enum.FontWeight.Bold,      Enum.FontStyle.Normal)
+local FontBold     = Font.new(_BuilderSansFamily, Enum.FontWeight.SemiBold,  Enum.FontStyle.Normal)
+local FontSemiBold = Font.new(_BuilderSansFamily, Enum.FontWeight.Medium,    Enum.FontStyle.Normal)
+local FontMedium   = Font.new(_BuilderSansFamily, Enum.FontWeight.Regular,   Enum.FontStyle.Normal)
 local FontRegular  = Font.new(_BuilderSansFamily, Enum.FontWeight.Regular,   Enum.FontStyle.Normal)
 local FontLight    = Font.new(_BuilderSansFamily, Enum.FontWeight.Light,     Enum.FontStyle.Normal)
 local FontCode     = Font.fromEnum(Enum.Font.Code)
@@ -136,11 +136,11 @@ Library.FontCode   = FontCode
 Library.FontHeavy  = FontHeavy
 
 local FontTitle              = FontHeavy
-local FontTabBtn             = FontBold
-local FontFingerPaintBold    = FontBold
+local FontTabBtn             = FontRegular
+local FontFingerPaintBold    = FontSemiBold
 local FontFingerPaintRegular = FontRegular
-local FontFingerPaintHeavy   = FontHeavy
-local FontFingerPaintMedium  = FontBold
+local FontFingerPaintHeavy   = FontBold
+local FontFingerPaintMedium  = FontRegular
 
 Library.FontBold = FontBold
 Library.FontTitle = FontTitle
