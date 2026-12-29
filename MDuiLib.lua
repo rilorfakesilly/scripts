@@ -5829,14 +5829,6 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         BtnFrame.BackgroundTransparency = 0.05
 
         local brightAccent = GetBrightAccent(theme)
-        local bgGrad = Instance.new("UIGradient")
-        bgGrad.Name = "MDGlassGrad"
-        bgGrad.Rotation = 90
-        bgGrad.Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0.0, Color3.fromRGB(255, 255, 255)),
-            ColorSequenceKeypoint.new(1.0, Color3.fromRGB(190, 195, 208)),
-        })
-        bgGrad.Parent = BtnFrame
 
         local Stroke = Instance.new("UIStroke")
         Stroke.Thickness = 1
@@ -6060,16 +6052,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         end
         cor.CornerRadius = UDim.new(0, 7)
 
-        if not btn:FindFirstChild("MDGlassGrad") then
-            local bgGrad = Instance.new("UIGradient")
-            bgGrad.Name = "MDGlassGrad"
-            bgGrad.Rotation = 90
-            bgGrad.Color = ColorSequence.new({
-                ColorSequenceKeypoint.new(0.0, Color3.fromRGB(255, 255, 255)),
-                ColorSequenceKeypoint.new(1.0, Color3.fromRGB(190, 195, 208)),
-            })
-            bgGrad.Parent = btn
-        end
+        local oldGrad = btn:FindFirstChild("MDGlassGrad")
+        if oldGrad then oldGrad:Destroy() end
 
         local st = btn:FindFirstChildOfClass("UIStroke")
         if not st then
@@ -9657,27 +9641,54 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             end
             return self
         end
-        toggleData.SyncChildren = function(self)
+        toggleData.SyncChildren = function(self, instant)
             local show = (isToggled == true)
             if self.CardFrame and not self.CardFrame.Visible then
                 show = false
             end
             for _, child in ipairs(self._Children) do
+                local objFrame = nil
                 if typeof(child) == "Instance" then
-                    if child.Parent then child.Visible = show end
+                    objFrame = child
                 elseif type(child) == "table" then
-                    if child.SetVisible then
-                        pcall(child.SetVisible, child, show)
-                    elseif child.CardFrame and child.CardFrame.Parent then
-                        child.CardFrame.Visible = show
-                    elseif child.Frame and child.Frame.Parent then
-                        child.Frame.Visible = show
-                    elseif child.Container and child.Container.Parent then
-                        child.Container.Visible = show
+                    objFrame = child.CardFrame or child.Frame or child.Container
+                end
+
+                if objFrame and objFrame:IsA("GuiObject") and objFrame.Parent then
+                    local tok = (objFrame:GetAttribute("MDVisTok") or 0) + 1
+                    objFrame:SetAttribute("MDVisTok", tok)
+                    local sc = objFrame:FindFirstChild("MDChildScale")
+                    if not sc then
+                        sc = Instance.new("UIScale")
+                        sc.Name = "MDChildScale"
+                        sc.Scale = objFrame.Visible and 1 or 0.94
+                        sc.Parent = objFrame
                     end
-                    if child.SyncChildren then
-                        pcall(child.SyncChildren, child)
+                    if instant then
+                        sc.Scale = show and 1 or 0.94
+                        objFrame.Visible = show
+                    elseif show then
+                        if not objFrame.Visible then
+                            sc.Scale = 0.94
+                            objFrame.Visible = true
+                        end
+                        TweenService:Create(sc, TweenInfo.new(0.20, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+                    else
+                        if objFrame.Visible then
+                            TweenService:Create(sc, TweenInfo.new(0.15, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Scale = 0.94 }):Play()
+                            task.delay(0.16, function()
+                                if objFrame and objFrame.Parent and objFrame:GetAttribute("MDVisTok") == tok then
+                                    objFrame.Visible = false
+                                end
+                            end)
+                        end
                     end
+                elseif type(child) == "table" and child.SetVisible then
+                    pcall(child.SetVisible, child, show)
+                end
+
+                if type(child) == "table" and child.SyncChildren then
+                    pcall(child.SyncChildren, child, instant)
                 end
             end
             return self
@@ -16334,43 +16345,102 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         cfg = (type(cfg) == "table") and cfg or { Title = tostring(cfg or "Toggle") }
         local targetParent = ResolveParent(cfg.Parent) or TabObj.CurrentSectionContainer or ContentFrame
         local isOn = (cfg.Default == true)
-        local btn = Instance.new("TextButton")
-        btn.Name = "MDToggleButton"
-        btn.Size = cfg.Size or UDim2.new(1, 0, 0, 32)
-        btn.BorderSizePixel = 0
-        btn.FontFace = FontBold
-        btn.Text = tostring(cfg.Title or "Toggle")
-        btn.TextSize = 12
-        btn.AutoButtonColor = false
-        btn.Parent = targetParent
-        local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(0, 7); bc.Parent = btn
-        local bs = Instance.new("UIStroke"); bs.Thickness = 1; bs.ApplyStrokeMode = Enum.ApplyStrokeMode.Border; bs.Parent = btn
-        local bScale = Instance.new("UIScale"); bScale.Scale = 1; bScale.Parent = btn
+        local btnSize = cfg.Size or UDim2.new(1, 0, 0, 31)
 
+        local btnFrame = Instance.new("Frame")
+        btnFrame.Name = "MDButtonCard"
+        btnFrame.Size = btnSize
+        btnFrame.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme)
+        btnFrame.BackgroundTransparency = 0.05
+        btnFrame.BorderSizePixel = 0
+        btnFrame.ZIndex = 10
+        btnFrame.Parent = targetParent
+        local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(0, 7); bc.Parent = btnFrame
+        local bs = Instance.new("UIStroke"); bs.Thickness = 1; bs.ApplyStrokeMode = Enum.ApplyStrokeMode.Border; bs.Parent = btnFrame
+        local bsFade = Instance.new("UIGradient")
+        bsFade.Name = "MDStrokeFade"
+        bsFade.Rotation = 90
+        bsFade.Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0.0, 0.0),
+            NumberSequenceKeypoint.new(0.6, 0.35),
+            NumberSequenceKeypoint.new(1.0, 0.65),
+        })
+        bsFade.Parent = bs
+        local bScale = Instance.new("UIScale"); bScale.Scale = 1; bScale.Parent = btnFrame
+
+        local lbl = Instance.new("TextLabel")
+        lbl.Name = "btntext"
+        lbl.Size = UDim2.new(1, -36, 1, 0)
+        lbl.Position = UDim2.new(0, 12, 0, -1)
+        lbl.BackgroundTransparency = 1
+        lbl.FontFace = FontTabBtn
+        lbl.Text = tostring(cfg.Title or "Toggle")
+        lbl.TextSize = 12
+        lbl.TextXAlignment = Enum.TextXAlignment.Left
+        lbl.TextYAlignment = Enum.TextYAlignment.Center
+        lbl.ZIndex = 11
+        lbl.Parent = btnFrame
+
+        local arrow = Instance.new("ImageLabel")
+        arrow.Name = GenerateSafeName("Arrow")
+        arrow.Size = UDim2.new(0, 13, 0, 13)
+        arrow.AnchorPoint = Vector2.new(1, 0.5)
+        arrow.Position = UDim2.new(1, -10, 0.5, 0)
+        arrow.BackgroundTransparency = 1
+        arrow.Image = BUTTON_ARROW_ICON
+        arrow.ZIndex = 11
+        arrow.Parent = btnFrame
+
+        local btn = Instance.new("TextButton")
+        btn.Name = GenerateSafeName("Trigger")
+        btn.Size = UDim2.new(1, 0, 1, 0)
+        btn.BackgroundTransparency = 1
+        btn.Text = ""
+        btn.ZIndex = 12
+        btn.Parent = btnFrame
+
+        local _hovering = false
         local function repaint()
             local t = Window.CurrentTheme or Library.ThemePresets.Dark
             local acc = t.ButtonBG or Color3.fromRGB(110, 150, 255)
             local bright = GetBrightAccent(t)
             local dark = GetThemedDarkColor(t)
             local tw = TweenInfo.new(0.16, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
-            TweenService:Create(btn, tw, {
-                BackgroundColor3 = isOn and dark:Lerp(acc, 0.24) or dark,
-                BackgroundTransparency = isOn and 0.02 or 0.08,
-                TextColor3 = isOn and bright or (t.SubText or Color3.fromRGB(170, 175, 190)),
+            local bgTarget = isOn and dark:Lerp(acc, 0.16) or (_hovering and dark:Lerp(acc, 0.12) or dark)
+            TweenService:Create(btnFrame, tw, {
+                BackgroundColor3 = bgTarget,
+                BackgroundTransparency = (isOn or _hovering) and 0.02 or 0.05,
             }):Play()
+            TweenService:Create(lbl, tw, { TextColor3 = bright }):Play()
+            TweenService:Create(arrow, tw, { ImageColor3 = bright }):Play()
             TweenService:Create(bs, tw, {
-                Color = isOn and bright or (t.Divider or Color3.fromRGB(65, 70, 88)),
-                Transparency = isOn and 0.05 or 0.55,
+                Color = bright,
+                Transparency = (isOn or _hovering) and 0.06 or 0.25,
             }):Play()
         end
         repaint()
 
-        local el = { Frame = btn }
+        local el = {
+            Frame = btnFrame,
+            TextLabel = lbl,
+            SetText = function(self, txt)
+                lbl.Text = tostring(txt or "")
+                return self
+            end,
+        }
+        TrackConn(btn.MouseEnter:Connect(function()
+            _hovering = true; PlayHoverSFX(); repaint()
+            TweenService:Create(bScale, TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Scale = 1.02 }):Play()
+        end))
+        TrackConn(btn.MouseLeave:Connect(function()
+            _hovering = false; repaint()
+            TweenService:Create(bScale, TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+        end))
         TrackConn(btn.MouseButton1Down:Connect(function()
             TweenService:Create(bScale, TweenInfo.new(0.09, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Scale = 0.96 }):Play()
         end))
         TrackConn(btn.MouseButton1Up:Connect(function()
-            TweenService:Create(bScale, TweenInfo.new(0.14, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+            TweenService:Create(bScale, TweenInfo.new(0.14, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Scale = _hovering and 1.02 or 1 }):Play()
         end))
         TrackConn(btn.MouseButton1Click:Connect(function()
             if el._Locked then return end
@@ -16381,9 +16451,9 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             if cfg.Callback then SafeRunCallback(cfg.Callback, isOn) end
             for _, cb in ipairs(el._ChangedCbs or {}) do SafeRunCallback(cb, isOn) end
         end))
-        table.insert(Window.RegisteredCustom, { RefreshTheme = function() if btn and btn.Parent then repaint() end end })
+        table.insert(Window.RegisteredCustom, { RefreshTheme = function() if btnFrame and btnFrame.Parent then repaint() end end })
         UpdateCanvasSize()
-        return AttachSharedElementAPI(el, btn, cfg, function() return isOn end, function(v, silent)
+        return AttachSharedElementAPI(el, btnFrame, cfg, function() return isOn end, function(v, silent)
             isOn = (v == true); repaint()
             if not silent and cfg.Callback then SafeRunCallback(cfg.Callback, isOn) end
         end, isOn)
