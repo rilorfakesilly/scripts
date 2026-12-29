@@ -9114,10 +9114,25 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         end
         toggleData.WithInfo = function(self, infoText)
             if not CardFrame or not infoText or infoText == "" then return self end
-            local infoStr = tostring(infoText)
+            local infoRaw = infoText
+            local infoStr = (type(infoText) == "table")
+                and tostring(infoText[Window.CurrentLanguage or "English"] or infoText["English"] or infoText[1] or "")
+                or tostring(infoText)
+            if infoStr == "" then return self end
 
             if self.InfoButton then
                 self._InfoText = infoStr
+                if Window.RegisterLocalizedElement then
+                    Window:RegisterLocalizedElement(self.InfoButton, infoRaw, function(newText)
+                        if type(newText) == "table" then
+                            newText = newText[Window.CurrentLanguage or "English"] or newText["English"] or newText[1] or infoStr
+                        end
+                        self._InfoText = tostring(newText or infoStr)
+                        if Window._ActiveInfoBtn == self.InfoButton and Window._InfoPopoverText and Window._InfoPopoverText.Parent then
+                            Window._InfoPopoverText.Text = self._InfoText
+                        end
+                    end)
+                end
                 return self
             end
 
@@ -9153,6 +9168,18 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             self._InfoText = infoStr
             self._InfoStroke = ibStroke
             UpdateLayoutBadges()
+
+            if Window.RegisterLocalizedElement then
+                Window:RegisterLocalizedElement(infoBtn, infoRaw, function(newText)
+                    if type(newText) == "table" then
+                        newText = newText[Window.CurrentLanguage or "English"] or newText["English"] or newText[1] or infoStr
+                    end
+                    self._InfoText = tostring(newText or infoStr)
+                    if Window._ActiveInfoBtn == infoBtn and Window._InfoPopoverText and Window._InfoPopoverText.Parent then
+                        Window._InfoPopoverText.Text = self._InfoText
+                    end
+                end)
+            end
 
             local function getPopover()
                 if Window._InfoPopover and Window._InfoPopover.Parent then
@@ -10032,7 +10059,62 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     ApplyCornerRadii(TopCorner, 13, 13, 0, 0)
     TopCorner.Parent = TopFrame
 
+    -- Subtle glossy glass sheen overlay helper (child Frame so theme_manager won't overwrite/destroy it)
+    local _glossOverlays = {}
+    local function ApplyMainFrameGloss(frame, radii, rot, topCol, topAlpha, botAlpha)
+        if not frame then return end
+        local gloss = Instance.new("Frame")
+        gloss.Name = "MDGlossOverlay"
+        gloss.Size = UDim2.new(1, 0, 1, 0)
+        gloss.Position = UDim2.new(0, 0, 0, 0)
+        gloss.BackgroundColor3 = Color3.new(1, 1, 1)
+        gloss.BackgroundTransparency = 0
+        gloss.BorderSizePixel = 0
+        gloss.Active = false
+        gloss.ZIndex = frame.ZIndex
+        gloss.Parent = frame
+        if radii then
+            local gc = Instance.new("UICorner")
+            ApplyCornerRadii(gc, radii[1], radii[2], radii[3], radii[4])
+            gc.Parent = gloss
+        end
+        local gg = Instance.new("UIGradient")
+        gg.Name = "MDGlossGrad"
+        gg.Rotation = rot or 90
+        gg.Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0.0, topCol or Color3.fromRGB(220, 230, 255)),
+            ColorSequenceKeypoint.new(0.45, Color3.fromRGB(255, 255, 255)),
+            ColorSequenceKeypoint.new(1.0, Color3.fromRGB(0, 0, 0)),
+        })
+        gg.Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0.0, topAlpha or 0.91),
+            NumberSequenceKeypoint.new(0.38, 0.97),
+            NumberSequenceKeypoint.new(0.72, 0.98),
+            NumberSequenceKeypoint.new(1.0, botAlpha or 0.90),
+        })
+        gg.Parent = gloss
+        table.insert(_glossOverlays, { Grad = gg, TopAlpha = topAlpha or 0.91, BotAlpha = botAlpha or 0.90 })
+        return gloss
+    end
+
+    table.insert(Window.RegisteredCustom, {
+        RefreshTheme = function(t)
+            local bright = GetBrightAccent(t)
+            local tint = bright:Lerp(Color3.new(1, 1, 1), 0.45)
+            for _, entry in ipairs(_glossOverlays) do
+                if entry.Grad and entry.Grad.Parent then
+                    entry.Grad.Color = ColorSequence.new({
+                        ColorSequenceKeypoint.new(0.0, tint),
+                        ColorSequenceKeypoint.new(0.45, Color3.fromRGB(255, 255, 255)),
+                        ColorSequenceKeypoint.new(1.0, Color3.fromRGB(0, 0, 0)),
+                    })
+                end
+            end
+        end
+    })
+
     local TopFrameNoise = AddNoise(TopFrame, { CornerRadii = {13, 13, 0, 0} })
+    ApplyMainFrameGloss(TopFrame, {13, 13, 0, 0}, 90, GetBrightAccent(Window.CurrentTheme):Lerp(Color3.new(1, 1, 1), 0.45), 0.87, 0.93)
 
     local MDTextFolder = Instance.new("Folder")
     MDTextFolder.Name = "Text"
@@ -10662,6 +10744,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     LeftFrame.Parent = MainContainer
 
     local LeftFrameNoise = AddNoise(LeftFrame)
+    ApplyMainFrameGloss(LeftFrame, nil, 15, GetBrightAccent(Window.CurrentTheme):Lerp(Color3.new(1, 1, 1), 0.45), 0.91, 0.88)
 
     -- Main content panel background (fills right column all the way to bottom edge)
     local MainFrame = Instance.new("Frame")
@@ -10718,6 +10801,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
     -- Optional Noise Overlay on MainFrame
     local MainFrameNoise = AddNoise(MainFrame, { CornerRadii = {13, 0, 0, 13} })
+    ApplyMainFrameGloss(MainFrame, {13, 0, 0, 13}, 125, GetBrightAccent(Window.CurrentTheme):Lerp(Color3.new(1, 1, 1), 0.45), 0.89, 0.88)
 
     -- Init Spiderweb Background at ZIndex 2 (Above LeftFrame & MainFrame panel backgrounds, below UI contents)
     InitSpiderwebBackground(MainContainer, ScriptUi)
@@ -10942,6 +11026,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     BottomCorner.Parent = BottomFrame
 
     local BottomFrameNoise = AddNoise(BottomFrame, { CornerRadii = {0, 0, 13, 0} })
+    ApplyMainFrameGloss(BottomFrame, {0, 0, 13, 0}, 90, GetBrightAccent(Window.CurrentTheme):Lerp(Color3.new(1, 1, 1), 0.45), 0.90, 0.86)
 
     local lp = LocalPlayer or Players.LocalPlayer
     local uId = lp and lp.UserId or 0
