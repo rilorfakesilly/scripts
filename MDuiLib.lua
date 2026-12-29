@@ -9659,27 +9659,37 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             end
             return self
         end
+        local _childFadeTweens = setmetatable({}, { __mode = "k" })
         toggleData.SyncChildren = function(self, instant)
             local show = (isToggled == true)
             if self.CardFrame and not self.CardFrame.Visible then
                 show = false
             end
 
+            local function cancelFadeTween(o)
+                local prev = _childFadeTweens[o]
+                if prev then
+                    pcall(function() prev:Cancel() end)
+                    _childFadeTweens[o] = nil
+                end
+            end
+
             local function snapshotOrigAlpha(root)
-                local map = root:GetAttribute("MDOrigAlphaSaved") and nil or {}
-                if not map then return end
-                root:SetAttribute("MDOrigAlphaSaved", true)
                 local function save(o)
                     if o:IsA("GuiObject") then
-                        o:SetAttribute("MDOrigBG", o.BackgroundTransparency)
-                        if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
+                        if o:GetAttribute("MDOrigBG") == nil then
+                            o:SetAttribute("MDOrigBG", o.BackgroundTransparency)
+                        end
+                        if (o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox")) and o:GetAttribute("MDOrigTxt") == nil then
                             o:SetAttribute("MDOrigTxt", o.TextTransparency)
                         end
-                        if o:IsA("ImageLabel") or o:IsA("ImageButton") then
+                        if (o:IsA("ImageLabel") or o:IsA("ImageButton")) and o:GetAttribute("MDOrigImg") == nil then
                             o:SetAttribute("MDOrigImg", o.ImageTransparency)
                         end
                     elseif o:IsA("UIStroke") then
-                        o:SetAttribute("MDOrigStr", o.Transparency)
+                        if o:GetAttribute("MDOrigStr") == nil then
+                            o:SetAttribute("MDOrigStr", o.Transparency)
+                        end
                     end
                 end
                 save(root)
@@ -9688,26 +9698,35 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
             local function fadeTree(root, targetAlpha, tInfo, isInstant)
                 local function apply(o)
+                    cancelFadeTween(o)
                     if o:IsA("GuiObject") then
-                        local bg = (targetAlpha == 1) and 1 or (o:GetAttribute("MDOrigBG") or o.BackgroundTransparency)
+                        local origBG = o:GetAttribute("MDOrigBG")
+                        local bg = (targetAlpha == 1) and 1 or (origBG ~= nil and origBG or o.BackgroundTransparency)
                         local props = { BackgroundTransparency = bg }
                         if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
-                            props.TextTransparency = (targetAlpha == 1) and 1 or (o:GetAttribute("MDOrigTxt") or 0)
+                            local origTxt = o:GetAttribute("MDOrigTxt")
+                            props.TextTransparency = (targetAlpha == 1) and 1 or (origTxt ~= nil and origTxt or 0)
                         end
                         if o:IsA("ImageLabel") or o:IsA("ImageButton") then
-                            props.ImageTransparency = (targetAlpha == 1) and 1 or (o:GetAttribute("MDOrigImg") or 0)
+                            local origImg = o:GetAttribute("MDOrigImg")
+                            props.ImageTransparency = (targetAlpha == 1) and 1 or (origImg ~= nil and origImg or 0)
                         end
                         if isInstant then
                             for k, v in pairs(props) do o[k] = v end
                         else
-                            TweenService:Create(o, tInfo, props):Play()
+                            local tw = TweenService:Create(o, tInfo, props)
+                            _childFadeTweens[o] = tw
+                            tw:Play()
                         end
                     elseif o:IsA("UIStroke") then
-                        local st = (targetAlpha == 1) and 1 or (o:GetAttribute("MDOrigStr") or 0.5)
+                        local origStr = o:GetAttribute("MDOrigStr")
+                        local st = (targetAlpha == 1) and 1 or (origStr ~= nil and origStr or 0.5)
                         if isInstant then
                             o.Transparency = st
                         else
-                            TweenService:Create(o, tInfo, { Transparency = st }):Play()
+                            local tw = TweenService:Create(o, tInfo, { Transparency = st })
+                            _childFadeTweens[o] = tw
+                            tw:Play()
                         end
                     end
                 end
@@ -9724,7 +9743,10 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 end
 
                 if objFrame and objFrame:IsA("GuiObject") and objFrame.Parent then
-                    snapshotOrigAlpha(objFrame)
+                    -- Only snapshot original alphas while not already faded out to 1
+                    if not objFrame:GetAttribute("MDChildFadedOut") then
+                        snapshotOrigAlpha(objFrame)
+                    end
                     local origH = objFrame:GetAttribute("MDOrigH")
                     if not origH or origH <= 0 then
                         origH = (objFrame.Size.Y.Offset > 0) and objFrame.Size.Y.Offset or objFrame.AbsoluteSize.Y
@@ -9748,6 +9770,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                         objFrame.Size = UDim2.new(origXScale, origXOff, 0, show and origH or 0)
                         sc.Scale = show and 1 or 0.96
                         fadeTree(objFrame, show and 0 or 1, nil, true)
+                        objFrame:SetAttribute("MDChildFadedOut", not show)
                         objFrame.Visible = show
                     elseif show then
                         local tIn = TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
@@ -9758,18 +9781,21 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                             fadeTree(objFrame, 1, nil, true)
                             objFrame.Visible = true
                         end
+                        objFrame:SetAttribute("MDChildFadedOut", false)
                         TweenService:Create(objFrame, tIn, { Size = UDim2.new(origXScale, origXOff, 0, origH) }):Play()
                         TweenService:Create(sc, tIn, { Scale = 1 }):Play()
                         fadeTree(objFrame, 0, tIn, false)
-                        task.delay(0.25, function()
+                        task.delay(0.26, function()
                             if objFrame and objFrame.Parent and objFrame:GetAttribute("MDVisTok") == tok then
                                 objFrame.ClipsDescendants = false
+                                fadeTree(objFrame, 0, nil, true)
                             end
                         end)
                     else
                         if objFrame.Visible then
                             local tOut = TweenInfo.new(0.20, Enum.EasingStyle.Quart, Enum.EasingDirection.InOut)
                             objFrame.ClipsDescendants = true
+                            objFrame:SetAttribute("MDChildFadedOut", true)
                             TweenService:Create(objFrame, tOut, { Size = UDim2.new(origXScale, origXOff, 0, 0) }):Play()
                             TweenService:Create(sc, tOut, { Scale = 0.96 }):Play()
                             fadeTree(objFrame, 1, tOut, false)
@@ -9798,7 +9824,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 if f and f:IsA("GuiObject") then
                     f:SetAttribute("MDChildOf", toggleName)
                 end
-                self:SyncChildren()
+                self:SyncChildren(true)
             end
             return self
         end
@@ -11301,6 +11327,67 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     SidebarLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
         SidebarScroll.CanvasSize = UDim2.new(0, 0, 0, SidebarLayout.AbsoluteContentSize.Y + 20)
     end)
+
+    -- Dock-style proximity scaling ONLY for sidebar tabs
+    do
+        local TAB_PROX_RANGE = 96     -- vertical radius in unscaled px
+        local TAB_PROX_PAD_X = 36     -- extra horizontal range outside SidebarScroll
+        local TAB_PROX_PAD_Y = 42     -- extra vertical range above/below SidebarScroll
+        local TAB_MAX_BOOST = 0.14    -- max scale boost (1.00 -> 1.14)
+        local TAB_LERP_SPEED = 14     -- smoothing rate
+
+        TrackConn(RunService.RenderStepped:Connect(function(dt)
+            if not MainFrame or not MainFrame.Visible or not ScriptUi or not ScriptUi.Enabled then return end
+            if not SidebarScroll or not SidebarScroll.Parent then return end
+            if not Window.Tabs then return end
+
+            local uiScale = (UIScaleConstraint and UIScaleConstraint.Scale > 0) and UIScaleConstraint.Scale or 1
+            local range = TAB_PROX_RANGE * uiScale
+            local padX = TAB_PROX_PAD_X * uiScale
+            local padY = TAB_PROX_PAD_Y * uiScale
+
+            local m = UserInputService:GetMouseLocation()
+            local ins = GuiService:GetGuiInset()
+            local mx, my = m.X, m.Y - ins.Y
+
+            local sp, ss = SidebarScroll.AbsolutePosition, SidebarScroll.AbsoluteSize
+            local inSidebarRange = (
+                mx >= sp.X - padX and mx <= sp.X + ss.X + padX and
+                my >= sp.Y - padY and my <= sp.Y + ss.Y + padY
+            )
+
+            local alpha = math.clamp((dt or 0.016) * TAB_LERP_SPEED, 0, 1)
+            for _, tabObj in pairs(Window.Tabs) do
+                local cont = tabObj and tabObj.Container
+                if cont and cont.Parent == SidebarScroll and cont.Visible then
+                    local sc = cont:FindFirstChild("MDTabProxScale")
+                    if not sc then
+                        sc = Instance.new("UIScale")
+                        sc.Name = "MDTabProxScale"
+                        sc.Scale = 1
+                        sc.Parent = cont
+                    end
+                    local target = 1
+                    if inSidebarRange then
+                        local cp, cs = cont.AbsolutePosition, cont.AbsoluteSize
+                        local cy = cp.Y + cs.Y * 0.5
+                        local dy = math.abs(my - cy)
+                        if dy < range then
+                            -- Smooth cosine falloff: closest tab is biggest, tapering to 1.0 at range edge
+                            local t = 0.5 * (1 + math.cos(math.pi * (dy / range)))
+                            target = 1 + TAB_MAX_BOOST * t
+                        end
+                    end
+                    local cur = sc.Scale
+                    if math.abs(target - cur) > 0.001 then
+                        sc.Scale = cur + (target - cur) * alpha
+                    elseif cur ~= target then
+                        sc.Scale = target
+                    end
+                end
+            end
+        end))
+    end
 
     SidebarScroll:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
         if ActiveTabGlow and ActiveTabGlow.Visible and Window.ActiveTab then
