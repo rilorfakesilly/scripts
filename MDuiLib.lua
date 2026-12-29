@@ -11333,8 +11333,20 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         local TAB_PROX_RANGE = 96     -- vertical radius in unscaled px
         local TAB_PROX_PAD_X = 36     -- extra horizontal range outside SidebarScroll
         local TAB_PROX_PAD_Y = 42     -- extra vertical range above/below SidebarScroll
-        local TAB_MAX_BOOST = 0.14    -- max scale boost (1.00 -> 1.14)
+        local TAB_MAX_BOOST = 0.11    -- max scale boost (1.00 -> 1.11, fits cleanly inside 196px sidebar)
         local TAB_LERP_SPEED = 14     -- smoothing rate
+
+        TrackConn(UserInputService.InputEnded:Connect(function(inp)
+            if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+                if Window.Tabs then
+                    for _, tObj in pairs(Window.Tabs) do
+                        if tObj and tObj._ProxPressMult and tObj._ProxPressMult ~= 1 then
+                            tObj._ProxPressMult = 1
+                        end
+                    end
+                end
+            end
+        end))
 
         TrackConn(RunService.RenderStepped:Connect(function(dt)
             if not MainFrame or not MainFrame.Visible or not ScriptUi or not ScriptUi.Enabled then return end
@@ -11356,7 +11368,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 my >= sp.Y - padY and my <= sp.Y + ss.Y + padY
             )
 
-            local alpha = math.clamp((dt or 0.016) * TAB_LERP_SPEED, 0, 1)
+            local baseDt = dt or 0.016
             for _, tabObj in pairs(Window.Tabs) do
                 local cont = tabObj and tabObj.Container
                 if cont and cont.Parent == SidebarScroll and cont.Visible then
@@ -11378,6 +11390,10 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                             target = 1 + TAB_MAX_BOOST * t
                         end
                     end
+                    local pressMult = tabObj._ProxPressMult or 1
+                    target = target * pressMult
+                    local speed = (pressMult < 1) and 24 or TAB_LERP_SPEED
+                    local alpha = math.clamp(baseDt * speed, 0, 1)
                     local cur = sc.Scale
                     if math.abs(target - cur) > 0.001 then
                         sc.Scale = cur + (target - cur) * alpha
@@ -12224,7 +12240,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         for name, tab in pairs(Window.Tabs) do
             if tab.Container then
                 local tabH = Window.SidebarCollapsed and 38 or 34
-                TweenService:Create(tab.Container, ease, {Size = UDim2.new(0, targetW - 8, 0, tabH)}):Play()
+                local tabW = Window.SidebarCollapsed and (targetW - 10) or (targetW - 22)
+                TweenService:Create(tab.Container, ease, {Size = UDim2.new(0, tabW, 0, tabH)}):Play()
             end
             if tab.Button then
                 local fullTabName = tostring(tab.Name or name)
@@ -12323,7 +12340,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
         local TabContainer = Instance.new("Frame")
         TabContainer.Name = tabName
-        TabContainer.Size = UDim2.new(0, 186, 0, 34)
+        TabContainer.Size = UDim2.new(0, 174, 0, 34)
         TabContainer.BackgroundTransparency = 1
         TabContainer.LayoutOrder = layoutOrder or (totalTabs + 1)
         TabContainer.Parent = SidebarScroll
@@ -12411,12 +12428,16 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
             TrackConn(TabIconBox.InputBegan:Connect(function(input)
                 if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                    local tObj = Window.Tabs and Window.Tabs[tabName]
+                    if tObj then tObj._ProxPressMult = 0.92 end
                     PlayClickSFX()
                     SwitchTab(tabName)
                 end
             end))
             TrackConn(TabIcon.InputBegan:Connect(function(input)
                 if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                    local tObj = Window.Tabs and Window.Tabs[tabName]
+                    if tObj then tObj._ProxPressMult = 0.92 end
                     PlayClickSFX()
                     SwitchTab(tabName)
                 end
@@ -16263,6 +16284,15 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             end
         end))
 
+        TrackConn(TabButton.MouseButton1Down:Connect(function()
+            TabObj._ProxPressMult = 0.92
+        end))
+        TrackConn(TabButton.MouseButton1Up:Connect(function()
+            TabObj._ProxPressMult = 1
+        end))
+        TrackConn(TabButton.MouseLeave:Connect(function()
+            TabObj._ProxPressMult = 1
+        end))
         TrackConn(TabButton.MouseButton1Click:Connect(function()
             PlayClickSFX()
             SwitchTab(tabName)
