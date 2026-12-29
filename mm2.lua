@@ -309,12 +309,34 @@ local function trackThread(thr)
     return thr
 end
 
+local originalCharacterCollisions = setmetatable({}, { __mode = "k" })
+
+local function saveCharacterCollisions(char)
+    char = char or LocalPlayer.Character
+    if not char then return end
+    for _, p in ipairs(char:GetDescendants()) do
+        if p:IsA("BasePart") then
+            if p.Name == "KillAuraZone" or p.Name == "OrbitingOrb" then
+                originalCharacterCollisions[p] = false
+            elseif originalCharacterCollisions[p] == nil then
+                originalCharacterCollisions[p] = p.CanCollide
+            end
+        end
+    end
+end
+
 local function restoreCharacterCollision(char)
     char = char or LocalPlayer.Character
     if not char then return end
     for _, p in ipairs(char:GetDescendants()) do
         if p:IsA("BasePart") then
-            p.CanCollide = (p.Name ~= "HumanoidRootPart")
+            if p.Name == "KillAuraZone" or p.Name == "OrbitingOrb" or p:FindFirstAncestorOfClass("Accessory") then
+                p.CanCollide = false
+            elseif originalCharacterCollisions[p] ~= nil then
+                p.CanCollide = originalCharacterCollisions[p]
+            else
+                p.CanCollide = (p.Name == "Head" or p.Name == "Torso" or p.Name == "UpperTorso" or p.Name == "LowerTorso")
+            end
         end
     end
 end
@@ -375,6 +397,7 @@ local function doCleanup()
     state.isFlinging = false
 
     if camlockConn then pcall(function() camlockConn:Disconnect() end) camlockConn = nil end
+    pcall(function() RunService:UnbindFromRenderStep("MD_Camlock") end)
     if currentCustomSky then
         pcall(function() currentCustomSky:Destroy() end)
         currentCustomSky = nil
@@ -446,12 +469,10 @@ local function doCleanup()
         if char then
             for _, p in ipairs(char:GetDescendants()) do
                 if p:IsA("BasePart") then
-                    pcall(function()
-                        p.Anchored = false
-                        p.CanCollide = (p.Name ~= "HumanoidRootPart")
-                    end)
+                    pcall(function() p.Anchored = false end)
                 end
             end
+            restoreCharacterCollision(char)
         end
     end)
 
@@ -3816,6 +3837,30 @@ Window = Library:CreateWindow({
     LanguageSelector = true,
     Translations = {
         Russian = {
+            -- Newly added UI strings, descriptions & Info popovers
+            ["Aimbot snap"] = "Аимбот-снап",
+            ["MorningDrift MM2"] = "MorningDrift MM2",
+            ["Playback speed"] = "Скорость воспроизведения",
+            ["Prediction mode"] = "Режим предикта",
+            ["Preview sound"] = "Предпросмотр звука",
+            ["Raycast tracer"] = "Трассер рейкаста",
+            ["Automatically snaps camera to weapon holder (murderer/sheriff)"] = "Автоматически наводит камеру на игрока с оружием (убийца/шериф)",
+            ["Always hits murderer with gun (no FOV needed)"] = "Всегда попадает по убийце из пистолета (без FOV)",
+            ["Shoots through walls with infinite map range"] = "Стреляет сквозь стены на бесконечной дистанции",
+            ["Stretches a red 0.5 transparency part from start to aim point"] = "Протягивает красную линию от ствола до точки прицеливания",
+            ["Lead moving targets horizontally (default 0.2)"] = "Упреждение движущейся цели по горизонтали (по умолчанию 0.2)",
+            ["Lead jumping/falling targets vertically (default 0.2)"] = "Упреждение цели при прыжке/падении (по умолчанию 0.2)",
+            ["Locks your camera onto the nearest player in view. Press the keybind to toggle on/off."] = "Фиксирует камеру на ближайшем игроке в поле зрения. Нажмите бинд для вкл/выкл.",
+            ["Locks your camera onto the nearest player in view. Synced with the Player tab toggle."] = "Фиксирует камеру на ближайшем игроке в поле зрения. Синхронизировано с вкладкой Игрок.",
+            ["Snaps your camera toward the murderer or sheriff whenever they are visible on screen."] = "Наводит камеру на убийцу или шерифа, когда они видны на экране.",
+            ["Shows the exact red range disc around your character so you can see who is in range."] = "Показывает точный красный круг радиуса вокруг персонажа.",
+            ["can be used as visual decor or to mark the zone"] = "можно использовать как декор или для обозначения зоны",
+            ["partly broken"] = "частично сломано",
+            ["Overrides your walkspeed or movement velocity using the method selected below."] = "Переопределяет скорость передвижения выбранным ниже методом.",
+            ["Lets you fly freely through the map with noclip enabled while active."] = "Позволяет свободно летать по карте с включённым ноклипом.",
+            ["Redirects sheriff gun shots toward the murderer automatically when you fire."] = "Автоматически перенаправляет выстрелы шерифа в убийцу.",
+            ["Aims your gun or knife toward the target without visibly snapping your camera."] = "Наводит пистолет или нож на цель без видимого дёргания камеры.",
+
             -- Tabs
             ["Main"] = "Главная",
             ["Autofarm"] = "Автофарм",
@@ -5908,18 +5953,20 @@ end
 -- lock camera orient toward target head
 
 local function getCamlockTarget()
+    local cam = Workspace.CurrentCamera
+    if not cam then return nil end
     local shortest = math.huge
     local result = nil
     local mouseLoc = UserInputService:GetMouseLocation()
-    for _, p in pairs(Players:GetPlayers()) do
+    for _, p in ipairs(Players:GetPlayers()) do
         if p ~= LocalPlayer and isPlayerAlive(p) then
             local char = p.Character
             local hum  = char and char:FindFirstChildOfClass("Humanoid")
             if char and hum and hum.Health > 0 then
-                local part = char:FindFirstChild(camlockSettings.bodyPartSelected) or char:FindFirstChild("HumanoidRootPart")
+                local part = char:FindFirstChild(camlockSettings.bodyPartSelected) or char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart")
                 if part then
-                    local sp, onScreen = CurrentCamera:WorldToViewportPoint(part.Position)
-                    if onScreen then
+                    local sp, onScreen = cam:WorldToViewportPoint(part.Position)
+                    if onScreen or sp.Z > 0 then
                         local dist = (Vector2.new(sp.X, sp.Y) - mouseLoc).Magnitude
                         if dist < shortest then
                             shortest = dist
@@ -5934,8 +5981,10 @@ local function getCamlockTarget()
 end
 
 local function updateCamlock()
-    if not camlockSettings.aimLockEnabled then return end
-    
+    if state.unloaded or not camlockSettings.aimLockEnabled then return end
+    local cam = Workspace.CurrentCamera
+    if not cam then return end
+
     local tp = camlockSettings.targetPlayer
     local char = tp and tp.Character
     local hum  = char and char:FindFirstChildOfClass("Humanoid")
@@ -5949,14 +5998,20 @@ local function updateCamlock()
     end
 
     if tp and char and hum and hum.Health > 0 then
-        local part = char:FindFirstChild(camlockSettings.bodyPartSelected) or char:FindFirstChild("HumanoidRootPart")
+        local part = char:FindFirstChild(camlockSettings.bodyPartSelected) or char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart")
         if part then
             local rawPos = part.Position
             local predH, predV, mode = getCamlockPred()
-            local predicted = calculateAimPosition(rawPos, part, predH, predV, mode)
-            local goalCF    = CFrame.new(CurrentCamera.CFrame.Position, predicted)
-            local alpha     = math.clamp(1 - camlockSettings.smoothingFactor, 0.05, 1)
-            CurrentCamera.CFrame = CurrentCamera.CFrame:Lerp(goalCF, alpha)
+            local okPred, predicted = pcall(calculateAimPosition, rawPos, part, predH, predV, mode)
+            if not okPred or typeof(predicted) ~= "Vector3" then
+                predicted = rawPos
+            end
+            local camPos = cam.CFrame.Position
+            if (predicted - camPos).Magnitude > 0.1 then
+                local goalCF = CFrame.new(camPos, predicted)
+                local alpha  = math.clamp(1 - (tonumber(camlockSettings.smoothingFactor) or 0.2), 0.05, 1)
+                cam.CFrame = cam.CFrame:Lerp(goalCF, alpha)
+            end
         end
     end
 end
@@ -5966,8 +6021,11 @@ local function toggleCamlockConnection(enabled)
         pcall(function() camlockConn:Disconnect() end)
         camlockConn = nil
     end
+    pcall(function() RunService:UnbindFromRenderStep("MD_Camlock") end)
     if enabled and not state.unloaded then
-        camlockConn = RunService.RenderStepped:Connect(updateCamlock)
+        pcall(function()
+            RunService:BindToRenderStep("MD_Camlock", Enum.RenderPriority.Camera.Value + 1, updateCamlock)
+        end)
     end
 end
 
@@ -6304,14 +6362,22 @@ local function setNoclip(enabled)
         if not (state.autofarmEnabled or state.flightEnabled or state.isFlinging or state.autoTakeGun) then
             return
         end
+        saveCharacterCollisions(LocalPlayer.Character)
         noclipConn = RunService.Stepped:Connect(function()
             local char = LocalPlayer.Character
             if char then
                 local hum = char:FindFirstChildOfClass("Humanoid")
                 if hum and hum.Health > 0 then
                     for _, p in ipairs(char:GetDescendants()) do
-                        if p:IsA("BasePart") and p.Name ~= "OrbitingOrb" then
-                            p.CanCollide = false
+                        if p:IsA("BasePart") then
+                            if p.Name == "KillAuraZone" or p.Name == "OrbitingOrb" then
+                                p.CanCollide = false
+                            else
+                                if originalCharacterCollisions[p] == nil then
+                                    originalCharacterCollisions[p] = p.CanCollide
+                                end
+                                p.CanCollide = false
+                            end
                         end
                     end
                 end
@@ -7851,6 +7917,7 @@ local standardEmotes = {
     ["Gangnam Style"]    = "rbxassetid://129764254213842",
 }
 
+local _suppressEmoteStoppedCb = false
 stopEmote = function()
     if currentEmoteTrack then
         pcall(function() currentEmoteTrack:Stop() end)
@@ -7867,10 +7934,15 @@ stopEmote = function()
             pcall(function() pe:FireServer("") end)
         end
     end
+    if not _suppressEmoteStoppedCb and state._onEmoteStopped then
+        pcall(state._onEmoteStopped)
+    end
 end
 
 playEmote = function(emoteNameOrId)
+    _suppressEmoteStoppedCb = true
     stopEmote()
+    _suppressEmoteStoppedCb = false
     if not emoteNameOrId or emoteNameOrId == "" then return end
 
     local char = LocalPlayer.Character
@@ -11991,6 +12063,7 @@ local function _buildScriptUI()
     -- bind speed toggle to slider value
     Tabs.Player:AddToggle("SpeedEnabled", {
         Title = "Speed",
+        Info = "Overrides your walkspeed or movement velocity using the method selected below.",
         Default = false,
         DefaultBind = Enum.KeyCode.V,
         Slider = {
@@ -12161,6 +12234,7 @@ local function _buildScriptUI()
     -- fly character along camera look direction
     Tabs.Player:AddToggle("FlightEnabled", {
         Title = "Flight",
+        Info = "Lets you fly freely through the map with noclip enabled while active.",
         Default = false,
         DefaultBind = Enum.KeyCode.C,
         Slider = {
@@ -12257,6 +12331,7 @@ local function _buildScriptUI()
             Id = "CamlockEnabled",
             Type = "Toggle",
             Title = "Camlock",
+            Info = "Locks your camera onto the nearest player in view. Press the keybind to toggle on/off.",
             Default = false,
             DefaultBind = Enum.KeyCode.Q,
             Slider = {
@@ -12270,6 +12345,8 @@ local function _buildScriptUI()
                 end
             },
             Callback = function(v)
+                if state._syncingCamlock then return end
+                state._syncingCamlock = true
                 state.camlockEnabled = v
                 camlockSettings.aimLockEnabled = v
                 camlockSettings.isLockedOn = v
@@ -12280,11 +12357,12 @@ local function _buildScriptUI()
                 end
                 toggleCamlockConnection(v)
                 if mobileCamlockBtn and mobileCamlockBtn.GetState and mobileCamlockBtn:GetState() ~= v then
-                    mobileCamlockBtn:SetState(v, false)
+                    pcall(function() mobileCamlockBtn:SetState(v, false) end)
                 end
                 if Options and Options.CameraCamlockEnabled and Options.CameraCamlockEnabled.Value ~= v then
-                    Options.CameraCamlockEnabled:SetValue(v, false)
+                    pcall(function() Options.CameraCamlockEnabled:SetValue(v, false) end)
                 end
+                state._syncingCamlock = false
             end
         },
 
@@ -12293,6 +12371,7 @@ local function _buildScriptUI()
             Type = "Toggle",
             Title = "Aimbot snap",
             Description = "Automatically snaps camera to weapon holder (murderer/sheriff)",
+            Info = "Snaps your camera toward the murderer or sheriff whenever they are visible on screen.",
             Default = false,
             Callback = function(v)
                 state.aimbotEnabled = v
@@ -12682,6 +12761,7 @@ local function _buildScriptUI()
         {
             Id = "KillAuraVisible",
             Title = "Kill aura zone visible",
+            Info = "Shows the exact red range disc around your character so you can see who is in range.",
             Default = true,
             Callback = function(v)
                 state.killAuraVisible = v
@@ -12689,7 +12769,7 @@ local function _buildScriptUI()
         }
     })
 
-    Tabs.Murderer:AddDropdown("KillAuraType", {
+    local kaTypeDrop = Tabs.Murderer:AddDropdown("KillAuraType", {
         Title = "Kill aura type",
         Values = { "Stab", "Throw" },
         Default = "Stab",
@@ -12697,11 +12777,21 @@ local function _buildScriptUI()
             state.killAuraType = v
         end
     })
+    do
+        local kaParent = Window.RegisteredToggles and Window.RegisteredToggles["KillAuraEnabled"]
+        if kaParent and kaParent.AddChild then
+            if Window.RegisteredToggles["KillAuraVisible"] then
+                kaParent:AddChild(Window.RegisteredToggles["KillAuraVisible"])
+            end
+            if kaTypeDrop then kaParent:AddChild(kaTypeDrop) end
+        end
+    end
 
     Tabs.Murderer:AddSection("Kill aura circle")
 
     Tabs.Murderer:AddToggle("KillAuraParticleEnabled", {
         Title = "Kill aura circle",
+        Info = "can be used as visual decor or to mark the zone",
         Default = false,
         Callback = function(v)
             state.killAuraParticleEnabled = v
@@ -13017,6 +13107,7 @@ local function _buildScriptUI()
             Id = "AutoAimEnabled",
             Type = "Toggle",
             Title = "Auto aim",
+            Info = "Redirects sheriff gun shots toward the murderer automatically when you fire.",
             Description = "Always hits murderer with gun (no FOV needed)",
             Default = false,
             Callback = function(v)
@@ -13114,6 +13205,7 @@ local function _buildScriptUI()
             Id = "SilentAimEnabled",
             Type = "Toggle",
             Title = "Silent aim",
+            Info = "Aims your gun or knife toward the target without visibly snapping your camera.",
             Default = false,
             Callback = function(v)
                 silentAimConfig.enabled = v
@@ -15545,6 +15637,7 @@ end))
     Tabs.Visuals:AddSection("Value calculator")
     Tabs.Visuals:AddToggle("ValueCalculatorEnabled", {
         Title = "Trade & inventory values",
+        Info = "partly broken",
         Default = true,
         Callback = function(v)
             state.valueCalculatorEnabled = v
@@ -15553,18 +15646,18 @@ end))
 
     Tabs.Visuals:AddSection("Player esp")
 
-    -- group visual tracking checkboxes
+    -- group visual tracking checkboxes (parent/child: sub-options hide while Enable ESP is off)
     Tabs.Visuals:AddToggleGroup({
         { Name = "Enable ESP", Default = false, Callback = function(v) state.espEnabled = v end },
-        { Name = "Esp chams", Default = true, Callback = function(v) state.chamsEnabled = v end },
-        { Name = "Esp box", Default = false, Callback = function(v) state.boxEspEnabled = v end },
-        { Name = "Esp skeleton", Default = false, Callback = function(v) state.skeletonEspEnabled = v end },
-        { Name = "Esp name", Default = true, Callback = function(v) state.nameEspEnabled = v end },
-        { Name = "Esp role", Default = true, Callback = function(v) state.roleEspEnabled = v end },
-        { Name = "Gun ESP", Default = true, Callback = function(v) state.gunEspEnabled = v end }
+        { Name = "Esp chams", Default = true, ParentToggle = "Enable ESP", Callback = function(v) state.chamsEnabled = v end },
+        { Name = "Esp box", Default = false, ParentToggle = "Enable ESP", Callback = function(v) state.boxEspEnabled = v end },
+        { Name = "Esp skeleton", Default = false, ParentToggle = "Enable ESP", Callback = function(v) state.skeletonEspEnabled = v end },
+        { Name = "Esp name", Default = true, ParentToggle = "Enable ESP", Callback = function(v) state.nameEspEnabled = v end },
+        { Name = "Esp role", Default = true, ParentToggle = "Enable ESP", Callback = function(v) state.roleEspEnabled = v end },
+        { Name = "Gun ESP", Default = true, ParentToggle = "Enable ESP", Callback = function(v) state.gunEspEnabled = v end }
     })
 
-    Tabs.Visuals:AddDropdown("SkeletonColorMode", {
+    local skelColorDrop = Tabs.Visuals:AddDropdown("SkeletonColorMode", {
         Title = "Skeleton color mode",
         Values = {"Normal", "Shift", "Gradient", "Rainbow"},
         Default = "Normal",
@@ -15572,16 +15665,23 @@ end))
             state.skeletonColorMode = v
         end
     })
+    local espParent = Window.RegisteredToggles and Window.RegisteredToggles["Enable ESP"]
+    local function attachToEsp(obj)
+        if espParent and espParent.AddChild and obj then
+            espParent:AddChild(obj)
+        end
+    end
+    attachToEsp(skelColorDrop)
 
-    Tabs.Visuals:AddToggle("SkeletonUseRoleColor", {
+    attachToEsp(Tabs.Visuals:AddToggle("SkeletonUseRoleColor", {
         Title = "Skeleton use role color",
         Default = true,
         Callback = function(v)
             state.skeletonUseRoleColor = v
         end
-    })
+    }))
 
-    Tabs.Visuals:AddGroup({
+    local skelColors = Tabs.Visuals:AddGroup({
         {
             Id = "SkeletonColor1",
             Type = "ColorPicker",
@@ -15597,8 +15697,11 @@ end))
             Callback = function(c) state.skeletonColor2 = c end
         }
     })
+    if type(skelColors) == "table" then
+        for _, cObj in pairs(skelColors) do attachToEsp(cObj) end
+    end
 
-    Tabs.Visuals:AddSlider("SkeletonThickness", {
+    attachToEsp(Tabs.Visuals:AddSlider("SkeletonThickness", {
         Title = "Skeleton line thickness",
         Min = 1,
         Max = 4,
@@ -15608,9 +15711,9 @@ end))
         Callback = function(v)
             state.skeletonThickness = v
         end
-    })
+    }))
 
-    Tabs.Visuals:AddSlider("SkeletonTransparency", {
+    attachToEsp(Tabs.Visuals:AddSlider("SkeletonTransparency", {
         Title = "Skeleton transparency",
         Min = 0,
         Max = 1,
@@ -15620,9 +15723,9 @@ end))
         Callback = function(v)
             state.skeletonTransparency = v
         end
-    })
+    }))
 
-    Tabs.Visuals:AddSlider("ESPMaxDistance", {
+    attachToEsp(Tabs.Visuals:AddSlider("ESPMaxDistance", {
         Title = "Esp max render distance",
         Min = 100,
         Max = 5000,
@@ -15631,16 +15734,16 @@ end))
         Callback = function(v)
             state.espMaxDistance = v
         end
-    })
+    }))
 
-    Tabs.Visuals:AddDropdown("ChamsMode", {
+    attachToEsp(Tabs.Visuals:AddDropdown("ChamsMode", {
         Title = "Chams mode",
         Values = {"Highlight", "Glow Outline", "Fill Only", "Box Adornment"},
         Default = "Highlight",
         Callback = function(v)
             state.chamsMode = v
         end
-    })
+    }))
 
     Tabs.Visuals:AddGroup({
         {
@@ -17080,22 +17183,32 @@ end))
         end
     })
 
-    Tabs.Animations:AddButtonRow({
-        {
-            Text = "Play emote",
-            Icon = "play",
-            Callback = function()
+    local emotePlayBtn
+    local function setEmoteBtnLabel(isPlaying)
+        if emotePlayBtn and emotePlayBtn.SetText then
+            local key = isPlaying and "Stop emote" or "Play emote"
+            emotePlayBtn:SetText((Window.Translate and Window:Translate(key)) or key)
+        end
+    end
+    emotePlayBtn = Tabs.Animations:AddToggleButton({
+        Title = "Play emote",
+        Default = false,
+        Callback = function(on)
+            if on then
+                setEmoteBtnLabel(true)
                 playEmote(state.selectedEmote)
-            end
-        },
-        {
-            Text = "Stop emote",
-            Icon = "square",
-            Callback = function()
+            else
                 stopEmote()
+                setEmoteBtnLabel(false)
             end
-        }
-    }, 28)
+        end
+    })
+    state._onEmoteStopped = function()
+        if emotePlayBtn and emotePlayBtn.Get and emotePlayBtn:Get() then
+            emotePlayBtn:Set(false, true)
+        end
+        setEmoteBtnLabel(false)
+    end
 
     Tabs.Animations:AddCheckbox("EmoteStopOnMove", {
         Title = "Stop on move",
@@ -17684,8 +17797,8 @@ Tabs.World:AddSection("Skybox")
             Id = "CameraCamlockEnabled",
             Type = "Toggle",
             Title = "Camlock",
+            Info = "Locks your camera onto the nearest player in view. Synced with the Player tab toggle.",
             Default = false,
-            DefaultBind = Enum.KeyCode.Q,
             Slider = {
                 Title = "Camlock smoothness",
                 Min = 0,
@@ -17697,6 +17810,8 @@ Tabs.World:AddSection("Skybox")
                 end
             },
             Callback = function(v)
+                if state._syncingCamlock then return end
+                state._syncingCamlock = true
                 state.camlockEnabled = v
                 camlockSettings.aimLockEnabled = v
                 camlockSettings.isLockedOn = v
@@ -17707,11 +17822,12 @@ Tabs.World:AddSection("Skybox")
                 end
                 toggleCamlockConnection(v)
                 if mobileCamlockBtn and mobileCamlockBtn.GetState and mobileCamlockBtn:GetState() ~= v then
-                    mobileCamlockBtn:SetState(v, false)
+                    pcall(function() mobileCamlockBtn:SetState(v, false) end)
                 end
                 if Options and Options.CamlockEnabled and Options.CamlockEnabled.Value ~= v then
-                    Options.CamlockEnabled:SetValue(v, false)
+                    pcall(function() Options.CamlockEnabled:SetValue(v, false) end)
                 end
+                state._syncingCamlock = false
             end
         },
 
