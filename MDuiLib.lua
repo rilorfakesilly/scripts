@@ -5699,6 +5699,66 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         return Color3.fromHSV(h, math.clamp(s * 1.35 + 0.15, 0, 1), math.clamp(v * 1.15 + 0.20, 0, 1))
     end
 
+    local function ApplyIconTheme(img, theme, isMuted)
+        if not img or not img.Parent or not img:IsA("ImageLabel") then return end
+        local t = theme or Window.CurrentTheme
+        local mg = t and t.MinGradient
+        local useGrad = false
+        local c1, c2
+        if type(mg) == "table" and #mg >= 2 and typeof(mg[1]) == "Color3" and typeof(mg[#mg]) == "Color3" then
+            c1, c2 = mg[1], mg[#mg]
+            local diff = math.abs(c1.R - c2.R) + math.abs(c1.G - c2.G) + math.abs(c1.B - c2.B)
+            local _, s1 = c1:ToHSV()
+            local _, s2 = c2:ToHSV()
+            -- Use gradient only for colorful/distinct multi-tone themes; plain 1-color for monochrome themes
+            if diff > 0.28 and (s1 > 0.18 or s2 > 0.18) then
+                useGrad = true
+            end
+        end
+        local existing = img:FindFirstChild("MDIconThemeGrad")
+        if useGrad then
+            if isMuted then
+                local sub = (t and t.SubText) or Color3.fromRGB(160, 165, 180)
+                c1 = c1:Lerp(sub, 0.42)
+                c2 = c2:Lerp(sub, 0.42)
+            end
+            img.ImageColor3 = Color3.new(1, 1, 1)
+            if not existing then
+                existing = Instance.new("UIGradient")
+                existing.Name = "MDIconThemeGrad"
+                existing.Rotation = 135
+                existing.Parent = img
+            end
+            existing.Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0.0, c1),
+                ColorSequenceKeypoint.new(1.0, c2),
+            })
+            existing.Enabled = true
+        else
+            if existing then existing.Enabled = false end
+            img.ImageColor3 = isMuted and GetMutedAccent(t) or GetBrightAccent(t)
+        end
+    end
+
+    local _themedIcons = setmetatable({}, { __mode = "k" })
+    local function RegisterThemedIcon(img, getMuted)
+        if not img then return end
+        _themedIcons[img] = getMuted or false
+        ApplyIconTheme(img, Window.CurrentTheme, type(getMuted) == "function" and getMuted() or (getMuted == true))
+    end
+    Window.RegisteredCustom = Window.RegisteredCustom or {}
+    table.insert(Window.RegisteredCustom, {
+        RefreshTheme = function(t)
+            for img, getMuted in pairs(_themedIcons) do
+                if img and img.Parent then
+                    ApplyIconTheme(img, t, type(getMuted) == "function" and getMuted() or (getMuted == true))
+                else
+                    _themedIcons[img] = nil
+                end
+            end
+        end
+    })
+
     -- Builds the card-style content: [icon] text ........ arrow
     local function BuildMDButtonContent(BtnFrame, text, iconName, isSmall, showArrow, z, textName)
         local theme = Window.CurrentTheme
@@ -5787,6 +5847,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             Icon.ScaleType = Enum.ScaleType.Fit
             Icon.ZIndex = z + 1
             Icon.Parent = IconBox
+            RegisterThemedIcon(Icon, false)
         end
 
         local Arrow = nil
@@ -5801,6 +5862,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             Arrow.ImageColor3 = GetButtonArrowColor(theme, false)
             Arrow.ZIndex = z
             Arrow.Parent = BtnFrame
+            RegisterThemedIcon(Arrow, false)
 
             -- fallback if the asset fails to load: rotated chevron
             task.delay(3, function()
@@ -10113,9 +10175,6 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
     local _initAccent = GetBrightAccent(Window.CurrentTheme):Lerp(Color3.new(1, 1, 1), 0.2)
     local TopFrameNoise = AddNoise(TopFrame, { CornerRadii = {13, 13, 0, 0} })
-    -- TopFrame: subtle top rim fade + bottom hairline divider
-    AddEdgeFade(TopFrame, "TopRimFade", UDim2.new(1, 0, 0, 10), UDim2.new(0, 0, 0, 0), Vector2.new(0, 0), 90, _initAccent, 0.88, 1.0, {13, 13, 0, 0}, false)
-    AddEdgeFade(TopFrame, "TopBottomLine", UDim2.new(1, -24, 0, 1), UDim2.new(0.5, 0, 1, -1), Vector2.new(0.5, 0), 0, _initAccent, 0.72, 0.45, nil, true)
 
     local MDTextFolder = Instance.new("Folder")
     MDTextFolder.Name = "Text"
@@ -10861,33 +10920,87 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     Window.SidebarIndicatorLayer = SidebarIndicatorLayer
     Window.ActiveTabGlow = ActiveTabGlow
 
-    local function ApplyTabGlowState(tab, mode)
+    local function BuildTabWipeSequence(progress, baseAlpha)
+        -- progress: 0 = hidden (all 1.0), 1 = full resting fade ([0..0.65] at baseAlpha -> 1.0 at 1.0)
+        progress = math.clamp(progress, 0, 1)
+        if progress <= 0.001 then
+            return NumberSequence.new(1.0)
+        elseif progress >= 0.999 then
+            return NumberSequence.new({
+                NumberSequenceKeypoint.new(0.0, baseAlpha),
+                NumberSequenceKeypoint.new(0.65, baseAlpha),
+                NumberSequenceKeypoint.new(1.0, 1.0),
+            })
+        end
+        local solidEnd = math.clamp(progress * 0.65, 0.0, 0.98)
+        local fadeEnd = math.clamp(progress, solidEnd + 0.01, 1.0)
+        local pts = {}
+        table.insert(pts, NumberSequenceKeypoint.new(0.0, baseAlpha))
+        if solidEnd > 0.005 then
+            table.insert(pts, NumberSequenceKeypoint.new(solidEnd, baseAlpha))
+        end
+        table.insert(pts, NumberSequenceKeypoint.new(fadeEnd, 1.0))
+        if fadeEnd < 0.995 then
+            table.insert(pts, NumberSequenceKeypoint.new(1.0, 1.0))
+        end
+        return NumberSequence.new(pts)
+    end
+
+    local function ApplyTabGlowState(tab, mode, instant)
         if not tab or not tab.HoverGlow then return end
         local glow = tab.HoverGlow
         local grad = tab.HoverGradient
         local accent = (Window.CurrentTheme and Window.CurrentTheme.ButtonBG) or Color3.fromRGB(110, 150, 255)
         glow.BackgroundColor3 = accent
         glow.ZIndex = 1
-        if Window.SidebarCollapsed or mode == "none" then
+
+        tab._GlowToken = (tab._GlowToken or 0) + 1
+        local token = tab._GlowToken
+
+        if Window.SidebarCollapsed then
             glow.BackgroundTransparency = 1
+            tab._GlowProgress = 0
             return
         end
-        if grad then
-            if mode == "active" then
-                grad.Transparency = NumberSequence.new({
-                    NumberSequenceKeypoint.new(0.0, 0.78),
-                    NumberSequenceKeypoint.new(0.65, 0.78),
-                    NumberSequenceKeypoint.new(1.0, 1.0)
-                })
-            else
-                grad.Transparency = NumberSequence.new({
-                    NumberSequenceKeypoint.new(0.0, 0.90),
-                    NumberSequenceKeypoint.new(0.65, 0.90),
-                    NumberSequenceKeypoint.new(1.0, 1.0)
-                })
+
+        local targetAlpha = (mode == "active") and 0.78 or 0.90
+        local targetProgress = (mode == "none") and 0 or 1
+
+        if not grad or instant then
+            tab._GlowProgress = targetProgress
+            tab._GlowAlpha = targetAlpha
+            if grad then
+                grad.Transparency = BuildTabWipeSequence(targetProgress, targetAlpha)
             end
+            glow.BackgroundTransparency = (targetProgress <= 0) and 1 or 0
+            return
         end
+
+        local startProgress = tab._GlowProgress or ((glow.BackgroundTransparency < 0.99) and 1 or 0)
+        local startAlpha = tab._GlowAlpha or targetAlpha
+        local dur = (targetProgress > startProgress) and 0.24 or 0.20
         glow.BackgroundTransparency = 0
+        tab._GlowAlpha = targetAlpha
+
+        task.spawn(function()
+            local t0 = os.clock()
+            while token == tab._GlowToken and glow and glow.Parent and grad and grad.Parent do
+                local raw = math.clamp((os.clock() - t0) / dur, 0, 1)
+                local eased = 1 - (1 - raw) ^ 3 -- cubic out
+                local p = startProgress + (targetProgress - startProgress) * eased
+                local a = startAlpha + (targetAlpha - startAlpha) * eased
+                tab._GlowProgress = p
+                grad.Transparency = BuildTabWipeSequence(p, a)
+                if raw >= 1 then break end
+                RunService.RenderStepped:Wait()
+            end
+            if token == tab._GlowToken and glow and glow.Parent then
+                tab._GlowProgress = targetProgress
+                if targetProgress <= 0 then
+                    glow.BackgroundTransparency = 1
+                end
+            end
+        end)
     end
 
     local function UpdateActiveTabIndicator(instant)
@@ -10897,7 +11010,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         for tName, tObj in pairs(Window.Tabs) do
             if tObj and tObj.HoverGlow then
                 local isAct = (Window.ActiveTab == tName or Window.ActiveTab == tObj.Name)
-                ApplyTabGlowState(tObj, isAct and "active" or "none")
+                ApplyTabGlowState(tObj, isAct and "active" or "none", true)
             end
         end
     end
@@ -11911,6 +12024,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             TabIcon.Visible = true
             TabIcon.ZIndex = 6
             TabIcon.Parent = TabIconBox
+            RegisterThemedIcon(TabIcon, function() return Window.ActiveTab ~= tabName end)
 
             TrackConn(TabIconBox.InputBegan:Connect(function(input)
                 if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
