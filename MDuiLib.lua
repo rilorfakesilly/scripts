@@ -9800,133 +9800,14 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         end
     end
 
-    local BackgroundDOF = Instance.new("DepthOfFieldEffect")
-    BackgroundDOF.Name = "ScriptHubDOF"
-    BackgroundDOF.FocusDistance = 2.5
-    BackgroundDOF.InFocusRadius = 0
-    BackgroundDOF.NearIntensity = 1.0
-    BackgroundDOF.FarIntensity = 0.0
-    BackgroundDOF.Enabled = false -- Disabled during loading screen
-    BackgroundDOF.Parent = Lighting
-
-    local LocalUIBlurPart = Instance.new("Part")
-    LocalUIBlurPart.Name = "LocalUIBlurPart"
-    LocalUIBlurPart.Material = Enum.Material.Glass
-    LocalUIBlurPart.Transparency = 1 -- Fully transparent during loading screen
-    LocalUIBlurPart.Color = Color3.fromRGB(255, 255, 255)
-    LocalUIBlurPart.CastShadow = false
-    LocalUIBlurPart.CanCollide = false
-    LocalUIBlurPart.CanTouch = false
-    LocalUIBlurPart.CanQuery = false
-    LocalUIBlurPart.Archivable = false
-    LocalUIBlurPart.Anchored = true
-    LocalUIBlurPart.Size = Vector3.new(1, 1, 0.01)
-    LocalUIBlurPart.CFrame = CFrame.new(0, 999999, 0)
-    LocalUIBlurPart.Parent = workspace
-
-    Window.BackgroundDOF = BackgroundDOF
-    Window.LocalUIBlurPart = LocalUIBlurPart
-
-    local GuiService = game:GetService("GuiService")
-    local function UpdateLocalUIBlur()
-        if not Window.BackgroundBlurEnabled or not ScriptUi or not ScriptUi.Enabled or not MainContainer or not MainContainer.Parent or not LocalUIBlurPart or not LocalUIBlurPart.Parent then
-            if LocalUIBlurPart and LocalUIBlurPart.Parent then
-                LocalUIBlurPart.Transparency = 1
-                LocalUIBlurPart.CFrame = CFrame.new(0, 999999, 0)
-            end
-            if BackgroundDOF and BackgroundDOF.Parent then
-                BackgroundDOF.Enabled = false
-            end
-            return
-        end
-
-        local Camera = workspace.CurrentCamera
-        if not Camera or not Camera.FieldOfView then
-            if LocalUIBlurPart and LocalUIBlurPart.Parent then
-                LocalUIBlurPart.Transparency = 1
-                LocalUIBlurPart.CFrame = CFrame.new(0, 999999, 0)
-            end
-            if BackgroundDOF and BackgroundDOF.Parent then
-                BackgroundDOF.Enabled = false
-            end
-            return
-        end
-
-        local absPos = MainContainer.AbsolutePosition
-        local absSize = MainContainer.AbsoluteSize
-        if not absPos or not absSize or absSize.X <= 30 or absSize.Y <= 30 then
-            LocalUIBlurPart.Transparency = 1
-            LocalUIBlurPart.CFrame = CFrame.new(0, 999999, 0)
-            if BackgroundDOF and BackgroundDOF.Parent then
-                BackgroundDOF.Enabled = false
-            end
-            return
-        end
-
-        local viewW = Camera.ViewportSize.X
-        local viewH = Camera.ViewportSize.Y
-        if viewW <= 0 or viewH <= 0 then return end
-
-        local camCF = Camera.CFrame
-        local camPos = camCF.Position
-        local _, _, _, r00, r01, r02, r10, r11, r12, r20, r21, r22 = camCF:GetComponents()
-
-        local vecR = Vector3.new(r00, r10, r20)
-        local vecU = Vector3.new(r01, r11, r21)
-        local vecL = -Vector3.new(r02, r12, r22)
-
-        local sx = vecR.Magnitude
-        if sx < 0.0001 then sx = 1 end
-
-        local sy = vecU.Magnitude
-        if sy < 0.0001 then sy = 1 end
-
-        local sz = vecL.Magnitude
-        if sz < 0.0001 then sz = 1 end
-
-        local uR = vecR / sx
-        local uU = vecU / sy
-        local uL = vecL / sz
-
-        local depth = 1.0
-        local tanHalfFov = math.tan(math.rad(Camera.FieldOfView or 70) * 0.5)
-        local scaleFactor = (2 * depth * tanHalfFov) / math.max(viewH, 1)
-
-        local inset = GuiService:GetGuiInset()
-        local insetX = ScriptUi.IgnoreGuiInset and 0 or inset.X
-        local insetY = ScriptUi.IgnoreGuiInset and 0 or inset.Y
-
-        local padX = 10
-        local padY = 4
-
-        local minX = absPos.X + insetX + padX
-        local minY = absPos.Y + insetY + padY
-        local uiW = math.max(absSize.X - (padX * 2), 1)
-        local uiH = math.max(absSize.Y - (padY * 2), 1)
-
-        local midX = minX + (uiW * 0.5)
-        local midY = minY + (uiH * 0.5)
-
-        local partW = (uiW * scaleFactor) / sx
-        local partH = (uiH * scaleFactor) / sy
-
-        local cX = ((midX - (viewW * 0.5)) * scaleFactor) / sx
-        local cY = (((viewH * 0.5) - midY) * scaleFactor) / sy
-
-        local pCenter = camPos + (uR * cX) + (uU * cY) + (uL * depth)
-
-        LocalUIBlurPart.Size = Vector3.new(partW, partH, 0.01)
-        LocalUIBlurPart.CFrame = CFrame.fromMatrix(pCenter, uR, uU, -uL)
-        LocalUIBlurPart.Transparency = 0.98
-        if BackgroundDOF and BackgroundDOF.Parent then
-            BackgroundDOF.Enabled = true
-        end
-    end
+    -- Viewport glass blur removed (no LocalUIBlurPart / BackgroundDOF / RenderStepped overhead)
+    local BackgroundDOF = nil
+    local LocalUIBlurPart = nil
+    Window.BackgroundBlurEnabled = false
+    Window.BackgroundDOF = nil
+    Window.LocalUIBlurPart = nil
+    local function UpdateLocalUIBlur() end
     Window.UpdateLocalUIBlur = UpdateLocalUIBlur
-
-    TrackConn(RunService.RenderStepped:Connect(function()
-        UpdateLocalUIBlur()
-    end))
 
     -- Spiderweb background engine
     local GuiService = game:GetService("GuiService")
@@ -12188,19 +12069,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             TabIconStrokeGrad.Enabled = false
             TabIconStrokeGrad.Parent = TabIconStroke
 
-            local iconBoxPad = Instance.new("UIPadding")
-            iconBoxPad.Name = "IconCenterPad"
-            iconBoxPad.PaddingLeft = UDim.new(0, 6)
-            iconBoxPad.PaddingRight = UDim.new(0, 6)
-            iconBoxPad.PaddingTop = UDim.new(0, 6)
-            iconBoxPad.PaddingBottom = UDim.new(0, 6)
-            iconBoxPad.Parent = TabIconBox
-
             TabIcon = Instance.new("ImageLabel")
             TabIcon.Name = "TabIcon"
-            TabIcon.Size = UDim2.new(1, 0, 1, 0)
-            TabIcon.AnchorPoint = Vector2.new(0, 0)
-            TabIcon.Position = UDim2.new(0, 0, 0, 0)
+            TabIcon.Size = UDim2.fromScale(0.58, 0.58)
+            TabIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+            TabIcon.Position = UDim2.fromScale(0.5, 0.5)
             TabIcon.BackgroundTransparency = 1
             TabIcon.Image = tabIcon
             TabIcon.ImageColor3 = GetMutedAccent(Window.CurrentTheme)
@@ -16323,6 +16196,65 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
     -- Spacer, Image, Log, List, Chat, Media, Code)
     -- =========================================================================
 
+    function TabObj:AddToggleButton(cfg)
+        cfg = (type(cfg) == "table") and cfg or { Title = tostring(cfg or "Toggle") }
+        local targetParent = ResolveParent(cfg.Parent) or TabObj.CurrentSectionContainer or ContentFrame
+        local isOn = (cfg.Default == true)
+        local btn = Instance.new("TextButton")
+        btn.Name = "MDToggleButton"
+        btn.Size = cfg.Size or UDim2.new(1, 0, 0, 32)
+        btn.BorderSizePixel = 0
+        btn.FontFace = FontBold
+        btn.Text = tostring(cfg.Title or "Toggle")
+        btn.TextSize = 12
+        btn.AutoButtonColor = false
+        btn.Parent = targetParent
+        local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(0, 7); bc.Parent = btn
+        local bs = Instance.new("UIStroke"); bs.Thickness = 1; bs.ApplyStrokeMode = Enum.ApplyStrokeMode.Border; bs.Parent = btn
+        local bScale = Instance.new("UIScale"); bScale.Scale = 1; bScale.Parent = btn
+
+        local function repaint()
+            local t = Window.CurrentTheme or Library.ThemePresets.Dark
+            local acc = t.ButtonBG or Color3.fromRGB(110, 150, 255)
+            local bright = GetBrightAccent(t)
+            local dark = GetThemedDarkColor(t)
+            local tw = TweenInfo.new(0.16, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+            TweenService:Create(btn, tw, {
+                BackgroundColor3 = isOn and dark:Lerp(acc, 0.24) or dark,
+                BackgroundTransparency = isOn and 0.02 or 0.08,
+                TextColor3 = isOn and bright or (t.SubText or Color3.fromRGB(170, 175, 190)),
+            }):Play()
+            TweenService:Create(bs, tw, {
+                Color = isOn and bright or (t.Divider or Color3.fromRGB(65, 70, 88)),
+                Transparency = isOn and 0.05 or 0.55,
+            }):Play()
+        end
+        repaint()
+
+        local el = { Frame = btn }
+        TrackConn(btn.MouseButton1Down:Connect(function()
+            TweenService:Create(bScale, TweenInfo.new(0.09, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Scale = 0.96 }):Play()
+        end))
+        TrackConn(btn.MouseButton1Up:Connect(function()
+            TweenService:Create(bScale, TweenInfo.new(0.14, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+        end))
+        TrackConn(btn.MouseButton1Click:Connect(function()
+            if el._Locked then return end
+            PlayClickSFX()
+            isOn = not isOn
+            repaint()
+            if el._Flag then Window.Flags[el._Flag] = isOn end
+            if cfg.Callback then SafeRunCallback(cfg.Callback, isOn) end
+            for _, cb in ipairs(el._ChangedCbs or {}) do SafeRunCallback(cb, isOn) end
+        end))
+        table.insert(Window.RegisteredCustom, { RefreshTheme = function() if btn and btn.Parent then repaint() end end })
+        UpdateCanvasSize()
+        return AttachSharedElementAPI(el, btn, cfg, function() return isOn end, function(v, silent)
+            isOn = (v == true); repaint()
+            if not silent and cfg.Callback then SafeRunCallback(cfg.Callback, isOn) end
+        end, isOn)
+    end
+
     function TabObj:AddSpacer(heightOrConfig)
         local h = (type(heightOrConfig) == "table" and (heightOrConfig.Height or heightOrConfig.Size)) or tonumber(heightOrConfig) or 8
         local targetParent = TabObj.CurrentSectionContainer or ContentFrame
@@ -19675,10 +19607,6 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         IsAnimatingMinimize = true
         PlayClickSFX()
 
-        LocalUIBlurPart.Transparency = 1
-        LocalUIBlurPart.CFrame = CFrame.new(0, 999999, 0)
-        BackgroundDOF.Enabled = false
-
         LastWindowPos = MainContainer.Position
         local targetPos = MinimizedFrame.Position
 
@@ -19726,9 +19654,6 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         if IsAnimatingMinimize then return end
         IsAnimatingMinimize = true
         PlayClickSFX()
-
-        BackgroundDOF.Enabled = Window.BackgroundBlurEnabled
-        LocalUIBlurPart.Transparency = Window.BackgroundBlurEnabled and 0.98 or 1
 
         TriggerCircleSpinBurst()
         local iconTween = TweenService:Create(MinimizedFrame, TweenInfo.new(0.28, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {
