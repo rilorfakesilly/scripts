@@ -41,23 +41,34 @@ return function(Library, Window)
         if discordCard and discordCard.Frame then
             local cardFrame = discordCard.Frame
 
+            local initAcc = Window.CurrentTheme.ButtonBG or Color3.fromRGB(110, 150, 255)
+            local _h, _s, _v = initAcc:ToHSV()
+            local brightAcc = Color3.fromHSV(_h, math.clamp(_s * 1.35 + 0.15, 0, 1), math.clamp(_v * 1.15 + 0.20, 0, 1))
+            local darkBg = (Library.GetThemedDarkColor and Library.GetThemedDarkColor(Window.CurrentTheme)) or Color3.fromRGB(24, 26, 34)
             copyBadge = Instance.new("TextLabel")
             copyBadge.Name = "CopyBadge"
             copyBadge.AnchorPoint = Vector2.new(1, 0.5)
             copyBadge.Position = UDim2.new(1, -12, 0.5, 0)
-            copyBadge.Size = UDim2.new(0, 68, 0, 24)
-            copyBadge.BackgroundColor3 = Window.CurrentTheme.ButtonBG
-            copyBadge.BackgroundTransparency = 0.25
-            copyBadge.Font = Enum.Font.GothamMedium
+            copyBadge.Size = UDim2.new(0, 72, 0, 24)
+            copyBadge.BackgroundColor3 = darkBg
+            copyBadge.BackgroundTransparency = 0.05
+            copyBadge.Font = Enum.Font.BuilderSansBold
             copyBadge.Text = "Copy link"
-            copyBadge.TextColor3 = Window.CurrentTheme.Text
+            copyBadge.TextColor3 = brightAcc
             copyBadge.TextSize = 11
             copyBadge.ZIndex = 12
             copyBadge.Parent = cardFrame
 
             local badgeCorner = Instance.new("UICorner")
-            badgeCorner.CornerRadius = UDim.new(0, 6)
+            badgeCorner.CornerRadius = UDim.new(0, 7)
             badgeCorner.Parent = copyBadge
+
+            local badgeStroke = Instance.new("UIStroke")
+            badgeStroke.Thickness = 1
+            badgeStroke.Color = brightAcc
+            badgeStroke.Transparency = 0.25
+            badgeStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            badgeStroke.Parent = copyBadge
 
             local trigger = Instance.new("TextButton")
             trigger.Name = "CopyTrigger"
@@ -166,11 +177,17 @@ return function(Library, Window)
                 end
             end
             if copyBadge and copyBadge.Parent then
+                local _h, _s, _v = (theme.ButtonBG or Color3.fromRGB(110, 150, 255)):ToHSV()
+                local br = Color3.fromHSV(_h, math.clamp(_s * 1.35 + 0.15, 0, 1), math.clamp(_v * 1.15 + 0.20, 0, 1))
+                local dk = (Library.GetThemedDarkColor and Library.GetThemedDarkColor(theme)) or Color3.fromRGB(24, 26, 34)
+                local st = copyBadge:FindFirstChildOfClass("UIStroke")
                 if anim then
-                    TweenService:Create(copyBadge, twInfo, {BackgroundColor3 = theme.ButtonBG, TextColor3 = theme.Text}):Play()
+                    TweenService:Create(copyBadge, twInfo, {BackgroundColor3 = dk, TextColor3 = br}):Play()
+                    if st then TweenService:Create(st, twInfo, {Color = br}):Play() end
                 else
-                    copyBadge.BackgroundColor3 = theme.ButtonBG
-                    copyBadge.TextColor3 = theme.Text
+                    copyBadge.BackgroundColor3 = dk
+                    copyBadge.TextColor3 = br
+                    if st then st.Color = br end
                 end
             end
         end
