@@ -17525,6 +17525,678 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         return AttachSharedElementAPI(el, card, cfg, function() return codeStr end, function(v) codeStr = tostring(v or ""); codeLbl.Text = codeStr end, codeStr)
     end
 
+    function TabObj:AddCarousel(cfg, parentRow)
+        cfg = cfg or {}
+        local items = {}
+        if type(cfg.Items) == "table" then
+            for i, it in ipairs(cfg.Items) do items[i] = it end
+        end
+
+        local mode = cfg.Mode or "Select"
+        if mode ~= "Click" and mode ~= "Select" and mode ~= "MultiSelect" then
+            mode = "Select"
+        end
+        local cardW = tonumber(cfg.CardWidth) or 132
+        local cardH = tonumber(cfg.CardHeight) or 94
+        local stageH = tonumber(cfg.Height) or (cardH + 58)
+        local minScale = math.clamp(tonumber(cfg.MinScale) or 0.56, 0.3, 0.95)
+        local backAlpha = math.clamp(tonumber(cfg.BackAlpha) or 0.50, 0.0, 0.85)
+        local arcOffset = tonumber(cfg.ArcOffset) or 14
+
+        local targetParent = ResolveParent(parentRow) or TabObj.CurrentSectionContainer or ContentFrame
+        local isInside = (targetParent ~= ContentFrame)
+
+        local container = Instance.new("Frame")
+        container.Name = (cfg.Title or "Carousel") .. "_CarouselCard"
+        container:SetAttribute("MDCard", true)
+        container.Size = isInside and UDim2.new(1, 0, 0, 0) or UDim2.new(1, -10, 0, 0)
+        container.AutomaticSize = Enum.AutomaticSize.Y
+        container.BackgroundColor3 = Window.CurrentTheme.CardBG
+        container.BackgroundTransparency = (isInside and Window.SectionsTransparent) and 1 or (Window.ElementsTransparency or 0.33)
+        container.BorderSizePixel = 0
+        container.ClipsDescendants = true
+        container.ZIndex = 9
+        container.Parent = targetParent
+
+        local cc = Instance.new("UICorner")
+        cc.CornerRadius = UDim.new(0, 12)
+        cc.Parent = container
+        if not (isInside and Window.SectionsTransparent) then
+            AddUIShadow(container, 18, 0.55)
+        end
+
+        -- Optional background layer (used by theme picker for preview BG tint & scattered custom theme images)
+        local bgLayer = Instance.new("Frame")
+        bgLayer.Name = "CarouselBgLayer"
+        bgLayer.Size = UDim2.new(1, 0, 1, 0)
+        bgLayer.Position = UDim2.new(0, 0, 0, 0)
+        bgLayer.BackgroundColor3 = Window.CurrentTheme.MainBG
+        bgLayer.BackgroundTransparency = 1
+        bgLayer.BorderSizePixel = 0
+        bgLayer.ClipsDescendants = true
+        bgLayer.ZIndex = 9
+        bgLayer.Parent = container
+        local bgLayerCorner = Instance.new("UICorner")
+        bgLayerCorner.CornerRadius = UDim.new(0, 12)
+        bgLayerCorner.Parent = bgLayer
+
+        local body = Instance.new("Frame")
+        body.Name = "CarouselBody"
+        body.Size = UDim2.new(1, 0, 0, 0)
+        body.AutomaticSize = Enum.AutomaticSize.Y
+        body.BackgroundTransparency = 1
+        body.ZIndex = 10
+        body.Parent = container
+
+        local bodyPad = Instance.new("UIPadding")
+        bodyPad.PaddingTop = UDim.new(0, cfg.Title and 8 or 6)
+        bodyPad.PaddingBottom = UDim.new(0, 8)
+        bodyPad.PaddingLeft = UDim.new(0, 10)
+        bodyPad.PaddingRight = UDim.new(0, 10)
+        bodyPad.Parent = body
+
+        local bodyLayout = Instance.new("UIListLayout")
+        bodyLayout.SortOrder = Enum.SortOrder.LayoutOrder
+        bodyLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+        bodyLayout.Padding = UDim.new(0, 4)
+        bodyLayout.Parent = body
+
+        local headerLbl = nil
+        if cfg.Title and cfg.Title ~= "" then
+            local hdr = Instance.new("Frame")
+            hdr.Size = UDim2.new(1, -4, 0, 20)
+            hdr.BackgroundTransparency = 1
+            hdr.LayoutOrder = 1
+            hdr.ZIndex = 11
+            hdr.Parent = body
+
+            headerLbl = Instance.new("TextLabel")
+            headerLbl.Size = UDim2.new(0.65, 0, 1, 0)
+            headerLbl.BackgroundTransparency = 1
+            headerLbl.FontFace = FontFingerPaintRegular
+            headerLbl.Text = cfg.Title
+            headerLbl.TextColor3 = Window.CurrentTheme.Text
+            headerLbl.TextSize = 13
+            headerLbl.TextXAlignment = Enum.TextXAlignment.Left
+            headerLbl.ZIndex = 12
+            headerLbl.Parent = hdr
+        end
+
+        local stage = Instance.new("Frame")
+        stage.Name = "CarouselStage"
+        stage.Size = UDim2.new(1, 0, 0, stageH - 30)
+        stage.BackgroundTransparency = 1
+        stage.ClipsDescendants = true
+        stage.Active = true
+        stage.LayoutOrder = 2
+        stage.ZIndex = 11
+        stage.Parent = body
+
+        local readoutRow = Instance.new("Frame")
+        readoutRow.Name = "CarouselReadout"
+        readoutRow.Size = UDim2.new(1, -8, 0, 18)
+        readoutRow.BackgroundTransparency = 1
+        readoutRow.LayoutOrder = 3
+        readoutRow.ZIndex = 12
+        readoutRow.Parent = body
+
+        local readoutLbl = Instance.new("TextLabel")
+        readoutLbl.Size = UDim2.new(1, 0, 1, 0)
+        readoutLbl.BackgroundTransparency = 1
+        readoutLbl.FontFace = FontSemiBold
+        readoutLbl.Text = ""
+        readoutLbl.TextColor3 = Window.CurrentTheme.Text
+        readoutLbl.TextSize = 12
+        readoutLbl.TextXAlignment = Enum.TextXAlignment.Center
+        readoutLbl.ZIndex = 13
+        readoutLbl.Parent = readoutRow
+
+        -- Subtle prev/next chevron buttons (touch/mobile/click fallback)
+        local function makeNavBtn(name, anchorX, posX, txt)
+            local b = Instance.new("TextButton")
+            b.Name = name
+            b.Size = UDim2.new(0, 26, 0, 26)
+            b.AnchorPoint = Vector2.new(anchorX, 0.5)
+            b.Position = UDim2.new(anchorX, posX, 0.5, 0)
+            b.BackgroundColor3 = GetThemedDarkColor(Window.CurrentTheme)
+            b.BackgroundTransparency = 0.2
+            b.BorderSizePixel = 0
+            b.FontFace = FontSemiBold
+            b.Text = txt
+            b.TextColor3 = GetBrightAccent(Window.CurrentTheme)
+            b.TextSize = 14
+            b.AutoButtonColor = false
+            b.ZIndex = 140
+            b.Parent = stage
+            local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(1, 0); bc.Parent = b
+            local bs = Instance.new("UIStroke"); bs.Thickness = 1; bs.Color = GetBrightAccent(Window.CurrentTheme); bs.Transparency = 0.5; bs.ApplyStrokeMode = Enum.ApplyStrokeMode.Border; bs.Parent = b
+            return b
+        end
+        local prevBtn = makeNavBtn("CarouselPrev", 0, 2, "<")
+        local nextBtn = makeNavBtn("CarouselNext", 1, -2, ">")
+
+        local function getItemId(it, fallbackIdx)
+            if type(it) ~= "table" then return tostring(it or fallbackIdx) end
+            return it.Id or it.Name or it.Title or tostring(fallbackIdx)
+        end
+        local function getItemTitle(it, fallbackIdx)
+            if type(it) ~= "table" then return tostring(it or fallbackIdx) end
+            return it.Title or it.Name or tostring(it.Id or fallbackIdx)
+        end
+
+        local selectedSet = {}
+        local singleSelected = nil
+        if mode == "MultiSelect" and type(cfg.Default) == "table" then
+            for _, v in ipairs(cfg.Default) do selectedSet[tostring(v)] = true end
+        elseif cfg.Default ~= nil then
+            singleSelected = tostring(cfg.Default)
+            selectedSet[singleSelected] = true
+        end
+
+        local targetIndex = 0
+        local currentIndex = 0
+        local lastFrontIdx = -1
+        local cardEntries = {}
+        local isHoveringStage = false
+        local isDragging = false
+        local dragStartX = 0
+        local dragStartIdx = 0
+        local dragMoved = false
+        local disabledScrolls = {}
+
+        local function isItemSelected(id)
+            local sid = tostring(id)
+            if mode == "MultiSelect" then return selectedSet[sid] == true end
+            return singleSelected == sid
+        end
+
+        local function updateReadout()
+            local n = #cardEntries
+            if n == 0 then
+                readoutLbl.Text = ""
+                return
+            end
+            local fi = ((math.floor(targetIndex + 0.5) % n) + n) % n + 1
+            local entry = cardEntries[fi]
+            if not entry then return end
+            local txt = getItemTitle(entry.Item, fi)
+            if mode == "MultiSelect" then
+                local cnt = 0
+                for _, v in pairs(selectedSet) do if v then cnt = cnt + 1 end end
+                if cnt > 0 then txt = txt .. "  ·  " .. tostring(cnt) .. " selected" end
+            end
+            readoutLbl.Text = txt
+        end
+
+        local function updateSelectionVisuals()
+            local accent = GetBrightAccent(Window.CurrentTheme)
+            for _, entry in ipairs(cardEntries) do
+                local sel = isItemSelected(entry.Id)
+                local st = entry.Stroke
+                if st then
+                    local customAcc = (type(entry.Item) == "table" and entry.Item.AccentColor) or accent
+                    if sel then
+                        st.Color = customAcc
+                        st.Thickness = 2
+                        entry.BaseStrokeTrans = 0.0
+                    else
+                        st.Color = (type(entry.Item) == "table" and entry.Item.DividerColor) or (Window.CurrentTheme.Divider or Color3.fromRGB(65, 70, 88))
+                        st.Thickness = 1
+                        entry.BaseStrokeTrans = 0.55
+                    end
+                end
+                if entry.CheckBadge then
+                    entry.CheckBadge.Visible = sel
+                    entry.CheckBadge.BackgroundColor3 = (type(entry.Item) == "table" and entry.Item.AccentColor) or accent
+                end
+            end
+            updateReadout()
+        end
+
+        local function lockParentScroll()
+            disabledScrolls = {}
+            local cur = stage.Parent
+            while cur and cur ~= game and cur ~= ScriptUi do
+                if cur:IsA("ScrollingFrame") and cur.ScrollingEnabled then
+                    cur.ScrollingEnabled = false
+                    table.insert(disabledScrolls, cur)
+                end
+                cur = cur.Parent
+            end
+        end
+        local function unlockParentScroll()
+            for _, sf in ipairs(disabledScrolls) do
+                if sf and sf.Parent then sf.ScrollingEnabled = true end
+            end
+            disabledScrolls = {}
+        end
+
+        local function applyCardVisuals(entry, depth, alphaTarget)
+            if entry.DimOverlay then
+                -- Gentle fade for back cards (still readable, never vanishes)
+                local dimAmt = (1 - depth) * backAlpha
+                entry.DimOverlay.BackgroundTransparency = 1 - (dimAmt * 0.85)
+            end
+            if entry.Stroke then
+                local baseSt = entry.BaseStrokeTrans or 0.55
+                entry.Stroke.Transparency = math.clamp(baseSt + (1 - depth) * (backAlpha * 0.55), 0, 0.92)
+            end
+        end
+
+        local function layoutCards(instant)
+            local n = #cardEntries
+            if n == 0 then return end
+            if instant then currentIndex = targetIndex end
+
+            local sw = stage.AbsoluteSize.X
+            local sh = stage.AbsoluteSize.Y
+            if sw <= 10 then sw = 420 end
+            if sh <= 10 then sh = cardH + 28 end
+
+            local isRing = (n >= 3)
+            local radiusX = tonumber(cfg.RadiusX) or math.max(90, (sw - cardW) * 0.44)
+
+            if isRing then
+                local step = (2 * math.pi) / n
+                for i, entry in ipairs(cardEntries) do
+                    local angle = ((i - 1) - currentIndex) * step
+                    local sinA = math.sin(angle)
+                    local cosA = math.cos(angle)
+                    local depth = (cosA + 1) * 0.5 -- 1 = front, 0 = back
+                    local scale = minScale + (1 - minScale) * depth
+                    local x = sinA * radiusX
+                    local y = -(1 - depth) * arcOffset
+
+                    entry.Card.AnchorPoint = Vector2.new(0.5, 0.5)
+                    entry.Card.Position = UDim2.new(0.5, x, 0.5, y)
+                    entry.Scale.Scale = scale
+                    entry.Card.ZIndex = 20 + math.floor(depth * 80)
+                    entry.Depth = depth
+                    applyCardVisuals(entry, depth)
+                end
+            else
+                -- Fallback flat centered row when fewer than 3 items
+                local gap = 12
+                local totalW = n * cardW + (n - 1) * gap
+                local startX = -totalW * 0.5 + cardW * 0.5
+                for i, entry in ipairs(cardEntries) do
+                    entry.Card.AnchorPoint = Vector2.new(0.5, 0.5)
+                    entry.Card.Position = UDim2.new(0.5, startX + (i - 1) * (cardW + gap), 0.5, 0)
+                    entry.Scale.Scale = 1
+                    entry.Card.ZIndex = 40 + i
+                    entry.Depth = 1
+                    applyCardVisuals(entry, 1)
+                end
+            end
+
+            local fi = ((math.floor(currentIndex + 0.5) % n) + n) % n + 1
+            if fi ~= lastFrontIdx then
+                lastFrontIdx = fi
+                if cfg.OnFrontChanged and cardEntries[fi] then
+                    pcall(cfg.OnFrontChanged, cardEntries[fi].Item, fi)
+                end
+            end
+        end
+
+        local function shortestDelta(fromIdx, toIdx, n)
+            if n <= 0 then return 0 end
+            local diff = (toIdx - fromIdx) % n
+            if diff > n * 0.5 then diff = diff - n end
+            return diff
+        end
+
+        local function rotateToIndex(idx, instant)
+            local n = #cardEntries
+            if n == 0 then return end
+            local goal = ((idx - 1) % n + n) % n
+            if n >= 3 then
+                local delta = shortestDelta(targetIndex, goal, n)
+                targetIndex = targetIndex + delta
+            else
+                targetIndex = goal
+            end
+            if instant then
+                currentIndex = targetIndex
+                layoutCards(true)
+            end
+            updateReadout()
+        end
+
+        local function activateFront(entry)
+            if not entry then return end
+            PlayClickSFX()
+            if mode == "Click" then
+                if cfg.Callback then pcall(cfg.Callback, entry.Item, entry.Index) end
+            elseif mode == "Select" then
+                singleSelected = tostring(entry.Id)
+                selectedSet = { [singleSelected] = true }
+                updateSelectionVisuals()
+                if cfg.Callback then pcall(cfg.Callback, entry.Item, entry.Index) end
+            elseif mode == "MultiSelect" then
+                local sid = tostring(entry.Id)
+                selectedSet[sid] = not selectedSet[sid]
+                updateSelectionVisuals()
+                local list = {}
+                for _, e in ipairs(cardEntries) do
+                    if selectedSet[tostring(e.Id)] then table.insert(list, e.Item) end
+                end
+                if cfg.Callback then pcall(cfg.Callback, list, entry.Item) end
+            end
+        end
+
+        local function rebuildCards(newItems)
+            for _, e in ipairs(cardEntries) do
+                if e.Card and e.Card.Parent then e.Card:Destroy() end
+            end
+            table.clear(cardEntries)
+            items = newItems or {}
+            lastFrontIdx = -1
+
+            local n = #items
+            prevBtn.Visible = (n >= 3)
+            nextBtn.Visible = (n >= 3)
+
+            for i, it in ipairs(items) do
+                local id = getItemId(it, i)
+                local title = getItemTitle(it, i)
+                local bgCol = (type(it) == "table" and it.BGColor) or GetThemedDarkColor(Window.CurrentTheme)
+                local accCol = (type(it) == "table" and it.AccentColor) or GetBrightAccent(Window.CurrentTheme)
+
+                local card = Instance.new("Frame")
+                card.Name = "CarouselItem_" .. tostring(id)
+                card.Size = UDim2.new(0, cardW, 0, cardH)
+                card.AnchorPoint = Vector2.new(0.5, 0.5)
+                card.Position = UDim2.new(0.5, 0, 0.5, 0)
+                card.BackgroundColor3 = bgCol
+                card.BackgroundTransparency = 0
+                card.BorderSizePixel = 0
+                card.ClipsDescendants = true
+                card.ZIndex = 20
+                card.Parent = stage
+
+                local sc = Instance.new("UIScale")
+                sc.Scale = 1
+                sc.Parent = card
+
+                local cCor = Instance.new("UICorner")
+                cCor.CornerRadius = UDim.new(0, 10)
+                cCor.Parent = card
+
+                local st = Instance.new("UIStroke")
+                st.Thickness = 1
+                st.Color = Window.CurrentTheme.Divider or Color3.fromRGB(65, 70, 88)
+                st.Transparency = 0.55
+                st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+                st.Parent = card
+                local stFade = Instance.new("UIGradient")
+                stFade.Name = "MDStrokeFade"
+                stFade.Rotation = 90
+                stFade.Transparency = NumberSequence.new({
+                    NumberSequenceKeypoint.new(0.0, 0.0),
+                    NumberSequenceKeypoint.new(0.6, 0.3),
+                    NumberSequenceKeypoint.new(1.0, 0.65),
+                })
+                stFade.Parent = st
+
+                -- Custom renderer or default thumbnail + bottom strip
+                if type(it) == "table" and type(it.Render) == "function" then
+                    pcall(it.Render, card, it)
+                else
+                    if type(it) == "table" and it.Image and it.Image ~= "" then
+                        local img = Instance.new("ImageLabel")
+                        img.Size = UDim2.new(1, 0, 1, 0)
+                        img.BackgroundTransparency = 1
+                        img.Image = it.Image
+                        img.ScaleType = Enum.ScaleType.Crop
+                        img.ZIndex = card.ZIndex + 1
+                        img.Parent = card
+                        local ic = Instance.new("UICorner"); ic.CornerRadius = UDim.new(0, 10); ic.Parent = img
+                    end
+                    local bottom = Instance.new("Frame")
+                    bottom.Size = UDim2.new(1, 0, 0, 26)
+                    bottom.AnchorPoint = Vector2.new(0, 1)
+                    bottom.Position = UDim2.new(0, 0, 1, 0)
+                    bottom.BackgroundColor3 = Color3.new(0, 0, 0)
+                    bottom.BackgroundTransparency = 0.35
+                    bottom.BorderSizePixel = 0
+                    bottom.ZIndex = card.ZIndex + 2
+                    bottom.Parent = card
+
+                    local tl = Instance.new("TextLabel")
+                    tl.Size = UDim2.new(1, -12, 1, 0)
+                    tl.Position = UDim2.new(0, 6, 0, 0)
+                    tl.BackgroundTransparency = 1
+                    tl.FontFace = FontSemiBold
+                    tl.Text = title
+                    tl.TextColor3 = Color3.new(1, 1, 1)
+                    tl.TextSize = 11
+                    tl.TextTruncate = Enum.TextTruncate.AtEnd
+                    tl.TextXAlignment = Enum.TextXAlignment.Center
+                    tl.ZIndex = card.ZIndex + 3
+                    tl.Parent = bottom
+                end
+
+                local checkBadge = Instance.new("Frame")
+                checkBadge.Name = "SelectedBadge"
+                checkBadge.Size = UDim2.new(0, 16, 0, 16)
+                checkBadge.AnchorPoint = Vector2.new(1, 0)
+                checkBadge.Position = UDim2.new(1, -6, 0, 6)
+                checkBadge.BackgroundColor3 = accCol
+                checkBadge.BorderSizePixel = 0
+                checkBadge.Visible = false
+                checkBadge.ZIndex = card.ZIndex + 8
+                checkBadge.Parent = card
+                local cbc = Instance.new("UICorner"); cbc.CornerRadius = UDim.new(1, 0); cbc.Parent = checkBadge
+                local checkLbl = Instance.new("TextLabel")
+                checkLbl.Size = UDim2.new(1, 0, 1, 0)
+                checkLbl.BackgroundTransparency = 1
+                checkLbl.FontFace = FontSemiBold
+                checkLbl.Text = "✓"
+                checkLbl.TextColor3 = GetOnAccent(accCol)
+                checkLbl.TextSize = 10
+                checkLbl.ZIndex = card.ZIndex + 9
+                checkLbl.Parent = checkBadge
+
+                local dimOverlay = Instance.new("Frame")
+                dimOverlay.Name = "DimOverlay"
+                dimOverlay.Size = UDim2.new(1, 0, 1, 0)
+                dimOverlay.BackgroundColor3 = Color3.new(0, 0, 0)
+                dimOverlay.BackgroundTransparency = 1
+                dimOverlay.BorderSizePixel = 0
+                dimOverlay.ZIndex = card.ZIndex + 10
+                dimOverlay.Parent = card
+                local doc = Instance.new("UICorner"); doc.CornerRadius = UDim.new(0, 10); doc.Parent = dimOverlay
+
+                local clickBtn = Instance.new("TextButton")
+                clickBtn.Name = "CardClick"
+                clickBtn.Size = UDim2.new(1, 0, 1, 0)
+                clickBtn.BackgroundTransparency = 1
+                clickBtn.Text = ""
+                clickBtn.ZIndex = card.ZIndex + 12
+                clickBtn.Parent = card
+
+                local entry = {
+                    Index = i,
+                    Id = id,
+                    Item = it,
+                    Card = card,
+                    Scale = sc,
+                    Stroke = st,
+                    BaseStrokeTrans = 0.55,
+                    CheckBadge = checkBadge,
+                    DimOverlay = dimOverlay,
+                    Depth = 1,
+                }
+                table.insert(cardEntries, entry)
+
+                -- Propagate ZIndex inside custom rendered children cleanly via offset
+                TrackConn(clickBtn.MouseButton1Click:Connect(function()
+                    if dragMoved then return end
+                    local cnt = #cardEntries
+                    if cnt == 0 then return end
+                    local frontIdx = ((math.floor(targetIndex + 0.5) % cnt) + cnt) % cnt + 1
+                    if cnt < 3 or entry.Index == frontIdx then
+                        activateFront(entry)
+                    else
+                        PlayHoverSFX()
+                        rotateToIndex(entry.Index, false)
+                    end
+                end))
+                TrackConn(clickBtn.MouseEnter:Connect(function()
+                    if cfg.OnHover then pcall(cfg.OnHover, entry.Item, true) end
+                end))
+                TrackConn(clickBtn.MouseLeave:Connect(function()
+                    if cfg.OnHover then pcall(cfg.OnHover, entry.Item, false) end
+                end))
+            end
+
+            -- Snap initial front to default selection if present
+            local initIdx = 1
+            if singleSelected then
+                for i, e in ipairs(cardEntries) do
+                    if tostring(e.Id) == singleSelected then initIdx = i; break end
+                end
+            end
+            targetIndex = initIdx - 1
+            currentIndex = targetIndex
+            updateSelectionVisuals()
+            layoutCards(true)
+        end
+
+        TrackConn(prevBtn.MouseButton1Click:Connect(function()
+            if #cardEntries >= 3 then
+                PlayHoverSFX()
+                targetIndex = math.floor(targetIndex + 0.5) - 1
+                updateReadout()
+            end
+        end))
+        TrackConn(nextBtn.MouseButton1Click:Connect(function()
+            if #cardEntries >= 3 then
+                PlayHoverSFX()
+                targetIndex = math.floor(targetIndex + 0.5) + 1
+                updateReadout()
+            end
+        end))
+
+        TrackConn(stage.MouseEnter:Connect(function()
+            isHoveringStage = true
+            lockParentScroll()
+        end))
+        TrackConn(stage.MouseLeave:Connect(function()
+            isHoveringStage = false
+            unlockParentScroll()
+            if cfg.OnHover then pcall(cfg.OnHover, nil, false) end
+        end))
+
+        TrackConn(stage.InputChanged:Connect(function(inp)
+            if inp.UserInputType == Enum.UserInputType.MouseWheel and #cardEntries >= 3 then
+                local dir = (inp.Position.Z > 0) and -1 or 1
+                targetIndex = math.floor(targetIndex + 0.5) + dir
+                updateReadout()
+            end
+        end))
+
+        TrackConn(stage.InputBegan:Connect(function(inp)
+            if #cardEntries >= 3 and (inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch) then
+                isDragging = true
+                dragMoved = false
+                dragStartX = inp.Position.X
+                dragStartIdx = targetIndex
+            end
+        end))
+        TrackConn(UserInputService.InputChanged:Connect(function(inp)
+            if isDragging and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
+                local dx = inp.Position.X - dragStartX
+                if math.abs(dx) > 6 then dragMoved = true end
+                local scale = (UIScaleConstraint and UIScaleConstraint.Scale > 0) and UIScaleConstraint.Scale or 1
+                targetIndex = dragStartIdx - (dx / (cardW * 0.85 * scale))
+                updateReadout()
+            end
+        end))
+        TrackConn(UserInputService.InputEnded:Connect(function(inp)
+            if isDragging and (inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch) then
+                isDragging = false
+                if dragMoved then
+                    targetIndex = math.floor(targetIndex + 0.5)
+                    updateReadout()
+                    task.delay(0.05, function() dragMoved = false end)
+                end
+            end
+        end))
+
+        TrackConn(RunService.RenderStepped:Connect(function(dt)
+            if not container or not container.Parent or not container.Visible then return end
+            if not MainFrame or not MainFrame.Visible then return end
+            if #cardEntries == 0 then return end
+            local diff = targetIndex - currentIndex
+            if math.abs(diff) > 0.0008 then
+                local alpha = math.clamp((dt or 0.016) * 12, 0, 1)
+                currentIndex = currentIndex + diff * alpha
+                layoutCards(false)
+            elseif currentIndex ~= targetIndex then
+                currentIndex = targetIndex
+                layoutCards(false)
+            end
+        end))
+
+        rebuildCards(items)
+
+        local el = {
+            Frame = container,
+            CardFrame = container,
+            Stage = stage,
+            BgLayer = bgLayer,
+            HeaderLabel = headerLbl,
+            ReadoutLabel = readoutLbl,
+            SetItems = function(_, newItems) rebuildCards(newItems) end,
+            GetItems = function() return items end,
+            GetSelected = function()
+                if mode == "MultiSelect" then
+                    local out = {}
+                    for _, e in ipairs(cardEntries) do
+                        if selectedSet[tostring(e.Id)] then table.insert(out, e.Id) end
+                    end
+                    return out
+                end
+                return singleSelected
+            end,
+            SetSelected = function(_, val, silent)
+                if mode == "MultiSelect" and type(val) == "table" then
+                    selectedSet = {}
+                    for _, v in ipairs(val) do selectedSet[tostring(v)] = true end
+                else
+                    singleSelected = (val ~= nil) and tostring(val) or nil
+                    selectedSet = singleSelected and { [singleSelected] = true } or {}
+                end
+                updateSelectionVisuals()
+                if silent ~= true and cfg.Callback then
+                    pcall(cfg.Callback, el:GetSelected())
+                end
+            end,
+            RotateTo = function(_, idOrIdx, instant)
+                if type(idOrIdx) == "number" then
+                    rotateToIndex(idOrIdx, instant)
+                    return
+                end
+                for i, e in ipairs(cardEntries) do
+                    if tostring(e.Id) == tostring(idOrIdx) or tostring(getItemTitle(e.Item, i)) == tostring(idOrIdx) then
+                        rotateToIndex(i, instant)
+                        return
+                    end
+                end
+            end,
+            GetFrontItem = function()
+                local n = #cardEntries
+                if n == 0 then return nil end
+                local fi = ((math.floor(targetIndex + 0.5) % n) + n) % n + 1
+                return cardEntries[fi] and cardEntries[fi].Item or nil
+            end,
+            GetNavButtons = function() return prevBtn, nextBtn end,
+        }
+        UpdateCanvasSize()
+        return AttachSharedElementAPI(el, container, cfg, function() return el:GetSelected() end, function(v, s) el:SetSelected(v, s) end, cfg.Default)
+    end
+
         return TabObj
     end
 
@@ -17761,22 +18433,6 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
 
         local themesSection = SettingsTab:AddSection("Themes", true)
 
-        local SwatchContainer = Instance.new("Frame")
-        SwatchContainer.Name = "SwatchContainer"
-        SwatchContainer.Size = UDim2.new(1, -4, 0, 0)
-        SwatchContainer.AutomaticSize = Enum.AutomaticSize.Y
-        SwatchContainer.BackgroundTransparency = 1
-        SwatchContainer.BorderSizePixel = 0
-        SwatchContainer.ZIndex = 7
-        SwatchContainer.Parent = themesSection.Container
-
-        local SwatchGrid = Instance.new("UIGridLayout")
-        SwatchGrid.Name = "SwatchGrid"
-        SwatchGrid.CellSize = UDim2.new(0.315, 0, 0, 48)
-        SwatchGrid.CellPadding = UDim2.new(0.027, 0, 0, 8)
-        SwatchGrid.SortOrder = Enum.SortOrder.LayoutOrder
-        SwatchGrid.Parent = SwatchContainer
-
         local ThemeSwatchMap = {}
         local orderedThemes = {
             "Dark", "VeryDark", "Midnight", "Nord", "AMOLED",
@@ -17786,170 +18442,137 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             "Custom"
         }
 
-        local function BuildSwatchCard(themeKey, themeData, orderIndex)
-            local card = Instance.new("Frame")
-            card.Name = "Swatch_" .. themeKey
-            card.Size = UDim2.new(1, 0, 1, 0)
-            card.BackgroundColor3 = themeData.MainBG or Window.CurrentTheme.MainBG
-            card.BackgroundTransparency = 0
-            card.BorderSizePixel = 0
-            card.ClipsDescendants = true
-            card.LayoutOrder = orderIndex or 99
-            card.ZIndex = 8
-            card.Parent = SwatchContainer
+        local themeCarousel = nil
+        local themeItemsList = {}
 
-            local cardCorner = Instance.new("UICorner")
-            cardCorner.CornerRadius = UDim.new(0, 8)
-            cardCorner.Parent = card
+        local function BuildThemePreviewCard(card, item)
+            local td = item.ThemeData or Window.CurrentTheme
+            local baseZ = card.ZIndex
+            local bg = td.MainBG or Color3.fromRGB(25, 27, 34)
+            local topBg = td.TopBG or bg:Lerp(Color3.new(1, 1, 1), 0.08)
+            local cardBg = td.CardBG or bg:Lerp(Color3.new(1, 1, 1), 0.05)
+            local accent = td.ButtonBG or Color3.fromRGB(110, 150, 255)
+            local textCol = td.Text or Color3.fromRGB(240, 240, 245)
 
-            local cardScale = Instance.new("UIScale")
-            cardScale.Scale = 1
-            cardScale.Parent = card
+            card.BackgroundColor3 = bg
 
-            local isSelected = (Window.CurrentThemeKey == themeKey) or (themeKey == "Custom" and Window.IsCustomTheme)
+            -- Subtle mini sidebar mockup
+            local miniSide = Instance.new("Frame")
+            miniSide.Size = UDim2.new(0, 28, 1, 0)
+            miniSide.Position = UDim2.new(0, 0, 0, 0)
+            miniSide.BackgroundColor3 = topBg
+            miniSide.BorderSizePixel = 0
+            miniSide.ZIndex = baseZ + 1
+            miniSide.Parent = card
+            for i = 1, 3 do
+                local bar = Instance.new("Frame")
+                bar.Size = UDim2.new(0, 18, 0, 5)
+                bar.Position = UDim2.new(0, 5, 0, 10 + (i - 1) * 10)
+                bar.BackgroundColor3 = (i == 1) and accent or textCol
+                bar.BackgroundTransparency = (i == 1) and 0.15 or 0.72
+                bar.BorderSizePixel = 0
+                bar.ZIndex = baseZ + 2
+                bar.Parent = miniSide
+                local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(1, 0); bc.Parent = bar
+            end
 
-            local stroke = Instance.new("UIStroke")
-            stroke.Thickness = isSelected and 2 or 1
-            stroke.Color = isSelected and Window.CurrentTheme.ButtonBG or (themeData.Divider or Window.CurrentTheme.Divider)
-            stroke.Transparency = isSelected and 0 or 0.7
-            stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-            stroke.Parent = card
+            -- Mini content card + glowing toggle pill
+            local miniCard = Instance.new("Frame")
+            miniCard.Size = UDim2.new(1, -38, 0, 28)
+            miniCard.Position = UDim2.new(0, 33, 0, 10)
+            miniCard.BackgroundColor3 = cardBg
+            miniCard.BorderSizePixel = 0
+            miniCard.ZIndex = baseZ + 1
+            miniCard.Parent = card
+            local mcc = Instance.new("UICorner"); mcc.CornerRadius = UDim.new(0, 6); mcc.Parent = miniCard
+            local mcs = Instance.new("UIStroke"); mcs.Thickness = 1; mcs.Color = td.Divider or accent; mcs.Transparency = 0.55; mcs.Parent = miniCard
 
-            -- Dots preview: Dot1 (accent), Dot2 (button/accent), Dot3 (text)
-            local dot1Color = (themeData.MinGradient and themeData.MinGradient[1]) or themeData.TopBG or themeData.ButtonBG
-            local dot2Color = themeData.ButtonBG or Window.CurrentTheme.ButtonBG
-            local dot3Color = themeData.Text or Window.CurrentTheme.Text
+            local miniLine = Instance.new("Frame")
+            miniLine.Size = UDim2.new(0.45, 0, 0, 4)
+            miniLine.AnchorPoint = Vector2.new(0, 0.5)
+            miniLine.Position = UDim2.new(0, 6, 0.5, 0)
+            miniLine.BackgroundColor3 = textCol
+            miniLine.BackgroundTransparency = 0.45
+            miniLine.BorderSizePixel = 0
+            miniLine.ZIndex = baseZ + 2
+            miniLine.Parent = miniCard
+            local mlc = Instance.new("UICorner"); mlc.CornerRadius = UDim.new(1, 0); mlc.Parent = miniLine
 
-            local dotsRow = Instance.new("Frame")
-            dotsRow.Name = "DotsRow"
-            dotsRow.Size = UDim2.new(0, 32, 0, 7)
-            dotsRow.Position = UDim2.new(0, 8, 0, 8)
-            dotsRow.BackgroundTransparency = 1
-            dotsRow.ZIndex = 9
-            dotsRow.Parent = card
+            local miniPill = Instance.new("Frame")
+            miniPill.Size = UDim2.new(0, 18, 0, 9)
+            miniPill.AnchorPoint = Vector2.new(1, 0.5)
+            miniPill.Position = UDim2.new(1, -6, 0.5, 0)
+            miniPill.BackgroundColor3 = accent
+            miniPill.BorderSizePixel = 0
+            miniPill.ZIndex = baseZ + 2
+            miniPill.Parent = miniCard
+            local mpc = Instance.new("UICorner"); mpc.CornerRadius = UDim.new(1, 0); mpc.Parent = miniPill
+            local miniKnob = Instance.new("Frame")
+            miniKnob.Size = UDim2.new(0, 7, 0, 7)
+            miniKnob.AnchorPoint = Vector2.new(1, 0.5)
+            miniKnob.Position = UDim2.new(1, -1, 0.5, 0)
+            miniKnob.BackgroundColor3 = GetOnAccent(accent)
+            miniKnob.BorderSizePixel = 0
+            miniKnob.ZIndex = baseZ + 3
+            miniKnob.Parent = miniPill
+            local mkc = Instance.new("UICorner"); mkc.CornerRadius = UDim.new(1, 0); mkc.Parent = miniKnob
 
-            local dot1 = Instance.new("Frame")
-            dot1.Name = "Dot1"
-            dot1.Size = UDim2.new(0, 7, 0, 7)
-            dot1.Position = UDim2.new(0, 0, 0, 0)
-            dot1.BackgroundColor3 = dot1Color
-            dot1.BorderSizePixel = 0
-            dot1.ZIndex = 9
-            local d1Corner = Instance.new("UICorner")
-            d1Corner.CornerRadius = UDim.new(1, 0)
-            d1Corner.Parent = dot1
-            dot1.Parent = dotsRow
+            -- Mini button row
+            local miniBtn = Instance.new("Frame")
+            miniBtn.Size = UDim2.new(1, -38, 0, 14)
+            miniBtn.Position = UDim2.new(0, 33, 0, 42)
+            miniBtn.BackgroundColor3 = accent
+            miniBtn.BackgroundTransparency = 0.25
+            miniBtn.BorderSizePixel = 0
+            miniBtn.ZIndex = baseZ + 1
+            miniBtn.Parent = card
+            local mbc = Instance.new("UICorner"); mbc.CornerRadius = UDim.new(0, 4); mbc.Parent = miniBtn
 
-            local dot2 = Instance.new("Frame")
-            dot2.Name = "Dot2"
-            dot2.Size = UDim2.new(0, 7, 0, 7)
-            dot2.Position = UDim2.new(0, 11, 0, 0)
-            dot2.BackgroundColor3 = dot2Color
-            dot2.BorderSizePixel = 0
-            dot2.ZIndex = 9
-            local d2Corner = Instance.new("UICorner")
-            d2Corner.CornerRadius = UDim.new(1, 0)
-            d2Corner.Parent = dot2
-            dot2.Parent = dotsRow
+            -- Bottom theme name strip
+            local strip = Instance.new("Frame")
+            strip.Size = UDim2.new(1, 0, 0, 22)
+            strip.AnchorPoint = Vector2.new(0, 1)
+            strip.Position = UDim2.new(0, 0, 1, 0)
+            strip.BackgroundColor3 = Color3.new(0, 0, 0)
+            strip.BackgroundTransparency = 0.42
+            strip.BorderSizePixel = 0
+            strip.ZIndex = baseZ + 3
+            strip.Parent = card
 
-            local dot3 = Instance.new("Frame")
-            dot3.Name = "Dot3"
-            dot3.Size = UDim2.new(0, 7, 0, 7)
-            dot3.Position = UDim2.new(0, 22, 0, 0)
-            dot3.BackgroundColor3 = dot3Color
-            dot3.BorderSizePixel = 0
-            dot3.ZIndex = 9
-            local d3Corner = Instance.new("UICorner")
-            d3Corner.CornerRadius = UDim.new(1, 0)
-            d3Corner.Parent = dot3
-            dot3.Parent = dotsRow
+            local nameLbl = Instance.new("TextLabel")
+            nameLbl.Size = UDim2.new(1, -12, 1, 0)
+            nameLbl.Position = UDim2.new(0, 6, 0, 0)
+            nameLbl.BackgroundTransparency = 1
+            nameLbl.FontFace = FontSemiBold
+            nameLbl.Text = td.Name or item.Id
+            nameLbl.TextColor3 = Color3.new(1, 1, 1)
+            nameLbl.TextSize = 11
+            nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
+            nameLbl.TextXAlignment = Enum.TextXAlignment.Center
+            nameLbl.ZIndex = baseZ + 4
+            nameLbl.Parent = strip
 
-            local checkIcon = Instance.new("ImageLabel")
-            checkIcon.Name = "CheckIcon"
-            checkIcon.Size = UDim2.new(0, 14, 0, 14)
-            checkIcon.AnchorPoint = Vector2.new(1, 0)
-            checkIcon.Position = UDim2.new(1, -7, 0, 5)
-            checkIcon.BackgroundTransparency = 1
-            checkIcon.Image = "rbxassetid://86817768619372"
-            checkIcon.ImageColor3 = Window.CurrentTheme.ButtonBG
-            checkIcon.Visible = isSelected
-            checkIcon.ZIndex = 10
-            checkIcon.Parent = card
-
-            local nameLabel = Instance.new("TextLabel")
-            nameLabel.Name = "ThemeName"
-            nameLabel.Size = UDim2.new(1, -16, 0, 18)
-            nameLabel.Position = UDim2.new(0, 8, 0, 23)
-            nameLabel.BackgroundTransparency = 1
-            nameLabel.FontFace = FontFingerPaintBold
-            nameLabel.Text = themeData.Name or themeKey
-            nameLabel.TextColor3 = themeData.Text or Window.CurrentTheme.Text
-            nameLabel.TextSize = 12
-            nameLabel.TextXAlignment = Enum.TextXAlignment.Left
-            nameLabel.TextTruncate = Enum.TextTruncate.AtEnd
-            nameLabel.ZIndex = 9
-            nameLabel.Parent = card
-
-            local clickBtn = Instance.new("TextButton")
-            clickBtn.Name = "Trigger"
-            clickBtn.Size = UDim2.new(1, 0, 1, 0)
-            clickBtn.BackgroundTransparency = 1
-            clickBtn.Text = ""
-            clickBtn.ZIndex = 11
-            clickBtn.Parent = card
-
-            TrackConn(clickBtn.MouseEnter:Connect(function()
-                PlayHoverSFX()
-                local isCur = (Window.CurrentThemeKey == themeKey) or (themeKey == "Custom" and Window.IsCustomTheme)
-                if not isCur then
-                    TweenService:Create(stroke, TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-                        Transparency = 0.2,
-                        Color = Window.CurrentTheme.ButtonBG
-                    }):Play()
-                    TweenService:Create(cardScale, TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-                        Scale = 1.03
-                    }):Play()
-                end
-            end))
-
-            TrackConn(clickBtn.MouseLeave:Connect(function()
-                local isCur = (Window.CurrentThemeKey == themeKey) or (themeKey == "Custom" and Window.IsCustomTheme)
-                if not isCur then
-                    local divColor = themeData.Divider or Window.CurrentTheme.Divider
-                    TweenService:Create(stroke, TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-                        Transparency = 0.7,
-                        Color = divColor
-                    }):Play()
-                    TweenService:Create(cardScale, TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-                        Scale = 1.0
-                    }):Play()
-                end
-            end))
-
-            TrackConn(clickBtn.MouseButton1Click:Connect(function()
-                PlayClickSFX()
-                if themeKey == "Custom" then
-                    Window:ApplyCustomTheme(Window.CustomThemeColor or Window.CurrentTheme.ButtonBG)
-                else
-                    Window:ApplyTheme(themeKey)
-                end
-            end))
-
-            local swatchData = {
+            ThemeSwatchMap[item.Id] = {
                 Card = card,
-                Stroke = stroke,
-                CheckIcon = checkIcon,
-                NameLabel = nameLabel,
-                Dot1 = dot1,
-                Dot2 = dot2,
-                Dot3 = dot3,
-                ThemeData = themeData
+                Stroke = card:FindFirstChildOfClass("UIStroke"),
+                NameLabel = nameLbl,
+                ThemeData = td,
             }
-            ThemeSwatchMap[themeKey] = swatchData
-            return swatchData
         end
 
-        for idx, key in ipairs(orderedThemes) do
+        local function MakeThemeItem(key, tData)
+            return {
+                Id = key,
+                Title = tData.Name or key,
+                ThemeData = tData,
+                BGColor = tData.MainBG or Window.CurrentTheme.MainBG,
+                AccentColor = tData.ButtonBG or Window.CurrentTheme.ButtonBG,
+                DividerColor = tData.Divider or Window.CurrentTheme.Divider,
+                Render = BuildThemePreviewCard,
+            }
+        end
+
+        for _, key in ipairs(orderedThemes) do
             local tData = Library.ThemePresets[key]
             if not tData and key == "Custom" then
                 tData = {
@@ -17964,57 +18587,133 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 }
             end
             if tData then
-                BuildSwatchCard(key, tData, idx)
+                table.insert(themeItemsList, MakeThemeItem(key, tData))
             end
         end
 
-        -- Support dynamically registered themes
+        -- Preview ONLY the theme picker's own BG, nav buttons, labels + scattered custom images
+        local previewImgsContainer = nil
+        local function ApplyPickerPreview(themeItem, isReset)
+            if not themeCarousel then return end
+            local td = (themeItem and themeItem.ThemeData) or Window.CurrentTheme or Library.ThemePresets.Dark
+            local bgLayer = themeCarousel.BgLayer
+            local prevB, nextB = themeCarousel.GetNavButtons()
+            local accent = GetBrightAccent(td)
+            local tw = TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+
+            if bgLayer then
+                TweenService:Create(bgLayer, tw, {
+                    BackgroundColor3 = td.MainBG or Window.CurrentTheme.MainBG,
+                    BackgroundTransparency = isReset and 1 or 0.35
+                }):Play()
+                if not previewImgsContainer then
+                    previewImgsContainer = Instance.new("Frame")
+                    previewImgsContainer.Name = "ThemePreviewImages"
+                    previewImgsContainer.Size = UDim2.new(1, 0, 1, 0)
+                    previewImgsContainer.BackgroundTransparency = 1
+                    previewImgsContainer.ZIndex = bgLayer.ZIndex + 1
+                    previewImgsContainer.Parent = bgLayer
+                end
+                for _, ch in ipairs(previewImgsContainer:GetChildren()) do ch:Destroy() end
+                local imgs = (themeItem and themeItem.ThemeData and themeItem.ThemeData.CustomImages) or nil
+                if type(imgs) == "table" and #imgs > 0 and not isReset then
+                    local pool = table.clone(imgs)
+                    for i = #pool, 2, -1 do
+                        local j = math.random(1, i)
+                        pool[i], pool[j] = pool[j], pool[i]
+                    end
+                    local count = math.min(#pool, 8)
+                    for i = 1, count do
+                        local entry = pool[i]
+                        local asset = type(entry) == "table" and (entry.AssetId or entry.Image or entry.asset) or entry
+                        if type(asset) == "string" and asset ~= "" then
+                            local im = Instance.new("ImageLabel")
+                            im.Size = UDim2.new(0, math.random(36, 68), 0, math.random(36, 68))
+                            im.AnchorPoint = Vector2.new(0.5, 0.5)
+                            im.Position = UDim2.new(math.random(10, 90) / 100, 0, math.random(15, 85) / 100, 0)
+                            im.Rotation = math.random(-28, 28)
+                            im.BackgroundTransparency = 1
+                            im.Image = asset
+                            im.ImageTransparency = 0.65
+                            im.ScaleType = Enum.ScaleType.Fit
+                            im.ZIndex = previewImgsContainer.ZIndex + 1
+                            im.Parent = previewImgsContainer
+                        end
+                    end
+                end
+            end
+            if prevB then
+                TweenService:Create(prevB, tw, { BackgroundColor3 = GetThemedDarkColor(td), TextColor3 = accent }):Play()
+                local ps = prevB:FindFirstChildOfClass("UIStroke")
+                if ps then TweenService:Create(ps, tw, { Color = accent }):Play() end
+            end
+            if nextB then
+                TweenService:Create(nextB, tw, { BackgroundColor3 = GetThemedDarkColor(td), TextColor3 = accent }):Play()
+                local ns = nextB:FindFirstChildOfClass("UIStroke")
+                if ns then TweenService:Create(ns, tw, { Color = accent }):Play() end
+            end
+            if themeCarousel.ReadoutLabel then
+                TweenService:Create(themeCarousel.ReadoutLabel, tw, { TextColor3 = td.Text or Window.CurrentTheme.Text }):Play()
+            end
+        end
+
+        themeCarousel = SettingsTab:AddCarousel({
+            Mode = "Select",
+            Items = themeItemsList,
+            Default = Window.CurrentThemeKey or "Dark",
+            CardWidth = 128,
+            CardHeight = 86,
+            Height = 148,
+            MinScale = 0.58,
+            BackAlpha = 0.48,
+            ArcOffset = 14,
+            OnFrontChanged = function(item)
+                if item then ApplyPickerPreview(item, false) end
+            end,
+            OnHover = function(item, isHovered)
+                if isHovered and item then
+                    ApplyPickerPreview(item, false)
+                elseif not isHovered then
+                    ApplyPickerPreview(nil, true)
+                end
+            end,
+            Callback = function(item)
+                if not item then return end
+                if item.Id == "Custom" then
+                    Window:ApplyCustomTheme(Window.CustomThemeColor or Window.CurrentTheme.ButtonBG)
+                else
+                    Window:ApplyTheme(item.Id)
+                end
+            end,
+        }, themesSection.Container)
+
+        -- Support dynamically registered / saved custom themes
         Window.CreateThemeSwatch = function(self, themeKey, themeData)
             if not ThemeSwatchMap[themeKey] then
-                local swatch = BuildSwatchCard(themeKey, themeData, #orderedThemes + 1)
+                table.insert(themeItemsList, MakeThemeItem(themeKey, themeData))
+                if themeCarousel and themeCarousel.SetItems then
+                    themeCarousel:SetItems(themeItemsList)
+                end
                 Window:UpdateThemeSwatches()
                 if SettingsTab and SettingsTab.ContentFrame and SettingsTab.Layout then
                     SettingsTab.ContentFrame.CanvasSize = UDim2.new(0, 0, 0, SettingsTab.Layout.AbsoluteContentSize.Y + 20)
                 end
-                return swatch
+                return ThemeSwatchMap[themeKey]
             end
         end
 
         Window.ThemeSwatchMap = ThemeSwatchMap
         Window.ThemePresetBtnMap = ThemeSwatchMap
-        Window.ThemeContainer = SwatchContainer
+        Window.ThemeContainer = themeCarousel.Frame
+        Window.ThemeCarousel = themeCarousel
 
         function Window:UpdateThemeSwatches()
             local curKey = Window.CurrentThemeKey or "Dark"
             if curKey == "Original" then curKey = "Blue"
             elseif curKey == "Green" then curKey = "Nature" end
-            for k, swatch in pairs(ThemeSwatchMap) do
-                if swatch and swatch.Card and swatch.Stroke then
-                    local isSelected = (curKey == k) or (k == "Custom" and Window.IsCustomTheme)
-                    if isSelected then
-                        swatch.Stroke.Thickness = 2
-                        swatch.Stroke.Color = Window.CurrentTheme.ButtonBG
-                        swatch.Stroke.Transparency = 0
-                        if swatch.CheckIcon then
-                            swatch.CheckIcon.Visible = true
-                            swatch.CheckIcon.ImageColor3 = Window.CurrentTheme.ButtonBG
-                        end
-                        TweenService:Create(swatch.Card, TweenInfo.new(0.2), {Position = UDim2.new(0, 0, 0, 0)}):Play()
-                    else
-                        swatch.Stroke.Thickness = 1
-                        swatch.Stroke.Color = (swatch.ThemeData and swatch.ThemeData.Divider) or Window.CurrentTheme.Divider
-                        swatch.Stroke.Transparency = 0.7
-                        if swatch.CheckIcon then
-                            swatch.CheckIcon.Visible = false
-                        end
-                    end
-
-                    if k == "Custom" then
-                        local customCol = Window.CustomThemeColor or Window.CurrentTheme.ButtonBG
-                        if swatch.Dot2 then swatch.Dot2.BackgroundColor3 = customCol end
-                        if swatch.NameLabel then swatch.NameLabel.TextColor3 = Window.CurrentTheme.Text end
-                    end
-                end
+            if Window.IsCustomTheme then curKey = "Custom" end
+            if themeCarousel and themeCarousel.SetSelected then
+                themeCarousel:SetSelected(curKey, true)
             end
         end
 
