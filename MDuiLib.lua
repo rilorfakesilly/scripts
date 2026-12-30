@@ -12586,12 +12586,15 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         end)
 
         local _canvasUpdatePending = false
+        local _lastCanvasH = -1
         local function UpdateCanvasSize()
             if _canvasUpdatePending then return end
             _canvasUpdatePending = true
             task.defer(function()
-                _canvasUpdatePending = false
-                if not ContentFrame or not ContentFrame.Parent or not ContentLayout then return end
+                if not ContentFrame or not ContentFrame.Parent or not ContentLayout then
+                    _canvasUpdatePending = false
+                    return
+                end
                 local scale = (UIScaleConstraint and UIScaleConstraint.Scale > 0) and UIScaleConstraint.Scale or 1
                 local maxBottomLocal = 0
                 for _, child in ipairs(ContentFrame:GetChildren()) do
@@ -12605,8 +12608,12 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                 end
                 local layoutHeightLocal = ContentLayout.AbsoluteContentSize.Y / scale
                 local totalLocalHeight = math.max(maxBottomLocal, layoutHeightLocal)
-                -- Extra bottom clearance allows complete scrolling even on small/non-fullscreen windows
-                ContentFrame.CanvasSize = UDim2.new(0, 0, 0, math.max(0, math.ceil(totalLocalHeight + 140)))
+                local targetH = math.max(0, math.ceil(totalLocalHeight + 140))
+                if math.abs(targetH - _lastCanvasH) >= 2 then
+                    _lastCanvasH = targetH
+                    ContentFrame.CanvasSize = UDim2.new(0, 0, 0, targetH)
+                end
+                _canvasUpdatePending = false
             end)
         end
 
@@ -17541,7 +17548,7 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
         local stageH = tonumber(cfg.Height) or (cardH + 58)
         local minScale = math.clamp(tonumber(cfg.MinScale) or 0.56, 0.3, 0.95)
         local backAlpha = math.clamp(tonumber(cfg.BackAlpha) or 0.50, 0.0, 0.85)
-        local arcOffset = tonumber(cfg.ArcOffset) or 14
+        local arcOffset = tonumber(cfg.ArcOffset) or 26
 
         local targetParent = ResolveParent(parentRow) or TabObj.CurrentSectionContainer or ContentFrame
         local isInside = (targetParent ~= ContentFrame)
@@ -17805,7 +17812,8 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
                     local depth = (cosA + 1) * 0.5 -- 1 = front, 0 = back
                     local scale = minScale + (1 - minScale) * depth
                     local x = sinA * radiusX
-                    local y = -(1 - depth) * arcOffset
+                    -- Further-away cards rise smoothly higher behind the front card
+                    local y = (depth - 0.5) * arcOffset
 
                     entry.Card.AnchorPoint = Vector2.new(0.5, 0.5)
                     entry.Card.Position = UDim2.new(0.5, x, 0.5, y)
@@ -18450,107 +18458,62 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             local baseZ = card.ZIndex
             local bg = td.MainBG or Color3.fromRGB(25, 27, 34)
             local topBg = td.TopBG or bg:Lerp(Color3.new(1, 1, 1), 0.08)
-            local cardBg = td.CardBG or bg:Lerp(Color3.new(1, 1, 1), 0.05)
             local accent = td.ButtonBG or Color3.fromRGB(110, 150, 255)
             local textCol = td.Text or Color3.fromRGB(240, 240, 245)
 
-            card.BackgroundColor3 = bg
+            card.BackgroundColor3 = Color3.new(1, 1, 1)
+            local grad = Instance.new("UIGradient")
+            grad.Rotation = 135
+            grad.Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0.0, bg),
+                ColorSequenceKeypoint.new(0.55, topBg),
+                ColorSequenceKeypoint.new(1.0, bg:Lerp(accent, 0.28)),
+            })
+            grad.Parent = card
 
-            -- Subtle mini sidebar mockup
-            local miniSide = Instance.new("Frame")
-            miniSide.Size = UDim2.new(0, 28, 1, 0)
-            miniSide.Position = UDim2.new(0, 0, 0, 0)
-            miniSide.BackgroundColor3 = topBg
-            miniSide.BorderSizePixel = 0
-            miniSide.ZIndex = baseZ + 1
-            miniSide.Parent = card
-            for i = 1, 3 do
-                local bar = Instance.new("Frame")
-                bar.Size = UDim2.new(0, 18, 0, 5)
-                bar.Position = UDim2.new(0, 5, 0, 10 + (i - 1) * 10)
-                bar.BackgroundColor3 = (i == 1) and accent or textCol
-                bar.BackgroundTransparency = (i == 1) and 0.15 or 0.72
-                bar.BorderSizePixel = 0
-                bar.ZIndex = baseZ + 2
-                bar.Parent = miniSide
-                local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(1, 0); bc.Parent = bar
+            -- Minimal accent bar along the top edge
+            local topBar = Instance.new("Frame")
+            topBar.Size = UDim2.new(1, 0, 0, 3)
+            topBar.BackgroundColor3 = accent
+            topBar.BorderSizePixel = 0
+            topBar.ZIndex = baseZ + 2
+            topBar.Parent = card
+
+            -- Clean 3-dot palette indicator
+            local dotsRow = Instance.new("Frame")
+            dotsRow.Size = UDim2.new(0, 34, 0, 8)
+            dotsRow.AnchorPoint = Vector2.new(0.5, 0.5)
+            dotsRow.Position = UDim2.new(0.5, 0, 0.42, 0)
+            dotsRow.BackgroundTransparency = 1
+            dotsRow.ZIndex = baseZ + 2
+            dotsRow.Parent = card
+            local dotCols = { topBg, accent, textCol }
+            for i, col in ipairs(dotCols) do
+                local dot = Instance.new("Frame")
+                dot.Size = UDim2.new(0, 8, 0, 8)
+                dot.Position = UDim2.new(0, (i - 1) * 13, 0, 0)
+                dot.BackgroundColor3 = col
+                dot.BorderSizePixel = 0
+                dot.ZIndex = baseZ + 3
+                dot.Parent = dotsRow
+                local dc = Instance.new("UICorner"); dc.CornerRadius = UDim.new(1, 0); dc.Parent = dot
+                local ds = Instance.new("UIStroke"); ds.Thickness = 1; ds.Color = Color3.new(1, 1, 1); ds.Transparency = 0.78; ds.Parent = dot
             end
 
-            -- Mini content card + glowing toggle pill
-            local miniCard = Instance.new("Frame")
-            miniCard.Size = UDim2.new(1, -38, 0, 28)
-            miniCard.Position = UDim2.new(0, 33, 0, 10)
-            miniCard.BackgroundColor3 = cardBg
-            miniCard.BorderSizePixel = 0
-            miniCard.ZIndex = baseZ + 1
-            miniCard.Parent = card
-            local mcc = Instance.new("UICorner"); mcc.CornerRadius = UDim.new(0, 6); mcc.Parent = miniCard
-            local mcs = Instance.new("UIStroke"); mcs.Thickness = 1; mcs.Color = td.Divider or accent; mcs.Transparency = 0.55; mcs.Parent = miniCard
-
-            local miniLine = Instance.new("Frame")
-            miniLine.Size = UDim2.new(0.45, 0, 0, 4)
-            miniLine.AnchorPoint = Vector2.new(0, 0.5)
-            miniLine.Position = UDim2.new(0, 6, 0.5, 0)
-            miniLine.BackgroundColor3 = textCol
-            miniLine.BackgroundTransparency = 0.45
-            miniLine.BorderSizePixel = 0
-            miniLine.ZIndex = baseZ + 2
-            miniLine.Parent = miniCard
-            local mlc = Instance.new("UICorner"); mlc.CornerRadius = UDim.new(1, 0); mlc.Parent = miniLine
-
-            local miniPill = Instance.new("Frame")
-            miniPill.Size = UDim2.new(0, 18, 0, 9)
-            miniPill.AnchorPoint = Vector2.new(1, 0.5)
-            miniPill.Position = UDim2.new(1, -6, 0.5, 0)
-            miniPill.BackgroundColor3 = accent
-            miniPill.BorderSizePixel = 0
-            miniPill.ZIndex = baseZ + 2
-            miniPill.Parent = miniCard
-            local mpc = Instance.new("UICorner"); mpc.CornerRadius = UDim.new(1, 0); mpc.Parent = miniPill
-            local miniKnob = Instance.new("Frame")
-            miniKnob.Size = UDim2.new(0, 7, 0, 7)
-            miniKnob.AnchorPoint = Vector2.new(1, 0.5)
-            miniKnob.Position = UDim2.new(1, -1, 0.5, 0)
-            miniKnob.BackgroundColor3 = GetOnAccent(accent)
-            miniKnob.BorderSizePixel = 0
-            miniKnob.ZIndex = baseZ + 3
-            miniKnob.Parent = miniPill
-            local mkc = Instance.new("UICorner"); mkc.CornerRadius = UDim.new(1, 0); mkc.Parent = miniKnob
-
-            -- Mini button row
-            local miniBtn = Instance.new("Frame")
-            miniBtn.Size = UDim2.new(1, -38, 0, 14)
-            miniBtn.Position = UDim2.new(0, 33, 0, 42)
-            miniBtn.BackgroundColor3 = accent
-            miniBtn.BackgroundTransparency = 0.25
-            miniBtn.BorderSizePixel = 0
-            miniBtn.ZIndex = baseZ + 1
-            miniBtn.Parent = card
-            local mbc = Instance.new("UICorner"); mbc.CornerRadius = UDim.new(0, 4); mbc.Parent = miniBtn
-
-            -- Bottom theme name strip
-            local strip = Instance.new("Frame")
-            strip.Size = UDim2.new(1, 0, 0, 22)
-            strip.AnchorPoint = Vector2.new(0, 1)
-            strip.Position = UDim2.new(0, 0, 1, 0)
-            strip.BackgroundColor3 = Color3.new(0, 0, 0)
-            strip.BackgroundTransparency = 0.42
-            strip.BorderSizePixel = 0
-            strip.ZIndex = baseZ + 3
-            strip.Parent = card
-
+            -- Theme name label
             local nameLbl = Instance.new("TextLabel")
-            nameLbl.Size = UDim2.new(1, -12, 1, 0)
-            nameLbl.Position = UDim2.new(0, 6, 0, 0)
+            nameLbl.Size = UDim2.new(1, -12, 0, 20)
+            nameLbl.AnchorPoint = Vector2.new(0.5, 1)
+            nameLbl.Position = UDim2.new(0.5, 0, 1, -8)
             nameLbl.BackgroundTransparency = 1
             nameLbl.FontFace = FontSemiBold
             nameLbl.Text = td.Name or item.Id
-            nameLbl.TextColor3 = Color3.new(1, 1, 1)
-            nameLbl.TextSize = 11
+            nameLbl.TextColor3 = textCol
+            nameLbl.TextSize = 12
             nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
             nameLbl.TextXAlignment = Enum.TextXAlignment.Center
-            nameLbl.ZIndex = baseZ + 4
-            nameLbl.Parent = strip
+            nameLbl.ZIndex = baseZ + 3
+            nameLbl.Parent = card
 
             ThemeSwatchMap[item.Id] = {
                 Card = card,
@@ -18662,11 +18625,11 @@ function Library:CreateWindow(arg1, arg2, arg3, arg4, arg5)
             Items = themeItemsList,
             Default = Window.CurrentThemeKey or "Dark",
             CardWidth = 128,
-            CardHeight = 86,
-            Height = 148,
-            MinScale = 0.58,
+            CardHeight = 82,
+            Height = 158,
+            MinScale = 0.56,
             BackAlpha = 0.48,
-            ArcOffset = 14,
+            ArcOffset = 28,
             OnFrontChanged = function(item)
                 if item then ApplyPickerPreview(item, false) end
             end,
